@@ -16,7 +16,10 @@
 - [ ] Houtwol-record (feitelijk houtvezelplaat 0,040/160) en cellenbeton 1000 (buiten E.17): ongewijzigd, besluit open
 
 ## Materiaalcorrecties lambda/rho (2026-11-28, branch `feat/materialen-correctie-1104`, O-2026-11-28-01 stap B) - VOORSTEL
-- [x] 40 lambda/rho-correcties (toets 04-11, |delta| > 10 %, norm/fabrikant); impactrapport in de LEVERING van O-2026-11-28-01
+- [x] lambda-correcties: 13 metselwerkmaterialen uit NTA 8800 bijlage E (E.14/E.16/E.17), 34 uit de toets 04-11 (norm/fabrikant); bron per materiaal in `lambda_bron`; impactrapport in de LEVERING van O-2026-11-28-01
+- [ ] Buitenblad (gevelklinker) rekent nu met lambda "droog binnenmilieu"; `lambda_nat` (overige toepassingen) wordt door de Rc-calculator niet gebruikt - besluit nodig
+- [ ] Poroton/snelbouw (geperforeerd), lichtbeton, schuimbeton, cellenbeton 1000 (buiten E.17) niet via bijlage E; isolatie niet via de forfaitaire E.10/E.11
+- [ ] `lambda_nat` is bij de toets-correcties niet bijgewerkt (soms kleiner dan de nieuwe lambda, bijv. beton gewapend 2,10 < 2,5)
 - [x] 7 nieuwe varianten (HDPE, 5x houtvezel, katoen) met vast id; mu overgenomen van het verwante bestaande record (niet getoetst)
 - [ ] Besluit Jochem; niet samenvoegen met `feat/dynamisch-13786` zonder dat besluit
 - [ ] Houtwol-record (is een houtvezelplaat 0,040/160): hernoemen of corrigeren
