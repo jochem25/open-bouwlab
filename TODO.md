@@ -1,5 +1,16 @@
 # TODO
 
+## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
+- [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)
+- [x] C: rekenkern `frontend/src/lib/dynamicThermal.ts` (matrixmethode, 24 h), parameters/regels met bronlabel in `dynamicThermal.params.json`, kernversie 1.0.0
+- [x] D: analytische controles + 7 openbare voorbeelden in `tests/verification/rc-dynamisch_*` (alle binnen tolerantie), Help > Verificatie
+- [x] E: blok "Zomer / dynamisch" in de Rc-calculator + sectie in het Rc-rapport
+- [ ] B (lambda/rho-correcties): voorstel op `feat/materialen-correctie-1104`, besluit Jochem; niet samenvoegen zonder go
+- [ ] Normatief maken zodra NEN-EN-ISO 13786 in bezit is: regels in de params op `normatief:` en gevallen in `tests/verification/rc-dynamisch_normatief_*`
+- [ ] Inhomogene lagen (stijlen/kepers) zitten niet in de dynamische berekening
+- [ ] c niet in de pyRevit-export (`generate-materialen-json.mjs` kent het veld niet)
+- [ ] Visuele controle van het blok in de draaiende app (alleen SSR-rendertest + productiebuild gedaan)
+
 ## Vochtklassen in de jaarlijkse vochtbalans (2026-11-23, branch `feat/vochtklassen`, O-2026-11-23-01)
 - [x] Vochtklassen 1-5, ruimtetype, eigen binnenklimaat; pi per maand; pi en p_c in tabel en rapport; Glaser-label indicatief
 - [ ] Δp-tabel verifiëren tegen NEN-EN-ISO 13788 bijlage A (alleen factor 1,10 is geverifieerd, ISO 13788:2001 par. 4.2 c); daarna `HUMIDITY_CLASS_TABLE_VERIFIED = true`
