@@ -15,6 +15,14 @@
 - [ ] Catalogus-U wijkt bij 12 van 29 opbouwen af van de lagen-U (main, 30-11), o.a. binnenwanden en tussenvloer: catalogus rekent met 2x Rsi, `calculateRc` met Rsi + Rse. Besluit nodig: Rsi/Rsi voor binnenconstructies in de Rc-calculator of catalogus-U bijstellen
 - [ ] Houtwol-record (feitelijk houtvezelplaat 0,040/160) en cellenbeton 1000 (buiten E.17): ongewijzigd, besluit open
 
+## Materiaalcorrecties lambda/rho (2026-11-28, branch `feat/materialen-correctie-1104`, O-2026-11-28-01 stap B) - VOORSTEL
+- [x] 40 lambda/rho-correcties (toets 04-11, |delta| > 10 %, norm/fabrikant); impactrapport in de LEVERING van O-2026-11-28-01
+- [x] 7 nieuwe varianten (HDPE, 5x houtvezel, katoen) met vast id; mu overgenomen van het verwante bestaande record (niet getoetst)
+- [ ] Besluit Jochem; niet samenvoegen met `feat/dynamisch-13786` zonder dat besluit
+- [ ] Houtwol-record (is een houtvezelplaat 0,040/160): hernoemen of corrigeren
+- [ ] Splitsingsadviezen uit de toets (basalt/graniet, tegels natuursteen, hardhout/multiplex, cementgebonden plaat, PE, RVS, kalkzandsteen binnen/buiten, zachtboard, kanaalplaatvloer)
+- [ ] Catalogus-U-waarden (`constructionCatalogue.ts` `uValue`) zijn vast en volgen de correctie niet; bij overname opnieuw afleiden
+
 ## Vochtklassen in de jaarlijkse vochtbalans (2026-11-23, branch `feat/vochtklassen`, O-2026-11-23-01)
 - [x] Vochtklassen 1-5, ruimtetype, eigen binnenklimaat; pi per maand; pi en p_c in tabel en rapport; Glaser-label indicatief
 - [ ] Δp-tabel verifiëren tegen NEN-EN-ISO 13788 bijlage A (alleen factor 1,10 is geverifieerd, ISO 13788:2001 par. 4.2 c); daarna `HUMIDITY_CLASS_TABLE_VERIFIED = true`

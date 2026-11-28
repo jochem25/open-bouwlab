@@ -38,8 +38,8 @@ describe("MATERIALS_DATABASE — id-contract", () => {
     }
   });
 
-  it("aantal materialen in de database blijft 160 (wijzig bewust, niet per ongeluk)", () => {
-    expect(MATERIALS_DATABASE.length).toBe(160);
+  it("aantal materialen in de database blijft 167 (wijzig bewust, niet per ongeluk)", () => {
+    expect(MATERIALS_DATABASE.length).toBe(167);
   });
 });
 
@@ -52,8 +52,8 @@ describe("MATERIALS_DATABASE — id-contract", () => {
 describe("MATERIALS_DATABASE — soortelijke warmte c", () => {
   const withC = MATERIALS_DATABASE.filter((m) => m.c != null);
 
-  it("heeft c voor precies 120 materialen (alle c-waarden uit de toets van 04-11)", () => {
-    expect(withC.length).toBe(120);
+  it("heeft c voor precies 127 materialen (120 uit de toets + 7 nieuwe varianten)", () => {
+    expect(withC.length).toBe(127);
   });
 
   it("alle c-waarden zijn eindig en > 0", () => {
