@@ -20,6 +20,7 @@ describe("rcReportBuilder - sectie Zomer / dynamisch", () => {
     const text = JSON.stringify(section);
     expect(section.title).toBe("Zomer / dynamisch (indicatief)");
     expect(text).toContain("norm niet in bezit");
+    expect(text).toContain("Rekenkern dynamisch versie 1.0.0");
     expect(text).toContain(`${r.props.timeShift12.toFixed(1)} h`);
     expect(text).toContain(r.props.decrementFactor.toFixed(3));
     expect(text).toContain(`${r.props.y12.toFixed(3)} W/(m²·K)`);

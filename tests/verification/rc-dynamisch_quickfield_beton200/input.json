@@ -1,0 +1,16 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Homogene betonlaag 200 mm (QuickField, referentiewaarden 'ISO 13786:2017')",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.04,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "beton",
+      "d": 0.2,
+      "lambda": 1.8,
+      "rho": 2400,
+      "c": 1000
+    }
+  ]
+}

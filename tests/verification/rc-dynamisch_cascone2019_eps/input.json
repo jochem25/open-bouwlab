@@ -1,0 +1,38 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Houtskelet: gipsplaat + spouw + 200 mm EPS + spouw + gevelplaat (Cascone e.a. 2019)",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.04,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "gipsplaat",
+      "d": 0.013,
+      "lambda": 0.21,
+      "rho": 730,
+      "c": 1000
+    },
+    {
+      "naam": "spouw",
+      "r": 0.18
+    },
+    {
+      "naam": "EPS",
+      "d": 0.2,
+      "lambda": 0.041,
+      "rho": 20,
+      "c": 1400
+    },
+    {
+      "naam": "spouw",
+      "r": 0.18
+    },
+    {
+      "naam": "gevelplaat (faux stone)",
+      "d": 0.025,
+      "lambda": 0.44,
+      "rho": 1370,
+      "c": 850
+    }
+  ]
+}

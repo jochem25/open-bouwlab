@@ -1,0 +1,23 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Massieve natuursteenmuur 500 mm met kalkpleister (Bendjemila e.a. 2026, wand A)",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.04,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "kalkpleister binnen",
+      "d": 0.02,
+      "lambda": 1.15,
+      "rho": 1400,
+      "c": 1000
+    },
+    {
+      "naam": "natuursteen (kalksteen)",
+      "d": 0.5,
+      "lambda": 3.5,
+      "rho": 2700,
+      "c": 767
+    }
+  ]
+}

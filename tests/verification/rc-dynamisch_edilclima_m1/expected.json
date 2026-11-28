@@ -1,0 +1,31 @@
+{
+  "schema": "rc-dynamisch-expected/1",
+  "label": "publiek",
+  "bron": "Edilclima s.r.l., voorbeeldprint 'Caratteristiche termiche e igrometriche dei componenti opachi', constructie M1 'Parete esterna', p. 1 (jaar niet vermeld).",
+  "url": "https://www.edilclima.it/assets/repository/software/informazioni/701-esempio-stampa-Verifica-termoigrometrica.pdf",
+  "methode_in_bron": "niet genoemd op de print (kop noemt UNI TS 11300-1, ISO 6946, ISO 13370); uitkomsten volgen de matrixmethode",
+  "conventie": "timeShift12 = vertraging in uren, positief, [0, 24); kappa in kJ/(m2K)",
+  "verwacht": {
+    "uSteady": {
+      "waarde": 0.262,
+      "gepubliceerd": "0.262",
+      "tolerantie": 0.00312
+    },
+    "y12": {
+      "waarde": 0.039,
+      "gepubliceerd": "0.039",
+      "tolerantie": 0.00089
+    },
+    "decrementFactor": {
+      "waarde": 0.148,
+      "gepubliceerd": "0.148",
+      "tolerantie": 0.00198
+    },
+    "timeShift12": {
+      "waarde": 10.9,
+      "gepubliceerd": "10.9",
+      "tolerantie": 0.159
+    }
+  },
+  "opmerking": "Bron: sfasamento -10,9 h (arg Y12); hier als vertraging +10,9 h. Afwijkende Rse 0,057 zoals in de bron."
+}

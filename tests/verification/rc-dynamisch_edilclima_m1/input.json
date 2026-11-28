@@ -1,0 +1,44 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Gipspleister + baksteen + blok + 100 mm EPS + pleister, Rse 0,057 (Edilclima voorbeeldprint M1)",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.057,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "gips-zandpleister",
+      "d": 0.015,
+      "lambda": 0.8,
+      "rho": 1600,
+      "c": 1000
+    },
+    {
+      "naam": "baksteen binnenwanden",
+      "d": 0.08,
+      "lambda": 0.3,
+      "rho": 800,
+      "c": 840
+    },
+    {
+      "naam": "blok semipieno",
+      "d": 0.2,
+      "lambda": 0.426,
+      "rho": 820,
+      "c": 840
+    },
+    {
+      "naam": "EPS/XPS",
+      "d": 0.1,
+      "lambda": 0.035,
+      "rho": 35,
+      "c": 1250
+    },
+    {
+      "naam": "kunststofpleister ETICS",
+      "d": 0.005,
+      "lambda": 0.3,
+      "rho": 1300,
+      "c": 840
+    }
+  ]
+}

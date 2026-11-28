@@ -34,11 +34,39 @@
 
 import type { VerticalPosition } from "../types";
 
+import PARAMS from "./dynamicThermal.params.json";
 import { getMaterialById } from "./materialsDatabase";
-import { type LayerInput, surfaceResistances } from "./rcCalculation";
+import type { LayerInput } from "./rcCalculation";
 
 /** Standaardperiode: 24 uur in seconden. */
-export const PERIOD_24H_S = 24 * 3600;
+export const PERIOD_24H_S = PARAMS.periode_h.waarde * 3600;
+
+/** Versie van de rekenkern (uit `dynamicThermal.params.json`); staat in het rapport. */
+export const DYNAMIC_KERNEL_VERSION: string = PARAMS.kernVersie;
+
+/** Parameters, conventies en rekenregels met bronlabel (publiek/normatief). */
+export const DYNAMIC_PARAMS = PARAMS;
+
+/** Rsi/Rse uit het parameterbestand (gelijk aan de Rc-calculator; test bewaakt dat). */
+export function dynamicSurfaceResistances(position: VerticalPosition): { rSi: number; rSe: number } {
+  const sr = PARAMS.oppervlakteweerstanden[position];
+  return { rSi: sr.rsi, rSe: sr.rse };
+}
+
+/** Bronlabels van alle gebruikte parameters en regels. */
+export function dynamicSourceLabels(): string[] {
+  return [
+    PARAMS.periode_h.bron,
+    PARAMS.oppervlakteweerstanden.bron,
+    PARAMS.conventies.bron,
+    ...PARAMS.regels.map((rule) => rule.bron),
+  ];
+}
+
+/** True als elke parameter en regel een normatief bronlabel heeft. */
+export function allRulesNormative(): boolean {
+  return dynamicSourceLabels().every((label) => label.startsWith("normatief:"));
+}
 
 // ---------- Complexe rekenkunde (minimaal) ----------
 
@@ -167,7 +195,12 @@ export const DYNAMIC_EXPLANATIONS = {
     "κ1: oppervlaktewarmtecapaciteit binnenzijde, de warmte die de constructie aan de binnenzijde per m² en per kelvin dagschommeling opneemt [kJ/(m²·K)].",
 } as const;
 
-export const DYNAMIC_METHOD_LABEL = "indicatief, methode NEN-EN-ISO 13786 (norm niet in bezit)";
+/** Label zolang niet alle regels normatief zijn en normatieve gevallen groen (zie dynamicVerification.ts). */
+export const DYNAMIC_METHOD_LABEL =
+  "indicatief, methode NEN-EN-ISO 13786 volgens openbare beschrijving (norm niet in bezit)";
+
+/** Label als alle regels normatief zijn EN de normatieve validatiegevallen groen. */
+export const DYNAMIC_METHOD_LABEL_NORMATIVE = "conform NEN-EN-ISO 13786";
 
 /**
  * Bereken de dynamische eigenschappen van een reeks lagen (binnen -> buiten)
@@ -232,7 +265,7 @@ export function calculateDynamic(
   position: VerticalPosition,
   periodS: number = PERIOD_24H_S,
 ): DynamicResult {
-  const { rSi, rSe } = surfaceResistances(position);
+  const { rSi, rSe } = dynamicSurfaceResistances(position);
   const dyn: DynamicLayer[] = [];
   const neglected: string[] = [];
   let inhomogeneousIgnored = false;

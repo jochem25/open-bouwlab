@@ -1,0 +1,41 @@
+{
+  "schema": "rc-dynamisch-expected/1",
+  "label": "publiek",
+  "bron": "Bendjemila e.a., Buildings 2026, 16(23), 4718, tabel 2 en tabel 6 (baseline, gesloten spouw Rg 0,18).",
+  "url": "https://doi.org/10.3390/buildings16234718",
+  "methode_in_bron": "ja: transfer-matrixmethode ISO 13786, T = 24 h",
+  "conventie": "timeShift12 = vertraging in uren, positief, [0, 24); kappa in kJ/(m2K)",
+  "verwacht": {
+    "uSteady": {
+      "waarde": 1.11,
+      "gepubliceerd": "1.11",
+      "tolerantie": 0.0161
+    },
+    "y12": {
+      "waarde": 0.62,
+      "gepubliceerd": "0.62",
+      "tolerantie": 0.0112
+    },
+    "decrementFactor": {
+      "waarde": 0.56,
+      "gepubliceerd": "0.56",
+      "tolerantie": 0.0106
+    },
+    "timeShift12": {
+      "waarde": 7.1,
+      "gepubliceerd": "7.1",
+      "tolerantie": 0.121
+    },
+    "kappa1": {
+      "waarde": 59.0,
+      "gepubliceerd": "59",
+      "tolerantie": 1.09
+    },
+    "kappa2": {
+      "waarde": 87.0,
+      "gepubliceerd": "87",
+      "tolerantie": 1.37
+    }
+  },
+  "opmerking": "Zelfde publicatie als muur A, andere opbouw (meerlagig met spouw als zuivere weerstand)."
+}

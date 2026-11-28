@@ -1,0 +1,41 @@
+{
+  "schema": "rc-dynamisch-expected/1",
+  "label": "publiek",
+  "bron": "I. Bendjemila e.a., 'Steady-State, Periodic and Moisture-Condensation Performance of Two Masonry Walls in Semi-Arid Constantine, Algeria', Buildings 2026, 16(23), 4718, tabel 2 (invoer) en tabel 6 (uitkomst, baseline cp 767).",
+  "url": "https://doi.org/10.3390/buildings16234718",
+  "methode_in_bron": "ja: transfer-matrixmethode ISO 13786, T = 24 h",
+  "conventie": "timeShift12 = vertraging in uren, positief, [0, 24); kappa in kJ/(m2K)",
+  "verwacht": {
+    "uSteady": {
+      "waarde": 3.03,
+      "gepubliceerd": "3.03",
+      "tolerantie": 0.0353
+    },
+    "y12": {
+      "waarde": 0.59,
+      "gepubliceerd": "0.59",
+      "tolerantie": 0.0109
+    },
+    "decrementFactor": {
+      "waarde": 0.19,
+      "gepubliceerd": "0.19",
+      "tolerantie": 0.0069
+    },
+    "timeShift12": {
+      "waarde": 9.9,
+      "gepubliceerd": "9.9",
+      "tolerantie": 0.149
+    },
+    "kappa1": {
+      "waarde": 86.0,
+      "gepubliceerd": "86",
+      "tolerantie": 1.36
+    },
+    "kappa2": {
+      "waarde": 186.0,
+      "gepubliceerd": "186",
+      "tolerantie": 2.36
+    }
+  },
+  "opmerking": "Bron geeft tijdsverschuiving als vertraging (positief). c van de pleister is een aanname van de auteurs (1000), maar wel de invoer van hun berekening."
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "rc-dynamisch-expected/1",
+  "label": "publiek",
+  "bron": "S. Cascone e.a., 'Laboratory and In-Situ Measurements for Thermal and Acoustic Performance of Straw Bales', Sustainability 2019, 11(20), 5592, tabel 1 en 5 (invoer), tabel 6 (uitkomst, EPS).",
+  "url": "https://doi.org/10.3390/su11205592",
+  "methode_in_bron": "ja: 'according to the algorithms reported in ISO Standard 13786'; periode niet expliciet gelezen (24 h aangenomen)",
+  "conventie": "timeShift12 = vertraging in uren, positief, [0, 24); kappa in kJ/(m2K)",
+  "verwacht": {
+    "uSteady": {
+      "waarde": 0.181,
+      "gepubliceerd": "0.181",
+      "tolerantie": 0.00231
+    },
+    "y12": {
+      "waarde": 0.172,
+      "gepubliceerd": "0.172",
+      "tolerantie": 0.00222
+    },
+    "decrementFactor": {
+      "waarde": 0.95,
+      "gepubliceerd": "0.95",
+      "tolerantie": 0.0145
+    },
+    "timeShift12": {
+      "waarde": 2.4,
+      "gepubliceerd": "2.4",
+      "tolerantie": 0.2
+    },
+    "kappa1": {
+      "waarde": 11.8,
+      "gepubliceerd": "11.8",
+      "tolerantie": 0.3
+    }
+  },
+  "opmerking": "Ruimere tolerantie voor de tijdsverschuiving (0,2 h) en kappa1 (0,3): ook een onafhankelijke narekening komt op 2,5 h en 12,0; de oorzaak van het verschil is niet vastgesteld (afronding of instrument van de bron)."
+}

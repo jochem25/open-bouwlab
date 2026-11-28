@@ -17,10 +17,11 @@ import { generateGlaserSvg, svgToPngBase64 } from "./glaserSvg";
 import { generateMoistureYearSvg } from "./moistureYearSvg";
 import {
   DYNAMIC_EXPLANATIONS,
-  DYNAMIC_METHOD_LABEL,
+  DYNAMIC_KERNEL_VERSION,
   type DynamicResult,
   INHOMOGENEOUS_NOTE,
 } from "./dynamicThermal";
+import { deriveDynamicMethodLabel } from "./dynamicVerification";
 import type { LayerInput, RcResult } from "./rcCalculation";
 import { RC_MIN_BOUWBESLUIT } from "./rcCalculation";
 import {
@@ -268,8 +269,9 @@ export function buildDynamicSection(result: DynamicResult): Record<string, unkno
     {
       type: "paragraph",
       text:
-        `Dynamische eigenschappen bij een periode van 24 uur; ${DYNAMIC_METHOD_LABEL}. ` +
-        "Zelfde lagen en oppervlakteweerstanden als de Rc-berekening.",
+        `Dynamische eigenschappen bij een periode van 24 uur; ${deriveDynamicMethodLabel()}. ` +
+        "Zelfde lagen en oppervlakteweerstanden als de Rc-berekening. " +
+        `Rekenkern dynamisch versie ${DYNAMIC_KERNEL_VERSION}.`,
     },
   ];
   if (!result.ok) {

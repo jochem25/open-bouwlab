@@ -1,0 +1,30 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Gipspleister + mortelblok (glas, mR) + cementmortel (Flores-Ales e.a. 2020)",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.04,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "pleister",
+      "d": 0.015,
+      "lambda": 0.57,
+      "rho": 1150,
+      "c": 1000
+    },
+    {
+      "naam": "mortelblok mR",
+      "d": 0.115,
+      "lambda": 1.288,
+      "rho": 1603,
+      "c": 659
+    },
+    {
+      "naam": "cementmortel",
+      "d": 0.02,
+      "lambda": 1.4,
+      "rho": 2000,
+      "c": 800
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "rc-dynamisch-expected/1",
+  "label": "publiek",
+  "bron": "V. Flores-Ales e.a., 'Effect on the Thermal Properties of Mortar Blocks by Using Recycled Glass and Its Application for Social Dwellings', Energies 2020, 13(21), 5702, tabel 2 (invoer) en tabel 6 (uitkomst, kolom mR).",
+  "url": "https://doi.org/10.3390/en13215702",
+  "methode_in_bron": "ja: 'Calculation results according to EN ISO 13786', periode 24 h (HTflux)",
+  "conventie": "timeShift12 = vertraging in uren, positief, [0, 24); kappa in kJ/(m2K)",
+  "verwacht": {
+    "uSteady": {
+      "waarde": 3.3349,
+      "gepubliceerd": "3.3349",
+      "tolerantie": 0.033399
+    },
+    "y12": {
+      "waarde": 2.89,
+      "gepubliceerd": "2.890",
+      "tolerantie": 0.0294
+    },
+    "decrementFactor": {
+      "waarde": 0.866,
+      "gepubliceerd": "0.866",
+      "tolerantie": 0.00916
+    },
+    "timeShift12": {
+      "waarde": 2.68,
+      "gepubliceerd": "2.68",
+      "tolerantie": 0.0318
+    },
+    "y11": {
+      "waarde": 4.068,
+      "gepubliceerd": "4.068",
+      "tolerantie": 0.04118
+    },
+    "timeShift11": {
+      "waarde": 1.05,
+      "gepubliceerd": "1.05",
+      "tolerantie": 0.0155
+    },
+    "y22": {
+      "waarde": 7.351,
+      "gepubliceerd": "7.351",
+      "tolerantie": 0.07401
+    },
+    "timeShift22": {
+      "waarde": 2.64,
+      "gepubliceerd": "2.64",
+      "tolerantie": 0.0314
+    },
+    "kappa1": {
+      "waarde": 47.083,
+      "gepubliceerd": "47.083",
+      "tolerantie": 0.47133
+    },
+    "kappa2": {
+      "waarde": 101.822,
+      "gepubliceerd": "101.822",
+      "tolerantie": 1.01872
+    }
+  },
+  "opmerking": "Bron geeft de tijdsverschuiving van Y12 als -2,68 h (arg Y12); hier als vertraging +2,68 h. 'Internal' = pleisterzijde = binnen. Bron-U 3,3349 is afgeleid van op 3 decimalen afgeronde R-waarden."
+}

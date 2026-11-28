@@ -52,6 +52,16 @@ Voorbeeld: `isso53_vabi3.11.2.23_houtfabriek-bedrijfsruimte4`
 | `tojuli_vabi3.12.0.127_dr-engineering-woningbouw` | TO-juli (NTA 8800 cooling) | Vabi 3.12.0.127 | 🟡 placeholder (wacht op Vabi BENG-PDF aanvraag bij installateur) | — | — |
 | `tojuli_vabi3.12.0.127_dr-engineering-utiliteitsbouw` | TO-juli (NTA 8800 cooling) | Vabi 3.12.0.127 | ❌ nieuw, PDF aanwezig | — | — |
 
+### Rc-calculator dynamisch (methode NEN-EN-ISO 13786), O-2026-11-28-01
+
+Andere vorm dan de Vabi-projecten: `rc-dynamisch_<bron>_<naam>/` met `input.json`
+(lagen binnen -> buiten, Rsi/Rse, periode), `expected.json` (label `publiek` of
+`normatief`, gepubliceerde waarden met tolerantie) en `bron.md` (bron, URL, tolerantie;
+geen normtekst). Gelezen door `frontend/src/lib/dynamicVerification.ts` (glob, dus een
+nieuwe map is genoeg), getoetst in `dynamicVerification.test.ts` en live doorgerekend in
+Help > Verificatie. `rc-dynamisch_normatief/` is leeg (README) tot de norm in bezit is.
+`rc-dynamisch_toets-04-11_c-waarden/` toetst de c-waarden in de materialendatabase.
+
 Toekomstige uitbreidingen (bron-referenties liggen lokaal in `tests/references/`, niet getrackt):
 - `isso53_vabi3.12.0.127_utiliteit-A-all-air` — All Air ventilatie
 - `isso53_vabi3.12.0.127_utiliteit-A-basis-ventilatie` — Basis ventilatie

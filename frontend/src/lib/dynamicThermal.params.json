@@ -1,0 +1,32 @@
+{
+  "schema": "dynamic-thermal-params/1",
+  "kernVersie": "1.0.0",
+  "toelichting": "Parameters, conventies en rekenregels van de dynamische berekening (methode NEN-EN-ISO 13786). Elk item heeft een bronlabel 'publiek:<bron>' of 'normatief:<norm, artikel/tabel>'. Nu is alles publiek: de norm is niet in bezit. Normatief maken = labels en waarden hier bijwerken plus groene gevallen in tests/verification/rc-dynamisch_normatief_*; het algoritme hoeft niet te veranderen.",
+  "periode_h": {
+    "waarde": 24,
+    "bron": "publiek:dagperiode zoals in alle gebruikte openbare voorbeelden (Bendjemila e.a. 2026, Flores-Ales e.a. 2020, Fantozzi e.a. 2014)"
+  },
+  "oppervlakteweerstanden": {
+    "wall": { "rsi": 0.13, "rse": 0.04 },
+    "ceiling": { "rsi": 0.10, "rse": 0.04 },
+    "floor": { "rsi": 0.17, "rse": 0.04 },
+    "bron": "publiek:dezelfde waarden als de Rc-calculator (frontend/src/lib/rcCalculation.ts, NEN-EN-ISO 6946-waarden); een test bewaakt de gelijkheid"
+  },
+  "conventies": {
+    "laagvolgorde": "binnen -> buiten; Z = Z_se * Z_N ... Z_1 * Z_si",
+    "tijdsverschuiving12": "vertraging in uren, positief, in [0, periode): -(T/2pi) * arg(Y12), bij negatief + T",
+    "tijdsverschuiving11_22": "(T/2pi) * arg(Y), positief = voorijlend",
+    "kappa": "inclusief oppervlakteweerstanden in de matrix, in kJ/(m2 K)",
+    "bron": "publiek:Bendjemila e.a. 2026 (Buildings 16(23) 4718) vgl. 3-4 en de overige voorbeelden in tests/verification/rc-dynamisch_*"
+  },
+  "regels": [
+    { "id": "laagmatrix", "omschrijving": "warmteoverdrachtsmatrix homogene laag (delta, xi = d/delta)", "bron": "publiek:analytische oplossing periodieke warmtevergelijking; getoetst tegen de gesloten oplossing (dynamicThermal.test.ts)" },
+    { "id": "weerstandsmatrix", "omschrijving": "zuivere weerstand [[1, -R], [0, 1]] voor Rsi, Rse en spouwen met vaste Rd", "bron": "publiek:Bendjemila e.a. 2026 vgl. 3" },
+    { "id": "y-uit-z", "omschrijving": "Y12 = -1/Z12, Y11 = -Z11/Z12, Y22 = -Z22/Z12", "bron": "publiek:Bendjemila e.a. 2026 vgl. 4" },
+    { "id": "dempingsfactor", "omschrijving": "f = |Y12| / U", "bron": "publiek:Bendjemila e.a. 2026 vgl. 4" },
+    { "id": "kappa", "omschrijving": "kappa1 = T/2pi |(Z11 - 1)/Z12|, kappa2 = T/2pi |(Z22 - 1)/Z12|", "bron": "publiek:Bendjemila e.a. 2026 vgl. 4" },
+    { "id": "folie-verwaarlozen", "omschrijving": "folie zonder lambda of met Rd 0: thermisch verwaarloosd", "bron": "publiek:zelfde regel als de Rc-calculator (rcCalculation.ts)" },
+    { "id": "onbekend-niet-invullen", "omschrijving": "onbekende c of rho: geen uitkomst, nooit een waarde invullen", "bron": "publiek:opdracht O-2026-11-28-01" },
+    { "id": "alleen-homogeen", "omschrijving": "stijlen/kepers niet meegenomen; alleen de homogene laagopbouw", "bron": "publiek:opdracht O-2026-11-28-01" }
+  ]
+}

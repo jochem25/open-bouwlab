@@ -42,6 +42,7 @@ import {
   type Isso53VerificationProjectDef,
   type VerificationProjectDef,
 } from "./verificationData";
+import { HelpVerificatieDynamisch } from "./HelpVerificatieDynamisch";
 
 // ---------------------------------------------------------------------------
 // Weergave-helpers
@@ -539,6 +540,8 @@ export function HelpVerificatie() {
       {ISSO53_VERIFICATION_PROJECTS.map((def) => (
         <Isso53VerificationProjectCard key={def.id} def={def} />
       ))}
+
+      <HelpVerificatieDynamisch />
 
       <p className="text-xs leading-relaxed text-on-surface-muted">
         Bron-data: <code className="font-mono">tests/verification/</code> in de

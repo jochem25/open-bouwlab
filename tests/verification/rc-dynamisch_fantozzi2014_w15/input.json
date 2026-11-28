@@ -1,0 +1,44 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Lichte houtbouw: gipsplaat + OSB + 150 mm steenwol + OSB + 80 mm EPS (Fantozzi e.a. 2014, W15)",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.04,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "gipsplaat",
+      "d": 0.012,
+      "lambda": 0.21,
+      "rho": 900,
+      "c": 837
+    },
+    {
+      "naam": "OSB",
+      "d": 0.054,
+      "lambda": 0.13,
+      "rho": 650,
+      "c": 1700
+    },
+    {
+      "naam": "steenwol (afgeleid)",
+      "d": 0.15,
+      "lambda": 0.041,
+      "rho": 70,
+      "c": 1030
+    },
+    {
+      "naam": "OSB",
+      "d": 0.018,
+      "lambda": 0.13,
+      "rho": 650,
+      "c": 1700
+    },
+    {
+      "naam": "EPS",
+      "d": 0.08,
+      "lambda": 0.033,
+      "rho": 20,
+      "c": 1450
+    }
+  ]
+}

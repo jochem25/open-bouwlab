@@ -1,9 +1,10 @@
 import {
   DYNAMIC_EXPLANATIONS,
-  DYNAMIC_METHOD_LABEL,
+  DYNAMIC_KERNEL_VERSION,
   type DynamicResult,
   INHOMOGENEOUS_NOTE,
 } from "../../lib/dynamicThermal";
+import { deriveDynamicMethodLabel } from "../../lib/dynamicVerification";
 
 
 interface Props {
@@ -43,7 +44,7 @@ export function DynamicThermalBlock({ result }: Props) {
         )}
       </div>
       <div className="mt-1 text-xs text-on-surface-muted">
-        {DYNAMIC_METHOD_LABEL}. Periode 24 h, zelfde Rsi/Rse als de Rc.
+        {deriveDynamicMethodLabel()}. Periode 24 h, zelfde Rsi/Rse als de Rc. Rekenkern {DYNAMIC_KERNEL_VERSION}.
         {result.ok && result.inhomogeneousIgnored && <> {INHOMOGENEOUS_NOTE}</>}
       </div>
     </div>

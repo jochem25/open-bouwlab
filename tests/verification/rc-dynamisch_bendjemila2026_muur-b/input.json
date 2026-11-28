@@ -1,0 +1,41 @@
+{
+  "schema": "rc-dynamisch-case/1",
+  "titel": "Spouwmuur holle bakstenen 100 + spouw + 150 met pleister (Bendjemila e.a. 2026, wand B)",
+  "periode_h": 24,
+  "rsi": 0.13,
+  "rse": 0.04,
+  "lagen_binnen_naar_buiten": [
+    {
+      "naam": "pleister binnen",
+      "d": 0.02,
+      "lambda": 1.15,
+      "rho": 1400,
+      "c": 1000
+    },
+    {
+      "naam": "holle baksteen binnenblad",
+      "d": 0.1,
+      "lambda": 0.48,
+      "rho": 800,
+      "c": 790
+    },
+    {
+      "naam": "niet-geventileerde spouw",
+      "r": 0.18
+    },
+    {
+      "naam": "holle baksteen buitenblad",
+      "d": 0.15,
+      "lambda": 0.48,
+      "rho": 800,
+      "c": 790
+    },
+    {
+      "naam": "pleister buiten",
+      "d": 0.02,
+      "lambda": 1.4,
+      "rho": 1800,
+      "c": 1000
+    }
+  ]
+}

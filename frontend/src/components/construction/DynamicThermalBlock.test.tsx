@@ -23,7 +23,7 @@ describe("DynamicThermalBlock", () => {
     expect(html).toContain(r.props.decrementFactor.toFixed(2));
     expect(html).toContain(r.props.y12.toFixed(3));
     expect(html).toContain(r.props.kappa1.toFixed(1));
-    expect(html).toContain("indicatief, methode NEN-EN-ISO 13786 (norm niet in bezit)");
+    expect(html).toContain("indicatief, methode NEN-EN-ISO 13786 volgens openbare beschrijving (norm niet in bezit)");
   });
 
   it("toont de reden bij een niet te berekenen opbouw", () => {
