@@ -15,6 +15,12 @@ import {
 import type { GlaserResult } from "./glaserCalculation";
 import { generateGlaserSvg, svgToPngBase64 } from "./glaserSvg";
 import { generateMoistureYearSvg } from "./moistureYearSvg";
+import {
+  DYNAMIC_EXPLANATIONS,
+  DYNAMIC_METHOD_LABEL,
+  type DynamicResult,
+  INHOMOGENEOUS_NOTE,
+} from "./dynamicThermal";
 import type { LayerInput, RcResult } from "./rcCalculation";
 import { RC_MIN_BOUWBESLUIT } from "./rcCalculation";
 import {
@@ -62,6 +68,8 @@ export interface RcReportInput {
   climateLabel?: string;
   /** Is de jaarbalans van toepassing (grenst aan buitenlucht)? Default true. */
   moistureApplies?: boolean;
+  /** Dynamische eigenschappen (methode NEN-EN-ISO 13786, indicatief). */
+  dynamicResult?: DynamicResult;
 }
 
 /** Build BM Reports JSON from Rc-calculator state. */
@@ -110,6 +118,7 @@ export async function buildRcReportData(input: RcReportInput): Promise<Record<st
       buildDescriptionSection(input),
       buildLayersSection(input),
       buildThermalSection(input),
+      ...(input.dynamicResult ? [buildDynamicSection(input.dynamicResult)] : []),
       await buildGlaserSection(input),
       ...(input.moistureResult ? [await buildMoistureSection(input)] : []),
       ...(input.moistureApplies === false ? [buildMoistureNotApplicableSection()] : []),
@@ -251,6 +260,53 @@ function buildThermalSection(input: RcReportInput): Record<string, unknown> {
       },
     ],
   };
+}
+
+/** Sectie 3b: Zomer / dynamisch (alleen getallen en uitleg, geen oordeel). */
+export function buildDynamicSection(result: DynamicResult): Record<string, unknown> {
+  const content: Record<string, unknown>[] = [
+    {
+      type: "paragraph",
+      text:
+        `Dynamische eigenschappen bij een periode van 24 uur; ${DYNAMIC_METHOD_LABEL}. ` +
+        "Zelfde lagen en oppervlakteweerstanden als de Rc-berekening.",
+    },
+  ];
+  if (!result.ok) {
+    content.push({ type: "paragraph", text: result.reason });
+  } else {
+    const p = result.props;
+    content.push({
+      type: "table",
+      title: "Zomer / dynamisch",
+      headers: ["Grootheid", "Waarde"],
+      rows: [
+        ["Faseverschuiving (tijdsverschuiving van Y12)", `${p.timeShift12.toFixed(1)} h`],
+        ["Dempingsfactor f = |Y12| / U", p.decrementFactor.toFixed(3)],
+        ["|Y12| periodieke warmtedoorgangscoëfficiënt", `${p.y12.toFixed(3)} W/(m²·K)`],
+        ["U (stationair, homogene opbouw)", `${p.uSteady.toFixed(3)} W/(m²·K)`],
+        ["|Y11| admittantie binnenzijde", `${p.y11.toFixed(2)} W/(m²·K), ${p.timeShift11.toFixed(1)} h`],
+        ["|Y22| admittantie buitenzijde", `${p.y22.toFixed(2)} W/(m²·K), ${p.timeShift22.toFixed(1)} h`],
+        ["κ1 oppervlaktewarmtecapaciteit binnenzijde", `${p.kappa1.toFixed(1)} kJ/(m²·K)`],
+        ["κ2 oppervlaktewarmtecapaciteit buitenzijde", `${p.kappa2.toFixed(1)} kJ/(m²·K)`],
+      ],
+    });
+    for (const text of [
+      DYNAMIC_EXPLANATIONS.timeShift,
+      DYNAMIC_EXPLANATIONS.decrement,
+      DYNAMIC_EXPLANATIONS.y12,
+      DYNAMIC_EXPLANATIONS.kappa1,
+    ]) {
+      content.push({ type: "paragraph", text });
+    }
+    const notes: string[] = [];
+    if (result.inhomogeneousIgnored) notes.push(INHOMOGENEOUS_NOTE);
+    if (result.neglectedLayers.length > 0) {
+      notes.push(`Thermisch verwaarloosd (folie zonder λ): ${result.neglectedLayers.join(", ")}.`);
+    }
+    if (notes.length > 0) content.push({ type: "paragraph", text: notes.join(" ") });
+  }
+  return { title: "Zomer / dynamisch (indicatief)", level: 1, content };
 }
 
 /** Sectie 4: Glaser-analyse. */

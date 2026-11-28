@@ -15,6 +15,8 @@ import {
   calculateGlaser,
   GLASER_DEFAULTS,
 } from "../lib/glaserCalculation";
+import { DynamicThermalBlock } from "../components/construction/DynamicThermalBlock";
+import { calculateDynamic } from "../lib/dynamicThermal";
 import { getMaterialById, type Material } from "../lib/materialsDatabase";
 import { buildRcReportData } from "../lib/rcReportBuilder";
 import {
@@ -237,6 +239,12 @@ export function RcCalculator() {
 
   const rcResult = useMemo(
     () => calculateRc(layers, position),
+    [layers, position],
+  );
+
+  // Dynamische eigenschappen (methode NEN-EN-ISO 13786, indicatief)
+  const dynamicResult = useMemo(
+    () => calculateDynamic(layers, position),
     [layers, position],
   );
 
@@ -591,6 +599,7 @@ export function RcCalculator() {
         rhI,
         rhE,
         climateLabel,
+        dynamicResult,
       });
       const blob = await generateReportDirect(reportData);
 
@@ -610,7 +619,7 @@ export function RcCalculator() {
     } finally {
       setIsGenerating(false);
     }
-  }, [category, materialType, position, layers, rcResult, glaserResult, moistureResult, moistureApplies, thetaI, thetaE, rhI, rhE, climateLabel, addToast]);
+  }, [category, materialType, position, layers, rcResult, dynamicResult, glaserResult, moistureResult, moistureApplies, thetaI, thetaE, rhI, rhE, climateLabel, addToast]);
 
   const canSave = layers.some((l) => l.materialId);
 
@@ -1359,6 +1368,8 @@ export function RcCalculator() {
                     {meetsRequirement ? " \u2714" : " \u2718"}
                   </span>
                 </div>
+
+                <DynamicThermalBlock result={dynamicResult} />
               </div>
 
               <div className="flex items-center gap-2">
