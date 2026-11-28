@@ -69,12 +69,14 @@ describe("humidityClasses", () => {
 });
 
 describe("calculateYearlyMoisture - vochtklassen (dak, forfaitair klimaat)", () => {
-  it("kritiek vlak volgt de pi-methode: klasse 4 condenseert op 110 mm (MW | spouw)", () => {
+  it("kritiek vlak volgt de pi-methode: klasse 4 condenseert op 150 mm (spouw | Naaldhout)", () => {
     // Het vlak wordt gekozen met dezelfde pi (koudste maand) als de jaarbalans.
     // Bij modus c (20 °C / 50 %) is dat 175 mm (Naaldhout | EPS), zie hieronder.
+    // O-2026-11-28-01 stap B: was 110 mm (MW | spouw) met naaldhout lambda 0,17;
+    // met de toetswaarde 0,13 (ISO 10456, 500 kg/m3) verschuift het vlak naar 150 mm.
     const r = forClass(4);
-    expect(r.planePosition).toBe(110);
-    expect(r.planeInnerLayer).toBe("Minerale wol (dekens)");
+    expect(r.planePosition).toBe(150);
+    expect(r.planeInnerLayer).toBe("Spouw (niet gevent.) Rd=0.17");
   });
 
   it("pi varieert per maand en volgt pe + 1,10·Δp(θe)", () => {

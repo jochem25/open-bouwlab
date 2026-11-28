@@ -112,3 +112,38 @@ describe("MATERIALS_DATABASE — soortelijke warmte c", () => {
     }
   });
 });
+
+/**
+ * Stap B (VOORSTEL, O-2026-11-28-01): lambda-correcties met bron per materiaal.
+ * NTA 8800:2025+C1:2026 bijlage E eerst (metselwerk E.14/E.16/E.17), anders de
+ * materiaaltoets van 04-11-2026 (norm/fabrikant).
+ */
+describe("MATERIALS_DATABASE - lambda-correcties met bron (stap B)", () => {
+  const byId = (id: string) => MATERIALS_DATABASE.find((m) => m.id === id);
+
+  it("13 materialen volgen NTA 8800 bijlage E, 34 de materiaaltoets", () => {
+    const nta = MATERIALS_DATABASE.filter((m) => m.lambdaSource?.bron.startsWith("NTA 8800"));
+    const toets = MATERIALS_DATABASE.filter((m) => m.lambdaSource?.bron.startsWith("toets 04-11"));
+    expect(nta.length).toBe(13);
+    expect(toets.length).toBe(34);
+  });
+
+  it("bijlage E: lambda = droog binnenmilieu, lambda_nat = overige toepassingen (afgerond)", () => {
+    const cases: ReadonlyArray<readonly [string, number, number]> = [
+      ["metselwerk-kalkzandsteen", 1.0, 1.75], // E.16, klasse 1850 (DB-rho 1900)
+      ["metselwerk-b4-gevelklinkers", 0.7, 1.16], // E.14 metselwerk, 1800
+      ["beton-cellenbeton-500", 0.145, 0.155], // E.17: 0,141/0,153 naar boven afgerond
+      ["beton-cellenbeton-700", 0.195, 0.22], // E.17: 0,195/0,211
+    ];
+    for (const [id, l, ln] of cases) {
+      expect(byId(id)?.lambda, id).toBe(l);
+      expect(byId(id)?.lambdaWet, id).toBe(ln);
+      expect(byId(id)?.lambdaSource?.betrouwbaarheid, id).toBe("norm");
+    }
+  });
+
+  it("buiten bijlage E (cellenbeton 1000, beton in situ) blijft de toetswaarde", () => {
+    expect(byId("beton-cellenbeton-1000")?.lambda).toBe(0.29);
+    expect(byId("beton-beton-gewapend")?.lambda).toBe(2.5);
+  });
+});
