@@ -21,6 +21,15 @@ const R_SI: Record<VerticalPosition, number> = {
 /** Buitenoppervlakteweerstand Rse [m²·K/W]. */
 const R_SE = 0.04;
 
+/**
+ * Oppervlakteweerstanden Rsi/Rse [m²·K/W] die `calculateRc` voor een
+ * constructiepositie gebruikt. Ook gebruikt door de dynamische berekening
+ * (`dynamicThermal.ts`), zodat beide met dezelfde waarden rekenen.
+ */
+export function surfaceResistances(position: VerticalPosition): { rSi: number; rSe: number } {
+  return { rSi: R_SI[position], rSe: R_SE };
+}
+
 /** Aantal decimalen waarop U-waarden in de UI en opslag worden afgerond. */
 const UVALUE_DECIMALS = 3;
 
