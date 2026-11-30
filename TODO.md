@@ -17,14 +17,17 @@
 
 ## Materiaalcorrecties lambda/rho (2026-11-28, branch `feat/materialen-correctie-1104`, O-2026-11-28-01 stap B) - VOORSTEL
 - [x] lambda-correcties: 13 metselwerkmaterialen uit NTA 8800 bijlage E (E.14/E.16/E.17), 34 uit de toets 04-11 (norm/fabrikant); bron per materiaal in `lambda_bron`; impactrapport in de LEVERING van O-2026-11-28-01
-- [ ] Buitenblad (gevelklinker) rekent nu met lambda "droog binnenmilieu"; `lambda_nat` (overige toepassingen) wordt door de Rc-calculator niet gebruikt - besluit nodig
+- [x] Lambda per laag (msg_7fe52b0a2763 punt 2): buitenzijde van de buitenste isolatielaag/spouw = `lambda_nat`, rest `lambda`; regel in `layerLambda.params.json`; Rc/Glaser/jaarbalans/dynamisch via `layerLambda.ts`
+- [ ] Binnenconstructies (woningscheidende wand, verdiepingsvloer) krijgen nu ook lambda_nat aan een "buitenzijde"; besluit: regel alleen bij grenstype buiten/grond/onverwarmd?
+- [ ] Plat dak in de catalogus staat buiten -> binnen (app-conventie binnen -> buiten); U nu gelijk, maar Glaser/dynamisch en de lambda-regel lezen de volgorde verkeerd om
+- [ ] lambda_nat ontbreekt voor o.a. gipskarton, stucwerk gips, sierpleister mineraal, vezelcementplaat (melding; lambda gebruikt)
 - [ ] Poroton/snelbouw (geperforeerd), lichtbeton, schuimbeton, cellenbeton 1000 (buiten E.17) niet via bijlage E; isolatie niet via de forfaitaire E.10/E.11
-- [ ] `lambda_nat` is bij de toets-correcties niet bijgewerkt (soms kleiner dan de nieuwe lambda, bijv. beton gewapend 2,10 < 2,5)
+- [x] `lambda_nat` nergens meer kleiner dan `lambda` (beton gewapend, breedplaatvloer 2,10 -> 2,5 = lambda; test bewaakt)
 - [x] 7 nieuwe varianten (HDPE, 5x houtvezel, katoen) met vast id; mu overgenomen van het verwante bestaande record (niet getoetst)
 - [ ] Besluit Jochem; niet samenvoegen met `feat/dynamisch-13786` zonder dat besluit
 - [ ] Houtwol-record (is een houtvezelplaat 0,040/160): hernoemen of corrigeren
 - [ ] Splitsingsadviezen uit de toets (basalt/graniet, tegels natuursteen, hardhout/multiplex, cementgebonden plaat, PE, RVS, kalkzandsteen binnen/buiten, zachtboard, kanaalplaatvloer)
-- [ ] Catalogus-U-waarden (`constructionCatalogue.ts` `uValue`) zijn vast en volgen de correctie niet; bij overname opnieuw afleiden
+- [x] Catalogus-U blijft vast (besluit punt 3); melding in app en rapport staat op main (c243d67)
 
 ## Vochtklassen in de jaarlijkse vochtbalans (2026-11-23, branch `feat/vochtklassen`, O-2026-11-23-01)
 - [x] Vochtklassen 1-5, ruimtetype, eigen binnenklimaat; pi per maand; pi en p_c in tabel en rapport; Glaser-label indicatief
