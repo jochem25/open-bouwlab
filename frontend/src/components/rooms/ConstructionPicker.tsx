@@ -9,6 +9,7 @@ import {
 } from "../../lib/constructionCatalogue";
 import { useCatalogueStore } from "../../store/catalogueStore";
 import { useModellerStore } from "../modeller/modellerStore";
+import { CATALOGUE_U_NOTE } from "../../lib/catalogueUNote";
 import { getProjectConstructionUValue } from "../modeller/projectConstructionUtils";
 import type { ProjectConstruction } from "../modeller/types";
 
@@ -193,6 +194,14 @@ export function ConstructionPicker({
         )}
 
         {/* Catalogue entries by category */}
+        {filteredCatalogue.size > 0 && (
+          <div
+            className="border-b border-[var(--oaec-border-subtle)] px-3 py-1.5 text-[11px] text-on-surface-muted"
+            data-testid="catalogue-u-note"
+          >
+            Catalogus: vaste U, niet uit de lagen; kan afwijken van de Rc-calculator.
+          </div>
+        )}
         {CATEGORY_ORDER.map((cat) => {
           const entries = filteredCatalogue.get(cat);
           if (!entries) return null;
@@ -216,7 +225,10 @@ export function ConstructionPicker({
                       </span>
                     )}
                   </span>
-                  <span className="ml-2 tabular-nums text-on-surface-muted">
+                  <span
+                    className="ml-2 tabular-nums text-on-surface-muted"
+                    title={CATALOGUE_U_NOTE}
+                  >
                     {entry.uValue.toFixed(2)} W/m²K
                   </span>
                 </button>

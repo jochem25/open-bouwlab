@@ -5,11 +5,15 @@
 - [x] C: rekenkern `frontend/src/lib/dynamicThermal.ts` (matrixmethode, 24 h), parameters/regels met bronlabel in `dynamicThermal.params.json`, kernversie 1.0.0
 - [x] D: analytische controles + 7 openbare voorbeelden in `tests/verification/rc-dynamisch_*` (alle binnen tolerantie), Help > Verificatie
 - [x] E: blok "Zomer / dynamisch" in de Rc-calculator + sectie in het Rc-rapport
-- [ ] B (lambda/rho-correcties): voorstel op `feat/materialen-correctie-1104`, besluit Jochem; niet samenvoegen zonder go
+- [ ] B (lambda/rho-correcties): voorstel op `feat/materialen-correctie-1104`, lambda per laag (buitenzijde isolatie = lambda_nat) in uitvoering; niet samenvoegen zonder go
 - [ ] Normatief maken zodra NEN-EN-ISO 13786 in bezit is: regels in de params op `normatief:` en gevallen in `tests/verification/rc-dynamisch_normatief_*`
 - [ ] Inhomogene lagen (stijlen/kepers) zitten niet in de dynamische berekening
 - [ ] c niet in de pyRevit-export (`generate-materialen-json.mjs` kent het veld niet)
 - [ ] Visuele controle van het blok in de draaiende app (alleen SSR-rendertest + productiebuild gedaan)
+- [x] Live op main (ff f5f9372, go Jochem 30-11, msg_7fe52b0a2763 punt 1)
+- [x] Melding catalogus-U (vast, niet uit lagen) in bibliotheek, picker, Rc-calculator en warmteverliesrapport (msg_7fe52b0a2763 punt 3)
+- [ ] Catalogus-U wijkt bij 12 van 29 opbouwen af van de lagen-U (main, 30-11), o.a. binnenwanden en tussenvloer: catalogus rekent met 2x Rsi, `calculateRc` met Rsi + Rse. Besluit nodig: Rsi/Rsi voor binnenconstructies in de Rc-calculator of catalogus-U bijstellen
+- [ ] Houtwol-record (feitelijk houtvezelplaat 0,040/160) en cellenbeton 1000 (buiten E.17): ongewijzigd, besluit open
 
 ## Vochtklassen in de jaarlijkse vochtbalans (2026-11-23, branch `feat/vochtklassen`, O-2026-11-23-01)
 - [x] Vochtklassen 1-5, ruimtetype, eigen binnenklimaat; pi per maand; pi en p_c in tabel en rapport; Glaser-label indicatief

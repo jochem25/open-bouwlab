@@ -16,6 +16,7 @@ import {
   GLASER_DEFAULTS,
 } from "../lib/glaserCalculation";
 import { DynamicThermalBlock } from "../components/construction/DynamicThermalBlock";
+import { CATALOGUE_U_NOTE, uDiffers } from "../lib/catalogueUNote";
 import { calculateDynamic } from "../lib/dynamicThermal";
 import { getMaterialById, type Material } from "../lib/materialsDatabase";
 import { buildRcReportData } from "../lib/rcReportBuilder";
@@ -236,6 +237,12 @@ export function RcCalculator() {
 
   // Afgeleide waarden
   const position = CATEGORY_POSITION[category] ?? "wall";
+
+  // Vaste U van de bewerkte catalogusopbouw (besluit punt 3, O-2026-11-28-01).
+  const editedCatalogueU = useMemo(
+    () => (editId ? allEntries.find((e) => e.id === editId)?.uValue ?? null : null),
+    [editId, allEntries],
+  );
 
   const rcResult = useMemo(
     () => calculateRc(layers, position),
@@ -1368,6 +1375,13 @@ export function RcCalculator() {
                     {meetsRequirement ? " \u2714" : " \u2718"}
                   </span>
                 </div>
+
+                {editedCatalogueU != null && uDiffers(editedCatalogueU, rcResult.uValue) && (
+                  <p className="text-xs text-on-surface-muted" data-testid="catalogue-u-note">
+                    Catalogus-U (vast, gebruikt in de warmteverliesberekening):{" "}
+                    {editedCatalogueU.toFixed(2)} W/m{"²"}K. {CATALOGUE_U_NOTE}
+                  </p>
+                )}
 
                 <DynamicThermalBlock result={dynamicResult} />
               </div>

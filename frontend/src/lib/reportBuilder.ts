@@ -24,7 +24,8 @@ import {
   VERTICAL_POSITION_LABELS,
 } from "./constants";
 import { isIsso53Heating } from "./normSwitch";
-import { calculateRc, type LayerInput } from "./rcCalculation";
+import { CATALOGUE_U_NOTE, uDiffers } from "./catalogueUNote";
+import { calculateRc, roundUValue, type LayerInput } from "./rcCalculation";
 import { getMaterialById } from "./materialsDatabase";
 import { bblMinimumVentilationRate } from "./roomDefaults";
 import { SPACER_LABELS_NL } from "./spacerTable";
@@ -129,6 +130,7 @@ export async function buildReportData(
     projectConstructions,
     thetaIDefault,
     thetaEDefault,
+    project.rooms,
   );
   const tojuliSection = toggles.tojuli
     ? await buildTojuliSection(project)
@@ -799,6 +801,20 @@ function buildRoomInputBlocks(
 // Constructie-opbouw & Rc-waarden — sectie ná Uitgangspunten, vóór Vertrekken
 // ---------------------------------------------------------------------------
 
+/** Unieke element-U-waarden per gekoppelde ProjectConstruction (in de vertrekken). */
+function usedUValuesByConstruction(rooms: Room[]): Map<string, number[]> {
+  const map = new Map<string, number[]>();
+  for (const room of rooms) {
+    for (const ce of room.constructions) {
+      if (!ce.project_construction_id) continue;
+      const list = map.get(ce.project_construction_id) ?? [];
+      if (!list.includes(ce.u_value)) list.push(ce.u_value);
+      map.set(ce.project_construction_id, list);
+    }
+  }
+  return map;
+}
+
 /** Build the "Constructie-opbouw & Rc-waarden" section.
  *
  * Per ProjectConstruction met layers: ISO 6946 Rc/U-resultaat via `calculateRc`.
@@ -814,10 +830,12 @@ async function buildConstructiesSection(
   projectConstructions: ProjectConstruction[],
   thetaI: number,
   thetaE: number,
+  rooms: Room[] = [],
 ): Promise<Record<string, unknown> | null> {
   if (projectConstructions.length === 0) return null;
 
   const content: Record<string, unknown>[] = [];
+  const usedU = usedUValuesByConstruction(rooms);
 
   // Overzicht-tabel — alle constructies met Rc + U op een rij, zodat de
   // lezer eerst de samenvatting ziet voordat de per-laag detail-blokken
@@ -851,6 +869,16 @@ async function buildConstructiesSection(
     headers: ["Naam", "Type", "Rc [m²·K/W]", "U [W/m²·K]"],
     rows: overviewRows,
   });
+  if (projectConstructions.some((pc) => pc.catalogueSourceId)) {
+    // Besluit planner msg_7fe52b0a2763 punt 3 (O-2026-11-28-01).
+    content.push({
+      type: "paragraph",
+      text:
+        `<i>${CATALOGUE_U_NOTE} In de warmteverliesberekening van de vertrekken geldt ` +
+        "de U-waarde van het element; die is voor een catalogusconstructie de vaste " +
+        "catalogus-U, totdat de opbouw in de Rc-calculator wordt bewerkt.</i>",
+    });
+  }
   content.push({ type: "spacer", height_mm: 6 });
 
   for (const pc of projectConstructions) {
@@ -946,6 +974,21 @@ async function buildConstructiesSection(
         rows: resultRows,
       });
       content.push({ type: "spacer", height_mm: 3 });
+
+      const differing = (usedU.get(pc.id) ?? []).filter((u) =>
+        uDiffers(u, roundUValue(rcResult.uValue)),
+      );
+      if (differing.length > 0) {
+        const list = differing.map((u) => fmt2(u)).join(", ");
+        content.push({
+          type: "paragraph",
+          text:
+            `<i>Let op: de vertrekken rekenen voor deze constructie met U = ${list} ` +
+            `W/m²·K${pc.catalogueSourceId ? " (vaste catalogus-U)" : ""}, niet met de ` +
+            `U uit de lagen hierboven (${fmt2(rcResult.uValue)} W/m²·K).</i>`,
+        });
+        content.push({ type: "spacer", height_mm: 3 });
+      }
 
       // Temperatuurverloop diagram — stationair regime, θ_i / θ_e uit project
       const tempLayers = pc.layers.map((l, i) => {

@@ -17,6 +17,7 @@ import {
   type CatalogueCategory,
   type CatalogueEntry,
 } from "../lib/constructionCatalogue";
+import { CATALOGUE_U_NOTE, catalogueLayerU, uDiffers } from "../lib/catalogueUNote";
 import { VERTICAL_POSITION_LABELS } from "../lib/constants";
 import {
   MATERIAL_CATEGORY_LABELS,
@@ -304,6 +305,9 @@ function ConstructionsView() {
           </tbody>
         </table>
       </div>
+      <p className="mt-2 text-xs text-on-surface-muted" data-testid="catalogue-u-note">
+        {CATALOGUE_U_NOTE}
+      </p>
     </>
   );
 }
@@ -908,6 +912,7 @@ function ConstructionRow({
 }: ConstructionRowProps) {
   const [draft, setDraft] = useState<Partial<CatalogueEntry>>({});
   const navigate = useNavigate();
+  const layerU = useMemo(() => catalogueLayerU(entry), [entry]);
 
   // Inline quick-rename state (apart van full edit form).
   const [isRenamingName, setIsRenamingName] = useState(false);
@@ -1050,6 +1055,15 @@ function ConstructionRow({
       <td className="px-3 py-2.5 text-right tabular-nums text-on-surface-secondary">
         {entry.uValue.toFixed(2)}
         <span className="ml-1 text-xs text-on-surface-muted">W/m²K</span>
+        {layerU != null && uDiffers(entry.uValue, layerU) && (
+          <div
+            className="text-[10px] text-on-surface-muted"
+            title={CATALOGUE_U_NOTE}
+            data-testid="catalogue-u-layers"
+          >
+            uit lagen {layerU.toFixed(2)}
+          </div>
+        )}
       </td>
       <td className="px-3 py-2.5 text-on-surface-secondary">
         {MATERIAL_TYPE_LABELS[entry.materialType]}
