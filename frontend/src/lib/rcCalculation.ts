@@ -7,6 +7,7 @@
 
 import type { VerticalPosition } from "../types";
 
+import { resolveLayerLambdas, type LambdaCondition } from "./layerLambda";
 import { getMaterialById, type Material } from "./materialsDatabase";
 
 // ---------- Oppervlakteweerstanden (NEN-EN-ISO 6946) ----------
@@ -88,7 +89,10 @@ export interface LayerInput {
 export interface LayerResult {
   name: string;
   thickness: number;
+  /** Gebruikte rekenwaarde lambda (zie `layerLambda.ts`). */
   lambda: number | null;
+  /** Welke rekenwaarde: binnen (lambda), buiten (lambda_nat), override. Alleen bij DB-match. */
+  lambdaCondition?: LambdaCondition;
   /** Thermische weerstand van deze laag [m²·K/W] (homogeen of effectief). */
   r: number;
   /** Effectieve R na inhomogeen-correctie [m²·K/W]. Alleen bij stud. */
@@ -117,6 +121,8 @@ export interface RcResult {
   ratio?: number;
   /** Correctie bevestigingsmiddelen ΔU_f [W/(m²·K)]. */
   deltaUf?: number;
+  /** Meldingen bij de lambda-keuze per laag (bijv. lambda_nat ontbreekt). */
+  lambdaNotes?: string[];
 }
 
 // ---------- Helpers ----------
@@ -125,14 +131,14 @@ export interface RcResult {
 function layerResistance(
   material: Material,
   thicknessMm: number,
-  lambdaOverride?: number,
+  lambdaUsed: number | null,
 ): number {
   // Spouwen/folies met vaste Rd-waarde (database wint van override)
   if (material.rdFixed !== null) {
     return material.rdFixed;
   }
 
-  const lambda = lambdaOverride ?? material.lambda;
+  const lambda = lambdaUsed;
   if (lambda === null || lambda <= 0) return 0;
 
   // d in meters
@@ -178,9 +184,11 @@ export function calculateRc(
   const rSe = R_SE;
 
   const hasInhomogeneous = layers.some((l) => l.stud);
+  const resolved = resolveLayerLambdas(layers);
+  const lambdaNotes = resolved.notes;
 
   // Bouw per-laag resultaten op
-  const layerResults: LayerResult[] = layers.map((input) => {
+  const layerResults: LayerResult[] = layers.map((input, index) => {
     const material = getMaterialById(input.materialId);
     if (!material) {
       // Geen database-match: gebruik de lambdaOverride wanneer die beschikbaar
@@ -201,12 +209,11 @@ export function calculateRc(
       };
     }
 
-    const lambda = input.lambdaOverride ?? material.lambda;
-    const rHomogeneous = layerResistance(material, input.thickness, input.lambdaOverride);
+    const { lambda, studLambda: studLambdaUsed, condition } = resolved.layers[index]!;
+    const rHomogeneous = layerResistance(material, input.thickness, lambda);
 
     if (input.stud) {
-      const studMaterial = getMaterialById(input.stud.materialId);
-      const studLambda = studMaterial?.lambda ?? 0;
+      const studLambda = studLambdaUsed ?? 0;
       const fStud = input.stud.width / input.stud.spacing;
       const dMeters = input.thickness / 1000;
 
@@ -224,6 +231,7 @@ export function calculateRc(
         name: material.name,
         thickness: input.thickness,
         lambda,
+        lambdaCondition: condition,
         r: rEff,
         rEffective: rEff,
         studFraction: fStud,
@@ -234,13 +242,15 @@ export function calculateRc(
       name: material.name,
       thickness: input.thickness,
       lambda,
+      lambdaCondition: condition,
       r: rHomogeneous,
     };
   });
 
   // Als er inhomogene lagen zijn → combined method
   if (hasInhomogeneous) {
-    return calculateCombined(layers, layerResults, rSi, rSe);
+    const combined = calculateCombined(layers, layerResults, rSi, rSe, resolved.layers);
+    return lambdaNotes.length > 0 ? { ...combined, lambdaNotes } : combined;
   }
 
   // Standaard homogene berekening
@@ -255,6 +265,7 @@ export function calculateRc(
     rc,
     rTotal,
     uValue,
+    ...(lambdaNotes.length > 0 ? { lambdaNotes } : {}),
   };
 }
 
@@ -271,6 +282,7 @@ function calculateCombined(
   layerResults: LayerResult[],
   rSi: number,
   rSe: number,
+  lambdas: ReturnType<typeof resolveLayerLambdas>["layers"],
 ): RcResult {
   // Bepaal fractionele oppervlakken.
   // Vereenvoudiging: we nemen aan dat alle inhomogene lagen dezelfde
@@ -320,9 +332,8 @@ function calculateCombined(
     const dMeters = input.thickness / 1000;
 
     if (input.stud) {
-      const studMaterial = getMaterialById(input.stud.materialId);
-      const studLambda = studMaterial?.lambda ?? 0;
-      const lambdaIns = input.lambdaOverride ?? material.lambda ?? 0;
+      const studLambda = lambdas[i]!.studLambda ?? 0;
+      const lambdaIns = lambdas[i]!.lambda ?? 0;
 
       const fStud = input.stud.width / input.stud.spacing;
       const fIns = 1 - fStud;
@@ -345,7 +356,7 @@ function calculateCombined(
       }
     } else {
       // Homogene laag — zelfde R in alle secties
-      const rLayer = layerResistance(material, input.thickness, input.lambdaOverride);
+      const rLayer = layerResistance(material, input.thickness, lambdas[i]!.lambda);
       rTotalA += rLayer;
       rTotalB += rLayer;
       rLowerSum += rLayer;

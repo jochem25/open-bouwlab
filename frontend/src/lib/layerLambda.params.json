@@ -1,0 +1,17 @@
+{
+  "schema": "layer-lambda-params/1",
+  "toelichting": "Keuze van de rekenwaarde lambda per laag in de Rc-calculator (Rc/U, Glaser, jaarbalans, dynamisch). Besluit planner msg_7fe52b0a2763 punt 2 (go Jochem 30-11-2026), O-2026-11-28-01. Laagvolgorde binnen -> buiten (laag 0 = binnenzijde).",
+  "regels": [
+    {
+      "id": "lambda-per-laag",
+      "omschrijving": "Lagen aan de buitenzijde van de buitenste isolatielaag of spouw rekenen met lambda_nat (lambda_calc 'overige toepassingen'); lagen aan de binnenzijde, de isolatielaag/spouw zelf en opbouwen zonder isolatie of spouw rekenen met lambda (lambda_calc 'droog binnenmilieu'). Een lambda-override wint altijd.",
+      "grenscategorieen": ["isolatie_mineraal", "isolatie_kunststof", "isolatie_natuurlijk", "spouw"],
+      "bron": "normatief:NTA 8800:2025+C1:2026 bijlage E, E.2.2.3 en tabellen E.14-E.17 (rekenwaarden metselwerk, kolommen droog binnenmilieu / overige toepassingen), voor metselwerk"
+    },
+    {
+      "id": "lambda-nat-ontbreekt",
+      "omschrijving": "Ontbreekt lambda_nat voor een laag aan de buitenzijde, dan wordt lambda gebruikt en gemeld.",
+      "bron": "publiek:besluit planner msg_7fe52b0a2763 punt 2"
+    }
+  ]
+}

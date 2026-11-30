@@ -7,6 +7,7 @@
 
 import type { VerticalPosition } from "../types";
 
+import { resolveLayerLambdas } from "./layerLambda";
 import { getMaterialById, type MaterialCategory } from "./materialsDatabase";
 
 // ---------- Oppervlakteweerstanden ----------
@@ -134,15 +135,18 @@ export function calculateGlaser(input: GlaserInput): GlaserResult {
   const layerHatchPatterns: (string | undefined)[] = [];
   const layerStuds: (LayerStudInfo | undefined)[] = [];
 
-  for (const li of layerInputs) {
+  const resolvedLambdas = resolveLayerLambdas(layerInputs).layers;
+  for (const [index, li] of layerInputs.entries()) {
     const mat = getMaterialById(li.materialId);
     if (!mat) continue;
+    // Rekenwaarde lambda per laag (binnen/buiten), zie layerLambda.ts.
+    const lambdaUsed = resolvedLambdas[index]!.lambda;
 
     let r: number;
     if (mat.rdFixed !== null) {
       r = mat.rdFixed;
-    } else if (mat.lambda && mat.lambda > 0) {
-      r = (li.thickness / 1000) / mat.lambda;
+    } else if (lambdaUsed && lambdaUsed > 0) {
+      r = (li.thickness / 1000) / lambdaUsed;
     } else {
       r = 0;
     }

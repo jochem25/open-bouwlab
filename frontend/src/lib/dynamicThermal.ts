@@ -35,6 +35,7 @@
 import type { VerticalPosition } from "../types";
 
 import PARAMS from "./dynamicThermal.params.json";
+import { resolveLayerLambdas } from "./layerLambda";
 import { getMaterialById } from "./materialsDatabase";
 import type { LayerInput } from "./rcCalculation";
 
@@ -270,7 +271,8 @@ export function calculateDynamic(
   const neglected: string[] = [];
   let inhomogeneousIgnored = false;
 
-  for (const input of layers) {
+  const resolvedLambdas = resolveLayerLambdas(layers).layers;
+  for (const [index, input] of layers.entries()) {
     if (!input.materialId) continue;
     const material = getMaterialById(input.materialId);
     if (!material) {
@@ -290,7 +292,7 @@ export function calculateDynamic(
       dyn.push({ kind: "resistance", name: material.name, r: material.rdFixed });
       continue;
     }
-    const lambda = input.lambdaOverride ?? material.lambda;
+    const lambda = resolvedLambdas[index]!.lambda;
     if (lambda === null || lambda <= 0) {
       neglected.push(material.name);
       continue;

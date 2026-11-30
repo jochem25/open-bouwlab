@@ -1376,6 +1376,14 @@ export function RcCalculator() {
                   </span>
                 </div>
 
+                {(rcResult.lambdaNotes?.length ?? 0) > 0 && (
+                  <ul className="text-xs text-on-surface-muted" data-testid="lambda-notes">
+                    {rcResult.lambdaNotes?.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
+                )}
+
                 {editedCatalogueU != null && uDiffers(editedCatalogueU, rcResult.uValue) && (
                   <p className="text-xs text-on-surface-muted" data-testid="catalogue-u-note">
                     Catalogus-U (vast, gebruikt in de warmteverliesberekening):{" "}

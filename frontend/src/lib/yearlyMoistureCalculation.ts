@@ -14,6 +14,7 @@ import {
   type HumidityClass,
   internalVapourPressure,
 } from "./humidityClasses";
+import { resolveLayerLambdas } from "./layerLambda";
 import { getMaterialById } from "./materialsDatabase";
 
 // ---------- Toepasbaarheid (grenstype) ----------
@@ -184,15 +185,18 @@ export function calculateYearlyMoisture(
 
   // Bouw laagdata op
   const layerData: LayerData[] = [];
-  for (const li of layers) {
+  const resolvedLambdas = resolveLayerLambdas(layers).layers;
+  for (const [index, li] of layers.entries()) {
     const mat = getMaterialById(li.materialId);
     if (!mat) continue;
+    // Rekenwaarde lambda per laag (binnen/buiten), zie layerLambda.ts.
+    const lambdaUsed = resolvedLambdas[index]!.lambda;
 
     let r: number;
     if (mat.rdFixed !== null) {
       r = mat.rdFixed;
-    } else if (mat.lambda && mat.lambda > 0) {
-      r = (li.thickness / 1000) / mat.lambda;
+    } else if (lambdaUsed && lambdaUsed > 0) {
+      r = (li.thickness / 1000) / lambdaUsed;
     } else {
       r = 0;
     }

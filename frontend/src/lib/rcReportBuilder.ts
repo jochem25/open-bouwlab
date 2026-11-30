@@ -168,7 +168,10 @@ function buildLayersSection(input: RcReportInput): Record<string, unknown> {
 
   // Lagen
   for (const layerResult of rcResult.layers) {
-    const lambdaStr = layerResult.lambda !== null ? layerResult.lambda.toFixed(3) : "\u2014";
+    const natSuffix = layerResult.lambdaCondition === "buiten" ? " (nat)" : "";
+    const lambdaStr = layerResult.lambda !== null
+      ? `${layerResult.lambda.toFixed(3)}${natSuffix}`
+      : "\u2014";
     const thicknessStr = layerResult.thickness > 0 ? String(layerResult.thickness) : "\u2014";
     let nameStr = layerResult.name;
     if (layerResult.studFraction !== undefined) {
@@ -198,6 +201,17 @@ function buildLayersSection(input: RcReportInput): Record<string, unknown> {
         headers: ["Materiaal", "Dikte [mm]", "\u03BB [W/(m·K)]", "R [m²K/W]"],
         rows: layerRows,
       },
+      {
+        type: "paragraph",
+        text:
+          "λ per laag: lagen aan de buitenzijde van de buitenste isolatielaag of spouw " +
+          "rekenen met λ voor overige toepassingen (nat), de overige lagen met λ voor " +
+          "droog binnenmilieu. Bron: NTA 8800:2025+C1:2026 bijlage E (metselwerk).",
+      },
+      ...(rcResult.lambdaNotes ?? []).map((note) => ({
+        type: "paragraph",
+        text: `<i>${note}</i>`,
+      })),
     ],
   };
 }

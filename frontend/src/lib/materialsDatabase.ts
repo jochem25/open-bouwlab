@@ -213,9 +213,10 @@ interface RawMaterial {
 //    de bronwaarde uit de materiaaltoets van 04-11-2026, alleen regels met
 //    |delta| > 10 % en betrouwbaarheid norm/fabrikant.
 // 3. De bron staat per materiaal in `lambda_bron`.
-// LET OP: de Rc-calculator rekent met `lambda`; `lambda_nat` wordt niet gebruikt.
-// Met regel 1 rekent ook een buitenblad (gevelklinker) met "droog binnenmilieu".
-// Niet samenvoegen met feat/dynamisch-13786 zonder besluit van Jochem.
+// Lambda per laag (besluit planner msg_7fe52b0a2763 punt 2): lagen aan de buitenzijde
+// van de buitenste isolatielaag of spouw rekenen met `lambda_nat`, de rest met `lambda`
+// (zie lib/layerLambda.ts en layerLambda.params.json). `lambda_nat` is nergens kleiner
+// dan `lambda` (test). Niet samenvoegen met main zonder go van Jochem.
 
 // ---------- Soortelijke warmte c [J/(kg·K)] ----------
 // Bron: materiaaltoets 04-11-2026 (D:/dev/shared/uitvoer/open-bouwlab/
@@ -276,7 +277,7 @@ const RAW_MATERIALS: RawMaterial[] = [
   { id: "metselwerk-snelbouw", categorie: "Metselwerk", naam: "Snelbouw", lambda: 0.68, lambda_nat: 0.87, mu: 10, rho: 1350, rd_vast: null, alpha: 6, c: 1000, c_bron: { bron: "EN 1745 / ISO 10456 Tabel 4 via CAT-EC §3.14", betrouwbaarheid: "indicatief" }, keywords: ["snelbouw", "betonblok"] },
 
   // Beton
-  { id: "beton-beton-gewapend", categorie: "Beton", naam: "Beton gewapend", lambda: 2.5, lambda_nat: 2.10, mu: 80, rho: 2400, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "ISO 10456 Tabel 3 reinforced", betrouwbaarheid: "norm" }, lambda_bron: { bron: "toets 04-11: ISO 10456 Tabel 3 reinforced", betrouwbaarheid: "norm" }, keywords: ["beton", "gewapend", "constructief"] },
+  { id: "beton-beton-gewapend", categorie: "Beton", naam: "Beton gewapend", lambda: 2.5, lambda_nat: 2.5, mu: 80, rho: 2400, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "ISO 10456 Tabel 3 reinforced", betrouwbaarheid: "norm" }, lambda_bron: { bron: "toets 04-11: ISO 10456 Tabel 3 reinforced; lambda_nat = lambda (was 2,10)", betrouwbaarheid: "norm" }, keywords: ["beton", "gewapend", "constructief"] },
   { id: "beton-beton-ongewapend", categorie: "Beton", naam: "Beton ongewapend", lambda: 1.65, lambda_nat: 1.65, mu: 70, rho: 2200, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "ISO 10456 Tabel 3 concrete medium density 2200 / 1.65", betrouwbaarheid: "norm" }, lambda_bron: { bron: "toets 04-11: ISO 10456 Tabel 3 concrete medium density 2200 / 1.65", betrouwbaarheid: "norm" }, keywords: ["beton", "ongewapend"] },
   { id: "beton-cellenbeton-400", categorie: "Beton", naam: "Cellenbeton 400", lambda: 0.12, lambda_nat: 0.13, mu: 6, rho: 400, rd_vast: null, alpha: 8, c: 1000, c_bron: { bron: "CAT-EC §3.4.2 hormigón celular curado en autoclave 400", betrouwbaarheid: "norm" }, lambda_bron: { bron: "NTA 8800:2025+C1:2026 tabel E.17, rho 400", betrouwbaarheid: "norm" }, keywords: ["cellenbeton", "ytong", "400"] },
   { id: "beton-cellenbeton-500", categorie: "Beton", naam: "Cellenbeton 500", lambda: 0.145, lambda_nat: 0.155, mu: 8, rho: 500, rd_vast: null, alpha: 8, c: 1000, c_bron: { bron: "CAT-EC §3.4.2", betrouwbaarheid: "norm" }, lambda_bron: { bron: "NTA 8800:2025+C1:2026 tabel E.17, rho 500", betrouwbaarheid: "norm" }, keywords: ["cellenbeton", "ytong", "500"] },
@@ -290,7 +291,7 @@ const RAW_MATERIALS: RawMaterial[] = [
   { id: "beton-cementdekvloer", categorie: "Beton", naam: "Cementdekvloer", lambda: 1.4, lambda_nat: 1.70, mu: 30, rho: 2000, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "CAT-EC §3.5 cementmortel cp 1000", betrouwbaarheid: "indicatief" }, keywords: ["dekvloer", "cement", "afwerk"] },
   { id: "beton-anhydriet-dekvloer", categorie: "Beton", naam: "Anhydriet dekvloer", lambda: 1.2, lambda_nat: 1.50, mu: 20, rho: 2100, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "ISO 10456 gips/calciumsulfaat c 1000 via CAT-EC §3.5/3.7", betrouwbaarheid: "indicatief" }, keywords: ["anhydriet", "dekvloer", "giet"] },
   { id: "beton-magnesiet-dekvloer", categorie: "Beton", naam: "Magnesiet dekvloer", lambda: 0.47, lambda_nat: 0.60, mu: 15, rho: 1400, rd_vast: null, alpha: 12, c: null, keywords: ["magnesiet", "dekvloer", "sorel", "steinholz"] },
-  { id: "beton-breedplaatvloer", categorie: "Beton", naam: "Breedplaatvloer", lambda: 2.5, lambda_nat: 2.10, mu: 80, rho: 2400, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "ISO 10456 Tabel 3 (als gewapend beton)", betrouwbaarheid: "norm" }, lambda_bron: { bron: "toets 04-11: Als gewapend beton", betrouwbaarheid: "norm" }, keywords: ["breedplaat", "vloer", "prefab"] },
+  { id: "beton-breedplaatvloer", categorie: "Beton", naam: "Breedplaatvloer", lambda: 2.5, lambda_nat: 2.5, mu: 80, rho: 2400, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "ISO 10456 Tabel 3 (als gewapend beton)", betrouwbaarheid: "norm" }, lambda_bron: { bron: "toets 04-11: Als gewapend beton; lambda_nat = lambda (was 2,10)", betrouwbaarheid: "norm" }, keywords: ["breedplaat", "vloer", "prefab"] },
   { id: "beton-kanaalplaatvloer", categorie: "Beton", naam: "Kanaalplaatvloer", lambda: 1.5, lambda_nat: 1.85, mu: 70, rho: 1473, rd_vast: null, alpha: 12, c: 1000, c_bron: { bron: "beton, ISO 10456 Tabel 3 via CAT-EC §3.18.3", betrouwbaarheid: "fabrikant" }, keywords: ["kanaalplaat", "vloer", "hol"] },
 
   // Plaatmateriaal
