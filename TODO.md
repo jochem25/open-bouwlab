@@ -19,12 +19,16 @@
 - [x] lambda-correcties: 13 metselwerkmaterialen uit NTA 8800 bijlage E (E.14/E.16/E.17), 34 uit de toets 04-11 (norm/fabrikant); bron per materiaal in `lambda_bron`; impactrapport in de LEVERING van O-2026-11-28-01
 - [x] Lambda per laag (msg_7fe52b0a2763 punt 2): buitenzijde van de buitenste isolatielaag/spouw = `lambda_nat`, rest `lambda`; regel in `layerLambda.params.json`; Rc/Glaser/jaarbalans/dynamisch via `layerLambda.ts`
 - [x] Reikwijdte (besluit Jochem 02-12, msg_df7ce9a9ef39 punt 1): lambda_nat alleen bij grenstype buiten/grond/onverwarmd; aangrenzend vertrek/gebouw overal lambda. Grenstype doorgegeven aan alle aanroepen; projectconstructies via `catalogueBoundaryType`, import via `uniformBoundaryType`; onbekend = buiten + melding
-- [ ] Grenstype `water` valt nu onder droog (niet genoemd in het besluit); bevestigen of het bij buiten/grond hoort
-- [ ] Projectconstructies hebben geen eigen grenstype: alleen via de ingebouwde catalogusbron; zelfgemaakte projectconstructies en eigen bibliotheekopbouwen als bron = onbekend (buiten + melding). Veld `boundaryType` op `ProjectConstruction` overwegen
+- [x] Grenstype `water` rekent nat, gelijk aan grond (msg_49309d90d4ca punt 2)
+- [x] Veld `boundaryType` op `ProjectConstruction` (msg_49309d90d4ca punt 3): eigen veld, anders catalogusbron, anders onbekend = buiten + melding; keuzelijst op de projectconstructiekaart. Bestaande projectconstructies zonder catalogusbron blijven 'onbekend' tot iemand het kiest
 - [x] Platte daken omgedraaid naar binnen -> buiten (msg_df7ce9a9ef39 punt 2); `constructionCatalogue.test.ts` legt laag 0 = binnenzijde / laatste laag = buitenzijde vast voor alle 29 opbouwen (plus dakbedekking laatst, dampremmer warm van de isolatie)
-- [ ] Platte daken (PIR + PE-folie 0,15 sd 7,5 m onder bitumen) tonen na het omdraaien ophoping in de jaarbalans (22-24 g/m2, 240 dagen): dampremmer in de catalogus herzien (bijv. bitumineuze dampremmende laag)? Besluit
+- [x] Platte daken: dampremmer PE-folie 0,15 -> bitumineuze dampremmer OMEGA ALUBIT VFK (sd 1500 m, ISOCELL technische fiche 11_2026_NL; msg_49309d90d4ca punt 1). Jaarbalans 22-24 g/m2 / 240 dagen -> 0 / 0. Glaser (20/-10, 50/80 %) meldt nog condensatie op PIR | bitumen door het buitenklimaat (pActual 280 > pSat 266 Pa)
+- [ ] pyRevit `materialen_database.json` opnieuw genereren (168 materialen; `npm run generate:materialen -- --out ...`), andere repo
 - [x] lambda_nat ontbrekend (msg_df7ce9a9ef39 punt 3): geen bron gevonden (NTA 8800 E.1 heeft voor overige materialen geen droog/nat-splitsing; toets 04-11 geen natte waarde; ISO 10456 tabel 4 niet in het corpus); droge waarde + melding, zoekverantwoording in `materialsDatabase.ts`
-- [ ] Bitumen SBS (dakbedekking, categorie folie met lambda) krijgt aan de buitenzijde de melding 'geen lambda_nat'; folies uitzonderen van de regel? Besluit
+- [x] Folies/membranen (categorie folie: bitumen, PE, EPDM) geen melding 'geen lambda_nat' (msg_49309d90d4ca punt 4); 'dunne lagen' uitgelegd als categorie folie, geen diktegrens
+- [x] Nat/droog per laag (msg_49309d90d4ca punt 5): `lambdaMode` auto/nat/droog (ontbrekend = auto), keuzelijst in Rc-calculator en LayerEditor, melding per laag en waarschuwing bij handmatig droog waar automatisch nat geldt, in scherm en rapporten
+- [ ] Visuele controle keuzelijsten nat/droog en grenstype in de draaiende app (alleen tsc, tests en build gedaan)
+- [ ] `resolveConstruction` en 'Opslaan als projectconstructie' nemen `lambdaOverride` niet mee (bestaand gedrag, niet aangepast)
 - [ ] Poroton/snelbouw (geperforeerd), lichtbeton, schuimbeton, cellenbeton 1000 (buiten E.17) niet via bijlage E; isolatie niet via de forfaitaire E.10/E.11
 - [x] `lambda_nat` nergens meer kleiner dan `lambda` (beton gewapend, breedplaatvloer 2,10 -> 2,5 = lambda; test bewaakt)
 - [x] 7 nieuwe varianten (HDPE, 5x houtvezel, katoen) met vast id; mu overgenomen van het verwante bestaande record (niet getoetst)
@@ -39,7 +43,7 @@
 - [x] `driesOut` = ma bereikt ergens in de jaarcyclus 0 (was: december < 0,1). GO planner 23-11 (msg_579e5435d52e)
 - [x] Jaarbalans alleen voor grenstype exterior; overige grenstypen 'niet van toepassing' (GO planner 24-11, msg_7855fb161b3c)
 - [ ] Onverwarmde ruimte (kruipruimte, zolder) heeft wel een eigen klimaat; nu uitgesloten. Eventueel later rekenen met een klimaat per grenstype
-- [ ] Projectconstructies hebben geen eigen grenstype (afgeleid van de bronconstructie via catalogueSourceId)
+- [x] Projectconstructies hebben een eigen grenstype (`boundaryType`, msg_49309d90d4ca punt 3)
 - [ ] Kritiek vlak = argmax gc in de koudste maand; bij een droog jaar is dat het 'minst drogende' vlak en verspringt het; ISO 13788 kent meerdere condensatievlakken
 - [ ] `wetDays` = natte maanden x 30 (grof); schimmelrisico > 90 dagen hangt daaraan
 - [ ] RcCompare rekent nog met eigen binnenklimaat 20 °C / 50 % (bewust niet aangepast)
