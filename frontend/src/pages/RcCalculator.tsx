@@ -10,6 +10,7 @@ import {
   buildLayerName,
   CATALOGUE_CATEGORY_LABELS,
   type CatalogueCategory,
+  toCatalogueLayers,
 } from "../lib/constructionCatalogue";
 import {
   calculateGlaser,
@@ -19,6 +20,7 @@ import { DynamicThermalBlock } from "../components/construction/DynamicThermalBl
 import { LambdaModeSelect } from "../components/construction/LambdaModeSelect";
 import { CATALOGUE_U_NOTE, uDiffers } from "../lib/catalogueUNote";
 import { calculateDynamic } from "../lib/dynamicThermal";
+import { glaserBalanceNote } from "../lib/glaserBalanceNote";
 import { isLambdaWarning, type LambdaMode } from "../lib/layerLambda";
 import { getMaterialById, type Material } from "../lib/materialsDatabase";
 import { buildRcReportData } from "../lib/rcReportBuilder";
@@ -354,6 +356,12 @@ export function RcCalculator() {
     [boundaryType, layers, position, thetaI, rhI, selectedClimate, internalMoisture],
   );
 
+  // Uitleg Glaser (stationair, extreme maand) versus jaarbalans (bepalend).
+  const glaserNote = useMemo(
+    () => glaserBalanceNote(glaserResult.hasCondensation, moistureResult, thetaE, rhE),
+    [glaserResult.hasCondensation, moistureResult, thetaE, rhE],
+  );
+
   const rcMin = RC_MIN_BOUWBESLUIT[position];
   const meetsRequirement = rcResult.rc >= rcMin;
   const hasInhomogeneous = layers.some((l) => l.stud);
@@ -521,13 +529,7 @@ export function RcCalculator() {
     if (validLayers.length === 0) return;
 
     const layerName = buildLayerName(validLayers);
-    const mappedLayers = validLayers.map((l) => ({
-      materialId: l.materialId,
-      thickness: l.thickness,
-      lambdaOverride: l.lambdaOverride,
-      lambdaMode: l.lambdaMode,
-      stud: l.stud,
-    }));
+    const mappedLayers = toCatalogueLayers(validLayers);
     const entryData = {
       name: layerName,
       category,
@@ -600,12 +602,8 @@ export function RcCalculator() {
       materialType,
       verticalPosition: position,
       boundaryType,
-      layers: validLayers.map((l) => ({
-        materialId: l.materialId,
-        thickness: l.thickness,
-        lambdaMode: l.lambdaMode,
-        stud: l.stud,
-      })),
+      // Alle rekenvelden, ook lambdaOverride (ontbrak; vervolg 4 punt 3).
+      layers: toCatalogueLayers(validLayers),
     });
 
     addToast("Opgeslagen als projectconstructie", "success");
@@ -1106,10 +1104,15 @@ export function RcCalculator() {
                   </span>
                 )}
               </h3>
-              {glaserResult.hasCondensation ? (
+              {glaserResult.hasCondensation && glaserNote.tone === "bad" ? (
                 <span className="flex items-center gap-1.5 rounded-full bg-red-600/20 px-2.5 py-0.5 text-xs font-medium text-red-400">
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-600/150" />
-                  Condensatierisico
+                  {glaserNote.badge}
+                </span>
+              ) : glaserResult.hasCondensation ? (
+                <span className="flex items-center gap-1.5 rounded-full oa-badge-warning px-2.5 py-0.5 text-xs font-medium">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--theme-warning)]" />
+                  {glaserNote.badge}
                 </span>
               ) : (
                 glaserResult.totalThickness > 0 && (
@@ -1184,10 +1187,15 @@ export function RcCalculator() {
                 thetaI={thetaI}
                 thetaE={thetaE}
               />
-              <p className="mt-2 text-xs text-on-surface-muted">
-                <strong>Indicatief, ontwerpcondities θe = {thetaE} °C</strong> (stationair). Het
-                oordeel over inwendige condensatie en vochtophoping volgt uit de jaarlijkse
-                vochtbalans hieronder, die per maand rekent.
+              <p
+                className={`mt-2 text-xs ${
+                  glaserResult.hasCondensation
+                    ? "rounded oa-warning-box px-3 py-2"
+                    : "text-on-surface-muted"
+                }`}
+                data-testid="glaser-balance-note"
+              >
+                <strong>Indicatief (stationair).</strong> {glaserNote.text}
               </p>
             </div>
           </div>

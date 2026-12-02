@@ -13,6 +13,7 @@ import {
   type CatalogueCategory,
 } from "./constructionCatalogue";
 import type { GlaserResult } from "./glaserCalculation";
+import { glaserBalanceNote, glaserMethodSentence } from "./glaserBalanceNote";
 import { generateGlaserSvg, svgToPngBase64 } from "./glaserSvg";
 import { generateMoistureYearSvg } from "./moistureYearSvg";
 import {
@@ -336,9 +337,14 @@ export function buildDynamicSection(result: DynamicResult): Record<string, unkno
 async function buildGlaserSection(input: RcReportInput): Promise<Record<string, unknown>> {
   const { glaserResult, thetaI, thetaE, rhI, rhE } = input;
 
+  // Uitleg Glaser (stationair, extreme maand) versus jaarbalans (bepalend), gelijk aan het scherm.
+  const note = glaserBalanceNote(glaserResult.hasCondensation, input.moistureResult, thetaE, rhE);
+
   const condensText = glaserResult.hasCondensation
-    ? "<b>Condensatierisico aanwezig.</b> De werkelijke dampdruk overschrijdt de verzadigingsdruk op \u00E9\u00E9n of meer grensvlakken."
-    : "Geen condensatierisico. De werkelijke dampdruk blijft overal onder de verzadigingsdruk.";
+    ? "<b>Condensatie bij de stationaire ontwerpconditie.</b> De werkelijke dampdruk overschrijdt " +
+      "de verzadigingsdruk op \u00E9\u00E9n of meer grensvlakken. " +
+      `<i>${note.text}</i>`
+    : `Geen condensatie bij de stationaire ontwerpconditie. <i>${note.text}</i>`;
 
   // Interface points table
   const pointRows = glaserResult.interfacePoints.map((p) => [
@@ -378,8 +384,7 @@ async function buildGlaserSection(input: RcReportInput): Promise<Record<string, 
         type: "paragraph",
         text:
           `<b>Indicatief, ontwerpcondities θe = ${thetaE} °C</b> (stationair). ` +
-          "Het oordeel over inwendige condensatie en vochtophoping volgt uit de jaarlijkse " +
-          "vochtbalans (NEN-EN-ISO 13788), die per maand rekent.",
+          glaserMethodSentence(thetaE, rhE),
       },
       { type: "spacer", height_mm: 2 },
       {

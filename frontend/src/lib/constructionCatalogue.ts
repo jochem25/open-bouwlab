@@ -65,7 +65,7 @@ const SHORT_NAMES: Record<string, string> = {
   "metselwerk-b4-gevelklinkers": "Klinker",
   "plaatmateriaal-gipskartonplaat": "Gips",
   "folie-dampremmend-pe-folie-0-15mm": "PE-folie",
-  "folie-dampremmend-isocell-omega-alubit-vfk": "Alubit",
+  "folie-dampremmend-bitumen-alu": "Bit.dampremmer",
   "hout-osb": "OSB",
   "isolatie-mineraal-minerale-wol-platen": "MW",
   "isolatie-mineraal-minerale-wol-dekens": "MWd",
@@ -537,7 +537,7 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
 
   {
     id: "plat-dak-nieuwbouw",
-    name: "Stuc 10 | Beton 200 | Alubit | PIRalu 140 | Bitumen 5",
+    name: "Stuc 10 | Beton 200 | Bit.dampremmer | PIRalu 140 | Bitumen 5",
     category: "daken",
     uValue: 0.15,
     materialType: "masonry",
@@ -547,14 +547,14 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     layers: [
       { materialId: "afwerking-stucwerk-gips", thickness: 10 },
       { materialId: "beton-beton-gewapend", thickness: 200 },
-      { materialId: "folie-dampremmend-isocell-omega-alubit-vfk", thickness: 0 },
+      { materialId: "folie-dampremmend-bitumen-alu", thickness: 0 },
       { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 140 },
       { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
   },
   {
     id: "plat-dak-geisoleerd",
-    name: "Stuc 10 | Beton 200 | Alubit | PIRalu 95 | Bitumen 5",
+    name: "Stuc 10 | Beton 200 | Bit.dampremmer | PIRalu 95 | Bitumen 5",
     category: "daken",
     uValue: 0.22,
     materialType: "masonry",
@@ -564,7 +564,7 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     layers: [
       { materialId: "afwerking-stucwerk-gips", thickness: 10 },
       { materialId: "beton-beton-gewapend", thickness: 200 },
-      { materialId: "folie-dampremmend-isocell-omega-alubit-vfk", thickness: 0 },
+      { materialId: "folie-dampremmend-bitumen-alu", thickness: 0 },
       { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 95 },
       { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
@@ -699,6 +699,27 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Laag kopieren: een plek voor alle velden die de berekening gebruikt
+// ---------------------------------------------------------------------------
+
+/**
+ * Kopieer lagen naar de opgeslagen vorm (CatalogueLayer) met alle velden die
+ * de berekening leest: materiaal, dikte, lambdaOverride, lambdaMode en stud.
+ * Gebruikt bij resolveConstruction en bij opslaan uit de Rc-calculator, zodat
+ * een nieuw rekenveld niet op een van die plekken vergeten wordt (bestaande
+ * fout: lambdaOverride ontbrak, besluit Jochem 02-12 vervolg 4 punt 3).
+ */
+export function toCatalogueLayers(layers: readonly CatalogueLayer[]): CatalogueLayer[] {
+  return layers.map((l) => ({
+    materialId: l.materialId,
+    thickness: l.thickness,
+    lambdaOverride: l.lambdaOverride,
+    lambdaMode: l.lambdaMode,
+    stud: l.stud,
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // Unified lookup: project constructions + catalogue
 // ---------------------------------------------------------------------------
 
@@ -716,13 +737,9 @@ export function resolveConstruction(
   // Check project constructions first (proj- prefix)
   const projEntry = projectConstructions.find((c) => c.id === entryId);
   if (projEntry) {
-    // Map CatalogueLayer → LayerInput (inclusief stud en nat/droog-keuze)
-    const layerInputs = projEntry.layers.map((l) => ({
-      materialId: l.materialId,
-      thickness: l.thickness,
-      lambdaMode: l.lambdaMode,
-      stud: l.stud,
-    }));
+    // CatalogueLayer → LayerInput: alle rekenvelden, ook lambdaOverride en lambdaMode
+    // (besluit Jochem 02-12 vervolg 4 punt 3).
+    const layerInputs = toCatalogueLayers(projEntry.layers);
     const rcResult = calculateRc(
       layerInputs,
       projEntry.verticalPosition,

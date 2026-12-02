@@ -38,7 +38,7 @@ describe("MATERIALS_DATABASE — id-contract", () => {
     }
   });
 
-  it("aantal materialen in de database blijft 168 (wijzig bewust; +ALUBIT msg_49309d90d4ca)", () => {
+  it("aantal materialen in de database blijft 168 (wijzig bewust; +bitumineuze dampremmer alu msg_49309d90d4ca)", () => {
     expect(MATERIALS_DATABASE.length).toBe(168);
   });
 });

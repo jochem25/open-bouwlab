@@ -19,7 +19,7 @@ describe("generate-materialen-json — generator-output", () => {
   const source = readFileSync(sourcePath, "utf8");
   const rawMaterials = parseRawMaterials(source);
 
-  it("levert precies 168 materialen op (167 + OMEGA ALUBIT VFK, msg_49309d90d4ca punt 1)", () => {
+  it("levert precies 168 materialen op (167 + bitumineuze dampremmer met aluminium, msg_49309d90d4ca punt 1)", () => {
     expect(rawMaterials.length).toBe(168);
   });
 

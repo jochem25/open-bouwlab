@@ -389,12 +389,13 @@ const RAW_MATERIALS: RawMaterial[] = [
   // Folie - Dampremmend (sd = mu × d_nominaal)
   { id: "folie-dampremmend-pe-folie-0-15mm", categorie: "Folie - Dampremmend", naam: "PE-folie 0.15mm", lambda: null, mu: 50000, rho: null, rd_vast: 0.0, sd_vast: 7.5, alpha: null, keywords: ["pe", "folie", "dampremmend"] },
   { id: "folie-dampremmend-pe-folie-0-20mm", categorie: "Folie - Dampremmend", naam: "PE-folie 0.20mm", lambda: null, mu: 80000, rho: null, rd_vast: 0.0, sd_vast: 16, alpha: null, keywords: ["pe", "folie", "dampremmend"] },
-  // Bitumineuze dampremmer plat dak (besluit Jochem 02-12-2026, msg_49309d90d4ca punt 1). Bron:
+  // Bitumineuze dampremmer plat dak (besluit Jochem 02-12-2026, msg_49309d90d4ca punt 1; generiek
+  // materiaal, geen merknaam, besluit Jochem 02-12 vervolg 4 punt 1). Bron voor sd:
   // ISOCELL, Technische fiche OMEGA ALUBIT VFK Dampscherm, versie 11_2026_NL (isocell.com,
   // PDBL_MA_OMEGA_ALUBIT_SK_NL.pdf, opgehaald 02-12-2026): "Aluminiumlaminaatfolie met
   // versterking uit glasvezellagen. Gecoat met koud bitumen", "sd-waarde >= 1500 m",
   // "Dikte 0.6 mm". sd = de opgegeven ondergrens 1500 m; mu = 1500 / 0,0006 = 2 500 000.
-  { id: "folie-dampremmend-isocell-omega-alubit-vfk", categorie: "Folie - Dampremmend", naam: "OMEGA ALUBIT VFK (bitumineus, alu)", merk: "Isocell", lambda: null, mu: 2500000, rho: null, rd_vast: 0.0, sd_vast: 1500, sd_bron: { bron: "ISOCELL Technische fiche OMEGA ALUBIT VFK 11_2026_NL: sd >= 1500 m, dikte 0,6 mm", betrouwbaarheid: "fabrikant" }, alpha: null, keywords: ["bitumen", "bitumineus", "alu", "dampremmend", "dampscherm", "plat dak", "isocell", "omega", "alubit"] },
+  { id: "folie-dampremmend-bitumen-alu", categorie: "Folie - Dampremmend", naam: "Bitumineuze dampremmer met aluminium", lambda: null, mu: 2500000, rho: null, rd_vast: 0.0, sd_vast: 1500, sd_bron: { bron: "ISOCELL Technische fiche OMEGA ALUBIT VFK 11_2026_NL: sd >= 1500 m, dikte 0,6 mm", betrouwbaarheid: "fabrikant" }, alpha: null, keywords: ["bitumen", "bitumineus", "alu", "aluminium", "dampremmend", "dampremmer", "dampscherm", "plat dak"] },
   { id: "folie-dampremmend-pe-folie-0-30mm-avs", categorie: "Folie - Dampremmend", naam: "PE-folie 0.30mm (AVS)", lambda: null, mu: 100000, rho: null, rd_vast: 0.0, sd_vast: 30, alpha: null, keywords: ["pe", "avs", "dampremmend"] },
 
   // Folie - Miofol (sd uit productdatabladen)

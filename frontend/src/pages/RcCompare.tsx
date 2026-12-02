@@ -8,6 +8,7 @@ import {
   type CatalogueCategory,
   type CatalogueLayer,
 } from "../lib/constructionCatalogue";
+import { glaserBalanceNote, type GlaserBalanceNote } from "../lib/glaserBalanceNote";
 import { calculateGlaser, GLASER_DEFAULTS } from "../lib/glaserCalculation";
 import {
   calculateRc,
@@ -86,6 +87,8 @@ interface ColumnComputed {
   meetsRequirement: boolean;
   hasCondensation: boolean;
   glaserResult: ReturnType<typeof calculateGlaser>;
+  /** Uitleg Glaser (stationair) versus jaarbalans (bepalend). */
+  glaserNote: GlaserBalanceNote;
   moistureResult: ReturnType<typeof calculateYearlyMoisture>;
   /** Jaarbalans van toepassing (grenst aan buitenlucht)? */
   moistureApplies: boolean;
@@ -144,6 +147,12 @@ function computeColumn(
     meetsRequirement: rcResult.rc >= rcMin,
     hasCondensation: glaserResult.hasCondensation,
     glaserResult,
+    glaserNote: glaserBalanceNote(
+      glaserResult.hasCondensation,
+      moistureResult,
+      GLASER_DEFAULTS.thetaE,
+      GLASER_DEFAULTS.rhE,
+    ),
     moistureResult,
     moistureApplies: yearlyMoistureApplies(boundaryType),
     maxMa: moistureResult?.maxMa ?? 0,
@@ -279,11 +288,7 @@ function CompareColumn({
               <h3 className="text-sm font-semibold text-on-surface-secondary">
                 Glaser (steady-state, {GLASER_DEFAULTS.thetaE}°C)
               </h3>
-              {computed.hasCondensation ? (
-                <StatusBadge tone="bad" label="Condensatierisico" />
-              ) : (
-                <StatusBadge tone="ok" label="Geen condensatie" />
-              )}
+              <StatusBadge tone={computed.glaserNote.tone} label={computed.glaserNote.badge} />
             </div>
             <div className="px-4 py-3">
               <GlaserDiagram
@@ -291,6 +296,9 @@ function CompareColumn({
                 thetaI={GLASER_DEFAULTS.thetaI}
                 thetaE={GLASER_DEFAULTS.thetaE}
               />
+              <p className="mt-2 text-xs text-on-surface-muted" data-testid="glaser-balance-note">
+                <strong>Indicatief (stationair).</strong> {computed.glaserNote.text}
+              </p>
             </div>
           </div>
 
@@ -387,10 +395,10 @@ function DeltaSummary({
           <div className="mt-0.5 text-on-surface">
             {!condDiffers
               ? a.hasCondensation
-                ? "Beide: risico"
+                ? "Beide: condensatie (stationair)"
                 : "Beide: vrij"
-              : `A: ${a.hasCondensation ? "risico" : "vrij"} · B: ${
-                  b.hasCondensation ? "risico" : "vrij"
+              : `A: ${a.hasCondensation ? "condensatie" : "vrij"} · B: ${
+                  b.hasCondensation ? "condensatie" : "vrij"
                 }`}
           </div>
         </div>
