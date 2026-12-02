@@ -9,6 +9,10 @@
  * `lambda` ("droog binnenmilieu"). Tussen verwarmde ruimten overal `lambda`.
  * Laagvolgorde binnen -> buiten (laag 0 = binnenzijde).
  *
+ * Per laag kan de gebruiker de regel overrulen met `lambdaMode` ("nat" of
+ * "droog"; ontbrekend of "auto" = de regel). Besluit Jochem 02-12-2026
+ * msg_49309d90d4ca punt 5.
+ *
  * Een plek voor de keuze, zodat Rc/U, Glaser, jaarbalans en de dynamische
  * berekening dezelfde rekenwaarde gebruiken.
  */
@@ -26,12 +30,29 @@ export type LambdaCondition =
   /** buitenzijde, maar lambda_nat ontbreekt: lambda gebruikt en gemeld */
   | "buiten-zonder-nat"
   /** lambda-override van de gebruiker of import */
-  | "override";
+  | "override"
+  /** handmatig nat gekozen (lambdaMode "nat") */
+  | "handmatig-nat"
+  /** handmatig droog gekozen (lambdaMode "droog") */
+  | "handmatig-droog";
+
+/** Keuze per laag: automatisch (regel, standaard), nat (lambda_nat) of droog (lambda). */
+export type LambdaMode = "auto" | "nat" | "droog";
+
+export const LAMBDA_MODES: readonly LambdaMode[] = ["auto", "nat", "droog"];
+
+export const LAMBDA_MODE_LABELS: Record<LambdaMode, string> = {
+  auto: "automatisch",
+  nat: "nat",
+  droog: "droog",
+};
 
 /** Minimale laagvorm (compatibel met LayerInput en CatalogueLayer). */
 export interface LambdaLayerInput {
   materialId: string;
   lambdaOverride?: number;
+  /** Handmatige keuze nat/droog; ontbrekend = "auto". */
+  lambdaMode?: LambdaMode;
   stud?: { materialId: string };
 }
 
@@ -41,6 +62,10 @@ export interface LayerLambda {
   /** Gebruikte lambda van het stijlmateriaal (alleen bij stud). */
   studLambda: number | null;
   condition: LambdaCondition;
+  /** Wat de regel zonder handmatige keuze zou geven (gelijk aan condition bij "auto"). */
+  autoCondition: Exclude<LambdaCondition, "handmatig-nat" | "handmatig-droog">;
+  /** True bij handmatig droog waar de regel lambda_nat geeft (onderschatting warmteverlies). */
+  warning?: boolean;
 }
 
 export interface LayerLambdaResult {
@@ -49,12 +74,18 @@ export interface LayerLambdaResult {
   boundaryIndex: number;
   /** True als lambda_nat aan de buitenzijde geldt (grenstype buiten/grond/onverwarmd of onbekend). */
   wetApplies: boolean;
-  /** Meldingen (lambda_nat ontbreekt, grenstype onbekend). */
+  /** Meldingen (lambda_nat ontbreekt, grenstype onbekend, handmatig nat/droog, waarschuwingen). */
   notes: string[];
+  /** Waarschuwingen (ook in notes): handmatig droog waar de regel lambda_nat geeft. */
+  warnings: string[];
 }
 
 const BOUNDARY_CATEGORIES: ReadonlySet<MaterialCategory> = new Set(
   params.regels[0]!.grenscategorieen as MaterialCategory[],
+);
+
+const NO_MISSING_WET_NOTE_CATEGORIES: ReadonlySet<MaterialCategory> = new Set(
+  params.regels[2]!.geen_melding_categorieen as MaterialCategory[],
 );
 
 const WET_BOUNDARY_TYPES: ReadonlySet<BoundaryType> = new Set(
@@ -90,19 +121,66 @@ export function outerBoundaryIndex(layers: readonly LambdaLayerInput[]): number 
   return -1;
 }
 
-function pick(
-  material: Material | undefined,
-  outside: boolean,
-): { lambda: number | null; missingWet: boolean } {
+interface Pick {
+  lambda: number | null;
+  /** lambda_nat gevraagd maar niet bekend: droge lambda gebruikt. */
+  missingWet: boolean;
+}
+
+function pick(material: Material | undefined, wet: boolean): Pick {
   if (!material) return { lambda: null, missingWet: false };
   // Vaste Rd (spouw, folie) wint in de R-berekening; lambda doet dan niet mee.
-  if (!outside || material.lambda === null || material.rdFixed !== null) {
+  if (!wet || material.lambda === null || material.rdFixed !== null) {
     return { lambda: material.lambda, missingWet: false };
   }
   if (material.lambdaWet !== null && material.lambdaWet > 0) {
     return { lambda: material.lambdaWet, missingWet: false };
   }
   return { lambda: material.lambda, missingWet: true };
+}
+
+/** True als een ontbrekende lambda_nat gemeld moet worden (niet bij folies/membranen). */
+function notifyMissingWet(material: Material): boolean {
+  return !NO_MISSING_WET_NOTE_CATEGORIES.has(material.category);
+}
+
+/** Melding per laag met een handmatige keuze. */
+export function manualModeNote(index: number, name: string, mode: "nat" | "droog"): string {
+  return `Laag ${index + 1} (${name}): handmatig ${mode} gekozen`;
+}
+
+const LAMBDA_REPORT_SUFFIX: Record<LambdaCondition, string> = {
+  binnen: "",
+  buiten: " (nat)",
+  "buiten-zonder-nat": "",
+  override: "",
+  "handmatig-nat": " (nat, handmatig)",
+  "handmatig-droog": " (droog, handmatig)",
+};
+
+/**
+ * Achtervoegsel bij lambda in een rapporttabel. Een handmatige keuze per laag
+ * is altijd zichtbaar (besluit msg_49309d90d4ca punt 5).
+ */
+export function lambdaReportSuffix(condition: LambdaCondition | undefined): string {
+  return condition ? LAMBDA_REPORT_SUFFIX[condition] : "";
+}
+
+/** Begin van elke waarschuwing in notes (uitvoer en rapport tonen die opvallend). */
+export const LAMBDA_WARNING_PREFIX = "Waarschuwing:";
+
+/** True als een melding uit resolveLayerLambdas een waarschuwing is. */
+export function isLambdaWarning(note: string): boolean {
+  return note.startsWith(LAMBDA_WARNING_PREFIX);
+}
+
+/** Waarschuwing bij handmatig droog waar de regel lambda_nat geeft. */
+export function manualDryWarning(index: number, name: string, wet: number, dry: number): string {
+  return (
+    `${LAMBDA_WARNING_PREFIX} laag ${index + 1} (${name}) handmatig droog gerekend ` +
+    `(lambda ${dry}); ` +
+    `automatisch zou lambda_nat ${wet} gelden. Risico: warmteverlies onderschat`
+  );
 }
 
 /**
@@ -117,44 +195,90 @@ export function resolveLayerLambdas(
   const boundaryIndex = outerBoundaryIndex(layers);
   const wetApplies = wetLambdaApplies(boundaryType);
   const notes: string[] = [];
+  const warnings: string[] = [];
   const noted = new Set<string>();
-  let anyOutside = false;
+  let anyAutoOutside = false;
+
+  const noteMissing = (m: Material | undefined, missing: boolean): void => {
+    if (missing && m && notifyMissingWet(m) && !noted.has(m.id)) {
+      noted.add(m.id);
+      notes.push(
+        `${m.name}: geen lambda_nat bekend (geen bron); aan de buitenzijde gerekend ` +
+          `met de droge lambda ${m.lambda}`,
+      );
+    }
+  };
 
   const result = layers.map((input, i): LayerLambda => {
     const outside = wetApplies && boundaryIndex >= 0 && i > boundaryIndex;
-    if (outside) anyOutside = true;
-    const material = getMaterialById(input.materialId);
-    const main = pick(material, outside);
-    const studMaterial = input.stud ? getMaterialById(input.stud.materialId) : undefined;
-    const stud = input.stud ? pick(studMaterial, outside) : { lambda: null, missingWet: false };
-
+    const mode: LambdaMode = input.lambdaMode ?? "auto";
     const hasOverride = input.lambdaOverride !== undefined;
-    for (const [m, missing] of [
-      [material, main.missingWet && !hasOverride],
-      [studMaterial, stud.missingWet],
-    ] as const) {
-      if (missing && m && !noted.has(m.id)) {
-        noted.add(m.id);
-        notes.push(
-          `${m.name}: geen lambda_nat bekend (geen bron); aan de buitenzijde gerekend ` +
-            `met de droge lambda ${m.lambda}`,
-        );
-      }
-    }
+    const material = getMaterialById(input.materialId);
+    const studMaterial = input.stud ? getMaterialById(input.stud.materialId) : undefined;
+
+    // Wat de regel geeft (automatisch).
+    const autoMain = pick(material, outside);
+    const autoStud = input.stud ? pick(studMaterial, outside) : { lambda: null, missingWet: false };
+    let autoCondition: LayerLambda["autoCondition"] = "binnen";
+    if (hasOverride) autoCondition = "override";
+    else if (outside) autoCondition = autoMain.missingWet ? "buiten-zonder-nat" : "buiten";
 
     if (hasOverride) {
-      return { lambda: input.lambdaOverride ?? null, studLambda: stud.lambda, condition: "override" };
+      if (outside) anyAutoOutside = true;
+      noteMissing(studMaterial, mode === "auto" && autoStud.missingWet);
+      return {
+        lambda: input.lambdaOverride ?? null,
+        studLambda: autoStud.lambda,
+        condition: "override",
+        autoCondition,
+      };
     }
-    let condition: LambdaCondition = "binnen";
-    if (outside) condition = main.missingWet ? "buiten-zonder-nat" : "buiten";
-    return { lambda: main.lambda, studLambda: stud.lambda, condition };
+
+    if (mode === "auto") {
+      if (outside) anyAutoOutside = true;
+      noteMissing(material, autoMain.missingWet);
+      noteMissing(studMaterial, autoStud.missingWet);
+      return {
+        lambda: autoMain.lambda,
+        studLambda: autoStud.lambda,
+        condition: autoCondition,
+        autoCondition,
+      };
+    }
+
+    // Handmatige keuze.
+    const wet = mode === "nat";
+    const main = pick(material, wet);
+    const stud = input.stud ? pick(studMaterial, wet) : { lambda: null, missingWet: false };
+    const name = material?.name ?? input.materialId;
+    let warned = false;
+    notes.push(manualModeNote(i, name, mode));
+    if (wet) {
+      noteMissing(material, main.missingWet);
+      noteMissing(studMaterial, stud.missingWet);
+    } else if (
+      autoCondition === "buiten" &&
+      ((autoMain.lambda ?? 0) > (main.lambda ?? 0) || (autoStud.lambda ?? 0) > (stud.lambda ?? 0))
+    ) {
+      const w = manualDryWarning(i, name, autoMain.lambda ?? 0, main.lambda ?? 0);
+      warnings.push(w);
+      notes.push(w);
+      warned = true;
+    }
+    return {
+      lambda: main.lambda,
+      studLambda: stud.lambda,
+      condition: wet ? "handmatig-nat" : "handmatig-droog",
+      autoCondition,
+      ...(warned ? { warning: true } : {}),
+    };
   });
 
-  if (boundaryType === undefined && anyOutside) {
+  if (boundaryType === undefined && anyAutoOutside) {
     notes.push(UNKNOWN_BOUNDARY_NOTE);
   }
 
-  return { layers: result, boundaryIndex, wetApplies, notes };
+  return { layers: result, boundaryIndex, wetApplies, notes, warnings };
 }
 
 /** Alle grenstypen (Record dwingt volledigheid af bij een nieuw grenstype). */

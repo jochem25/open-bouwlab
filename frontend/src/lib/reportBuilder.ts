@@ -25,7 +25,8 @@ import {
 } from "./constants";
 import { isIsso53Heating } from "./normSwitch";
 import { CATALOGUE_U_NOTE, uDiffers } from "./catalogueUNote";
-import { catalogueBoundaryType } from "./constructionCatalogue";
+import { projectConstructionBoundaryType } from "./constructionCatalogue";
+import { isLambdaWarning, lambdaReportSuffix } from "./layerLambda";
 import { calculateRc, roundUValue, type LayerInput } from "./rcCalculation";
 import { getMaterialById } from "./materialsDatabase";
 import { bblMinimumVentilationRate } from "./roomDefaults";
@@ -855,10 +856,11 @@ async function buildConstructiesSection(
           materialId: l.materialId,
           thickness: l.thickness,
           lambdaOverride: l.lambdaOverride,
+          lambdaMode: l.lambdaMode,
           stud: l.stud,
         })),
         pc.verticalPosition,
-        catalogueBoundaryType(pc.catalogueSourceId),
+        projectConstructionBoundaryType(pc),
       );
       return [pc.name, typeLabel, fmt2(rcResult.rc), fmt2(rcResult.uValue)];
     } catch {
@@ -899,6 +901,7 @@ async function buildConstructiesSection(
         materialId: l.materialId,
         thickness: l.thickness,
         lambdaOverride: l.lambdaOverride,
+        lambdaMode: l.lambdaMode,
         stud: l.stud,
       }));
 
@@ -907,7 +910,7 @@ async function buildConstructiesSection(
         rcResult = calculateRc(
           layerInputs,
           pc.verticalPosition,
-          catalogueBoundaryType(pc.catalogueSourceId),
+          projectConstructionBoundaryType(pc),
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -924,12 +927,13 @@ async function buildConstructiesSection(
         const r = rcResult.layers[i];
         const material = getMaterialById(l.materialId);
         const materialName = material?.name ?? l.materialId;
-        const lambdaVal = l.lambdaOverride ?? material?.lambda;
+        // Gebruikte rekenwaarde (lambda per laag, incl. handmatig nat/droog).
+        const lambdaVal = r ? r.lambda : (l.lambdaOverride ?? material?.lambda);
         const rValue = r ? fmt2(r.r) : "—";
         return [
           materialName,
           `${fmt2(l.thickness)} mm`,
-          lambdaVal != null ? fmt2(lambdaVal) : "—",
+          lambdaVal != null ? `${fmt2(lambdaVal)}${lambdaReportSuffix(r?.lambdaCondition)}` : "—",
           rValue,
         ];
       });
@@ -940,6 +944,12 @@ async function buildConstructiesSection(
         headers: ["Materiaal", "Dikte", "λ (W/m·K)", "R (m²·K/W)"],
         rows: layerRows,
       });
+      for (const note of rcResult.lambdaNotes ?? []) {
+        content.push({
+          type: "paragraph",
+          text: isLambdaWarning(note) ? `<b>${note}</b>` : `<i>${note}</i>`,
+        });
+      }
       content.push({ type: "spacer", height_mm: 2 });
 
       // Resultaten tabel

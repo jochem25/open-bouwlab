@@ -1,6 +1,6 @@
 {
   "schema": "layer-lambda-params/1",
-  "toelichting": "Keuze van de rekenwaarde lambda per laag in de Rc-calculator (Rc/U, Glaser, jaarbalans, dynamisch). Besluit planner msg_7fe52b0a2763 punt 2 (go Jochem 30-11-2026) en msg_df7ce9a9ef39 (besluit Jochem 02-12-2026), O-2026-11-28-01. Laagvolgorde binnen -> buiten (laag 0 = binnenzijde, laatste laag = buitenzijde).",
+  "toelichting": "Keuze van de rekenwaarde lambda per laag in de Rc-calculator (Rc/U, Glaser, jaarbalans, dynamisch). Besluit planner msg_7fe52b0a2763 punt 2 (go Jochem 30-11-2026) en msg_df7ce9a9ef39 (besluit Jochem 02-12-2026) en msg_49309d90d4ca (besluit Jochem 02-12-2026, vervolg), O-2026-11-28-01. Laagvolgorde binnen -> buiten (laag 0 = binnenzijde, laatste laag = buitenzijde).",
   "regels": [
     {
       "id": "lambda-per-laag",
@@ -15,18 +15,27 @@
     },
     {
       "id": "lambda-nat-grenstype",
-      "omschrijving": "Grenstypen waarbij lambda_nat aan de buitenzijde geldt. Ander grenstype: overal lambda. Grenstype onbekend: gerekend alsof het een van deze grenstypen is (zelfde aanname als Rse = 0,04) en gemeld.",
+      "omschrijving": "Grenstypen waarbij lambda_nat aan de buitenzijde geldt (water rekent nat, gelijk aan grond). Ander grenstype: overal lambda. Grenstype onbekend: gerekend alsof het een van deze grenstypen is (zelfde aanname als Rse = 0,04) en gemeld.",
       "grenstypen": [
         "exterior",
         "ground",
-        "unheated_space"
+        "unheated_space",
+        "water"
       ],
-      "bron": "publiek:besluit Jochem 02-12-2026 (msg_df7ce9a9ef39 punt 1)"
+      "bron": "publiek:besluit Jochem 02-12-2026 (msg_df7ce9a9ef39 punt 1; water: msg_49309d90d4ca punt 2)"
     },
     {
       "id": "lambda-nat-ontbreekt",
-      "omschrijving": "Ontbreekt lambda_nat voor een laag aan de buitenzijde, dan wordt de droge lambda gebruikt en gemeld. lambda_nat wordt alleen aangevuld als er een bron is; die staat in lambda_bron.",
-      "bron": "publiek:besluit planner msg_7fe52b0a2763 punt 2 en besluit Jochem 02-12-2026 (msg_df7ce9a9ef39 punt 3)"
+      "omschrijving": "Ontbreekt lambda_nat voor een laag aan de buitenzijde, dan wordt de droge lambda gebruikt en gemeld. Geen melding voor folies en membranen (materiaalcategorie folie: bitumen, PE, EPDM e.d.). lambda_nat wordt alleen aangevuld als er een bron is; die staat in lambda_bron.",
+      "bron": "publiek:besluit planner msg_7fe52b0a2763 punt 2 en besluit Jochem 02-12-2026 (msg_df7ce9a9ef39 punt 3; folies: msg_49309d90d4ca punt 4)",
+      "geen_melding_categorieen": [
+        "folie"
+      ]
+    },
+    {
+      "id": "lambda-handmatig",
+      "omschrijving": "Per laag kan de gebruiker kiezen: automatisch (deze regels, standaard), nat (lambda_nat) of droog (lambda). Ontbrekende keuze = automatisch. Een handmatige keuze wordt per laag gemeld; handmatig droog op een laag die automatisch lambda_nat zou krijgen geeft een waarschuwing (onderschatting warmteverlies). Een lambda-override wint.",
+      "bron": "publiek:besluit Jochem 02-12-2026 (msg_49309d90d4ca punt 5)"
     }
   ]
 }

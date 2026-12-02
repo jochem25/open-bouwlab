@@ -8,7 +8,7 @@ import { useModellerStore } from "./modellerStore";
 import type { ProjectConstruction } from "./types";
 import {
   CATALOGUE_CATEGORY_LABELS,
-  catalogueBoundaryType,
+  projectConstructionBoundaryType,
   type CatalogueCategory,
 } from "../../lib/constructionCatalogue";
 import { calculateRc } from "../../lib/rcCalculation";
@@ -66,7 +66,7 @@ export function ProjectLibraryPanel() {
                 const rcResult = calculateRc(
                   pc.layers,
                   pc.verticalPosition,
-                  catalogueBoundaryType(pc.catalogueSourceId),
+                  projectConstructionBoundaryType(pc),
                 );
                 const uValue =
                   Math.round(rcResult.uValue * 1000) / 1000;

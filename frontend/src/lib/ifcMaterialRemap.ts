@@ -27,6 +27,7 @@ export function remapUnknownMaterial(fromId: string, toId: string): number {
         materialId: l.materialId,
         thickness: l.thickness,
         lambdaOverride: l.lambdaOverride,
+        lambdaMode: l.lambdaMode,
         stud: l.stud,
       })),
     });

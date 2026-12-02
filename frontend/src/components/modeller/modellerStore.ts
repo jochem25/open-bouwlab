@@ -218,6 +218,7 @@ interface ModellerStore {
     layers: import("../../lib/constructionCatalogue").CatalogueLayer[];
     uValue?: number;
     catalogueSourceId?: string;
+    boundaryType?: import("../../types").BoundaryType;
   }) => string;
 
   // History
@@ -499,6 +500,7 @@ export const useModellerStore = create<ModellerStore>()(
               layers,
               uValue: normalizeProjectConstructionUValue(layers, entry.uValue),
               catalogueSourceId: entry.id,
+              boundaryType: entry.boundaryType,
             },
           ],
         });

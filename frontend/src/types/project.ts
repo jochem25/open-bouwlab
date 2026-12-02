@@ -171,6 +171,11 @@ export interface ConstructionElementLayer {
    *   rdFixed (spouw) > lambdaOverride > material.lambda.
    */
   lambdaOverride?: number;
+  /**
+   * Handmatige keuze nat/droog voor lambda: "auto" (standaard, ook als het
+   * veld ontbreekt), "nat" of "droog". Zie frontend/src/lib/layerLambda.ts.
+   */
+  lambdaMode?: "auto" | "nat" | "droog";
   /** Stijl/keper configuratie voor inhomogene lagen. */
   stud?: {
     materialId: string;

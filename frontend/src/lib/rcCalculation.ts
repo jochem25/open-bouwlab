@@ -7,7 +7,7 @@
 
 import type { BoundaryType, VerticalPosition } from "../types";
 
-import { resolveLayerLambdas, type LambdaCondition } from "./layerLambda";
+import { resolveLayerLambdas, type LambdaCondition, type LambdaMode } from "./layerLambda";
 import { getMaterialById, type Material } from "./materialsDatabase";
 
 // ---------- Oppervlakteweerstanden (NEN-EN-ISO 6946) ----------
@@ -82,6 +82,11 @@ export interface LayerInput {
   thickness: number;
   /** Optionele handmatige lambda-override [W/(m·K)]. */
   lambdaOverride?: number;
+  /**
+   * Handmatige keuze nat/droog voor lambda (layerLambda.ts). Ontbrekend of
+   * "auto" = automatisch volgens de grenstype-regel (besluit msg_49309d90d4ca punt 5).
+   */
+  lambdaMode?: LambdaMode;
   /** Stijlen/kepers in deze laag (ISO 6946 inhomogene laag). */
   stud?: StudConfig;
 }
@@ -93,6 +98,10 @@ export interface LayerResult {
   lambda: number | null;
   /** Welke rekenwaarde: binnen (lambda), buiten (lambda_nat), override. Alleen bij DB-match. */
   lambdaCondition?: LambdaCondition;
+  /** Handmatige keuze nat/droog van deze laag (alleen als die is gezet en niet "auto"). */
+  lambdaMode?: LambdaMode;
+  /** True bij handmatig droog waar de regel lambda_nat geeft (onderschatting warmteverlies). */
+  lambdaWarning?: boolean;
   /** Thermische weerstand van deze laag [m²·K/W] (homogeen of effectief). */
   r: number;
   /** Effectieve R na inhomogeen-correctie [m²·K/W]. Alleen bij stud. */
@@ -211,8 +220,12 @@ export function calculateRc(
       };
     }
 
-    const { lambda, studLambda: studLambdaUsed, condition } = resolved.layers[index]!;
+    const { lambda, studLambda: studLambdaUsed, condition, warning } = resolved.layers[index]!;
     const rHomogeneous = layerResistance(material, input.thickness, lambda);
+    const modeInfo = {
+      ...(input.lambdaMode && input.lambdaMode !== "auto" ? { lambdaMode: input.lambdaMode } : {}),
+      ...(warning ? { lambdaWarning: true } : {}),
+    };
 
     if (input.stud) {
       const studLambda = studLambdaUsed ?? 0;
@@ -234,6 +247,7 @@ export function calculateRc(
         thickness: input.thickness,
         lambda,
         lambdaCondition: condition,
+        ...modeInfo,
         r: rEff,
         rEffective: rEff,
         studFraction: fStud,
@@ -245,6 +259,7 @@ export function calculateRc(
       thickness: input.thickness,
       lambda,
       lambdaCondition: condition,
+      ...modeInfo,
       r: rHomogeneous,
     };
   });

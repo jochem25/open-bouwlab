@@ -1,5 +1,6 @@
 import type { BoundaryType, MaterialType, VerticalPosition } from "../types";
 import type { ProjectConstruction } from "../components/modeller/types";
+import type { LambdaMode } from "./layerLambda";
 import { calculateRc } from "./rcCalculation";
 
 export interface CatalogueLayer {
@@ -12,6 +13,11 @@ export interface CatalogueLayer {
    * match is. Zie `ConstructionElementLayer.lambdaOverride`.
    */
   lambdaOverride?: number;
+  /**
+   * Handmatige keuze nat/droog voor lambda (layerLambda.ts). Ontbrekend of
+   * "auto" = automatisch volgens de grenstype-regel (besluit msg_49309d90d4ca punt 5).
+   */
+  lambdaMode?: LambdaMode;
   /** Stijl/keper configuratie voor inhomogene lagen. */
   stud?: {
     materialId: string;
@@ -59,6 +65,7 @@ const SHORT_NAMES: Record<string, string> = {
   "metselwerk-b4-gevelklinkers": "Klinker",
   "plaatmateriaal-gipskartonplaat": "Gips",
   "folie-dampremmend-pe-folie-0-15mm": "PE-folie",
+  "folie-dampremmend-isocell-omega-alubit-vfk": "Alubit",
   "hout-osb": "OSB",
   "isolatie-mineraal-minerale-wol-platen": "MW",
   "isolatie-mineraal-minerale-wol-dekens": "MWd",
@@ -530,7 +537,7 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
 
   {
     id: "plat-dak-nieuwbouw",
-    name: "Stuc 10 | Beton 200 | PE-folie | PIRalu 140 | Bitumen 5",
+    name: "Stuc 10 | Beton 200 | Alubit | PIRalu 140 | Bitumen 5",
     category: "daken",
     uValue: 0.15,
     materialType: "masonry",
@@ -540,14 +547,14 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     layers: [
       { materialId: "afwerking-stucwerk-gips", thickness: 10 },
       { materialId: "beton-beton-gewapend", thickness: 200 },
-      { materialId: "folie-dampremmend-pe-folie-0-15mm", thickness: 0 },
+      { materialId: "folie-dampremmend-isocell-omega-alubit-vfk", thickness: 0 },
       { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 140 },
       { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
   },
   {
     id: "plat-dak-geisoleerd",
-    name: "Stuc 10 | Beton 200 | PE-folie | PIRalu 95 | Bitumen 5",
+    name: "Stuc 10 | Beton 200 | Alubit | PIRalu 95 | Bitumen 5",
     category: "daken",
     uValue: 0.22,
     materialType: "masonry",
@@ -557,7 +564,7 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     layers: [
       { materialId: "afwerking-stucwerk-gips", thickness: 10 },
       { materialId: "beton-beton-gewapend", thickness: 200 },
-      { materialId: "folie-dampremmend-pe-folie-0-15mm", thickness: 0 },
+      { materialId: "folie-dampremmend-isocell-omega-alubit-vfk", thickness: 0 },
       { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 95 },
       { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
@@ -709,16 +716,17 @@ export function resolveConstruction(
   // Check project constructions first (proj- prefix)
   const projEntry = projectConstructions.find((c) => c.id === entryId);
   if (projEntry) {
-    // Map CatalogueLayer → LayerInput (inclusief stud)
+    // Map CatalogueLayer → LayerInput (inclusief stud en nat/droog-keuze)
     const layerInputs = projEntry.layers.map((l) => ({
       materialId: l.materialId,
       thickness: l.thickness,
+      lambdaMode: l.lambdaMode,
       stud: l.stud,
     }));
     const rcResult = calculateRc(
       layerInputs,
       projEntry.verticalPosition,
-      catalogueBoundaryType(projEntry.catalogueSourceId),
+      projectConstructionBoundaryType(projEntry),
     );
     return {
       id: projEntry.id,
@@ -745,4 +753,15 @@ export function catalogueBoundaryType(
 ): BoundaryType | undefined {
   if (!sourceId) return undefined;
   return CONSTRUCTION_CATALOGUE.find((e) => e.id === sourceId)?.boundaryType;
+}
+
+/**
+ * Grenstype van een projectconstructie: het eigen veld `boundaryType`
+ * (msg_49309d90d4ca punt 3), anders dat van de catalogusbron; undefined =
+ * onbekend (rekent als buiten, met melding).
+ */
+export function projectConstructionBoundaryType(
+  pc: Pick<ProjectConstruction, "boundaryType" | "catalogueSourceId">,
+): BoundaryType | undefined {
+  return pc.boundaryType ?? catalogueBoundaryType(pc.catalogueSourceId);
 }

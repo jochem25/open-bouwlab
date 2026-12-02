@@ -195,6 +195,7 @@ function RoomGroup({
         layers: (entry.layers ?? []).map((l) => ({ ...l })),
         uValue: entry.uValue,
         catalogueSourceId: entry.id,
+        boundaryType: entry.boundaryType,
       });
       ce.project_construction_id = pcId;
       onAddConstruction(ce);

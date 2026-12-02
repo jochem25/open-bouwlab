@@ -19,8 +19,8 @@ describe("generate-materialen-json — generator-output", () => {
   const source = readFileSync(sourcePath, "utf8");
   const rawMaterials = parseRawMaterials(source);
 
-  it("levert precies 167 materialen op", () => {
-    expect(rawMaterials.length).toBe(167);
+  it("levert precies 168 materialen op (167 + OMEGA ALUBIT VFK, msg_49309d90d4ca punt 1)", () => {
+    expect(rawMaterials.length).toBe(168);
   });
 
   it("heeft voor elk materiaal een niet-leeg id", () => {
@@ -52,7 +52,7 @@ describe("generate-materialen-json — generator-output", () => {
     expect(/^[\x00-\x7e\n]*$/.test(json)).toBe(true);
 
     const parsed = JSON.parse(json);
-    expect(parsed.materialen).toHaveLength(167);
+    expect(parsed.materialen).toHaveLength(168);
     expect(parsed.versie).toBe("3.0");
     expect(typeof parsed._gegenereerd).toBe("string");
     expect(parsed._gegenereerd).toContain("materialsDatabase.ts");

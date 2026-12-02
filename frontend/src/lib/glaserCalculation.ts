@@ -7,7 +7,7 @@
 
 import type { BoundaryType, VerticalPosition } from "../types";
 
-import { resolveLayerLambdas } from "./layerLambda";
+import { resolveLayerLambdas, type LambdaMode } from "./layerLambda";
 import { getMaterialById, type MaterialCategory } from "./materialsDatabase";
 
 // ---------- Oppervlakteweerstanden ----------
@@ -84,6 +84,7 @@ export interface GlaserInput {
   layers: {
     materialId: string;
     thickness: number;
+    lambdaMode?: LambdaMode;
     stud?: { materialId: string; width: number; spacing: number };
   }[];
   position: VerticalPosition;

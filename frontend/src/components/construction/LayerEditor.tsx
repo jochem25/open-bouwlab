@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import { isLambdaWarning, type LambdaMode } from "../../lib/layerLambda";
 import { getMaterialById, type Material } from "../../lib/materialsDatabase";
 import {
   calculateRc,
@@ -11,6 +12,7 @@ import type {
   ConstructionElementLayer,
   VerticalPosition,
 } from "../../types";
+import { LambdaModeSelect } from "./LambdaModeSelect";
 import { MaterialPicker } from "./MaterialPicker";
 
 interface LayerEditorProps {
@@ -55,6 +57,7 @@ export function LayerEditor({
         thickness: l.thickness,
         stud: l.stud,
         lambdaOverride: l.lambdaOverride,
+        lambdaMode: l.lambdaMode,
       })),
     [layers],
   );
@@ -101,6 +104,20 @@ export function LayerEditor({
       next[index + 1] = temp;
       return next;
     });
+  }, []);
+
+  // Lambda nat/droog per laag (msg_49309d90d4ca punt 5); "auto" = veld weglaten.
+  const handleLambdaModeChange = useCallback((index: number, mode: LambdaMode) => {
+    setLayers((prev) =>
+      prev.map((l, i) => {
+        if (i !== index) return l;
+        if (mode === "auto") {
+          const { lambdaMode: _, ...rest } = l;
+          return rest;
+        }
+        return { ...l, lambdaMode: mode };
+      }),
+    );
   }, []);
 
   // Dikte wijzigen
@@ -188,6 +205,12 @@ export function LayerEditor({
                 <th className="w-8 pb-2" />
                 <th className="pb-2">Materiaal</th>
                 <th className="w-24 pb-2 text-right">Dikte [mm]</th>
+                <th
+                  className="w-24 pb-2 text-right"
+                  title="Rekenwaarde lambda per laag: automatisch (grenstype), nat of droog"
+                >
+                  {"\u03BB"}
+                </th>
                 <th className="w-24 pb-2 text-right">
                   R [m{"²"}K/W]
                 </th>
@@ -201,6 +224,7 @@ export function LayerEditor({
                 <td className="py-1 text-xs italic">
                   Binnenoppervlakteweerstand (Rsi)
                 </td>
+                <td />
                 <td />
                 <td className="py-1 text-right tabular-nums">
                   {rcResult.rSi.toFixed(2)}
@@ -306,6 +330,18 @@ export function LayerEditor({
                       )}
                     </td>
 
+                    {/* Lambda: automatisch / nat / droog */}
+                    <td className="py-1 pl-2 text-right">
+                      {material && (
+                        <LambdaModeSelect
+                          value={layer.lambdaMode}
+                          condition={layerResult?.lambdaCondition}
+                          warning={layerResult?.lambdaWarning}
+                          onChange={(mode) => handleLambdaModeChange(index, mode)}
+                        />
+                      )}
+                    </td>
+
                     {/* R-waarde */}
                     <td className="py-1 text-right tabular-nums text-on-surface-secondary">
                       {layerResult ? layerResult.r.toFixed(3) : "—"}
@@ -337,6 +373,7 @@ export function LayerEditor({
                 <td className="py-1 text-xs italic">
                   Buitenoppervlakteweerstand (Rse)
                 </td>
+                <td />
                 <td />
                 <td className="py-1 text-right tabular-nums">
                   {rcResult.rSe.toFixed(2)}
@@ -378,6 +415,18 @@ export function LayerEditor({
                   {meetsRequirement ? " \u2714" : " \u2718"}
                 </span>
               </div>
+              {(rcResult.lambdaNotes?.length ?? 0) > 0 && (
+                <ul className="text-xs text-on-surface-muted" data-testid="lambda-notes">
+                  {rcResult.lambdaNotes?.map((note) => (
+                    <li
+                      key={note}
+                      className={isLambdaWarning(note) ? "font-medium text-amber-600" : undefined}
+                    >
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="flex gap-2">

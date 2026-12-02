@@ -8,6 +8,7 @@
  * centraliseren kan toekomstige semantiek-verandering op één plek.
  */
 
+import { projectConstructionBoundaryType } from "../../lib/constructionCatalogue";
 import { calculateRc, roundUValue } from "../../lib/rcCalculation";
 
 import type { ProjectConstruction } from "./types";
@@ -15,7 +16,7 @@ import type { ProjectConstruction } from "./types";
 /**
  * Bepaal de effectieve U-waarde van een ProjectConstruction.
  *
- * - Heeft `pc.layers` lagen → `calculateRc(layers, verticalPosition)`,
+ * - Heeft `pc.layers` lagen → `calculateRc(layers, verticalPosition, grenstype)`,
  *   afgerond op 3 decimalen.
  * - Anders → `pc.uValue` (voor kozijnen/vullingen zoals triple-glas, deur).
  * - Beide leeg → `fallback` (default 0).
@@ -25,7 +26,9 @@ export function getProjectConstructionUValue(
   fallback = 0,
 ): number {
   if (pc.layers.length > 0) {
-    return roundUValue(calculateRc(pc.layers, pc.verticalPosition).uValue);
+    return roundUValue(
+      calculateRc(pc.layers, pc.verticalPosition, projectConstructionBoundaryType(pc)).uValue,
+    );
   }
   return pc.uValue ?? fallback;
 }

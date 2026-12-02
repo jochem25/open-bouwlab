@@ -22,11 +22,24 @@ import { useCatalogueStore } from "../store/catalogueStore";
 import { useProjectStore } from "../store/projectStore";
 import {
   CATALOGUE_CATEGORY_LABELS,
-  catalogueBoundaryType,
+  projectConstructionBoundaryType,
   type CatalogueCategory,
   type CatalogueEntry,
 } from "../lib/constructionCatalogue";
+import { BOUNDARY_TYPE_LABELS } from "../lib/constants";
 import { calculateRc, roundUValue, type RcResult } from "../lib/rcCalculation";
+import { getProjectConstructionUValue } from "../components/modeller/projectConstructionUtils";
+import type { BoundaryType } from "../types";
+
+/** Keuzelijst grenstype projectconstructie (msg_49309d90d4ca punt 3). */
+const PC_BOUNDARY_TYPES: BoundaryType[] = [
+  "exterior",
+  "ground",
+  "water",
+  "unheated_space",
+  "adjacent_room",
+  "adjacent_building",
+];
 
 const CATEGORY_ORDER: CatalogueCategory[] = [
   "wanden",
@@ -263,7 +276,25 @@ function ProjectConstructionCard({
   const updateProjectConstruction = useModellerStore(
     (s) => s.updateProjectConstruction,
   );
+  const syncProjectConstruction = useProjectStore((s) => s.syncProjectConstruction);
   const navigate = useNavigate();
+
+  // Grenstype wijzigen: bepaalt lambda_nat aan de buitenzijde (layerLambda.ts).
+  // De nieuwe U gaat mee naar de gekoppelde vertrekelementen, net als bij
+  // opslaan vanuit de Rc-calculator.
+  const handleBoundaryChange = (value: string): void => {
+    const boundaryType = value === "" ? undefined : (value as BoundaryType);
+    updateProjectConstruction(pc.id, { boundaryType });
+    if (pc.layers.length === 0) return;
+    const updated: ProjectConstruction = { ...pc, boundaryType };
+    syncProjectConstruction(pc.id, {
+      description: pc.name,
+      u_value: getProjectConstructionUValue(updated),
+      material_type: pc.materialType,
+      vertical_position: pc.verticalPosition,
+      layers: pc.layers.map((l) => ({ ...l })),
+    });
+  };
 
   const isFrame = pc.category === FRAME_CATEGORY;
 
@@ -365,7 +396,7 @@ function ProjectConstructionCard({
 
   const hasLayers = pc.layers.length > 0;
   const rcResult: RcResult | null = hasLayers
-    ? calculateRc(pc.layers, pc.verticalPosition, catalogueBoundaryType(pc.catalogueSourceId))
+    ? calculateRc(pc.layers, pc.verticalPosition, projectConstructionBoundaryType(pc))
     : null;
   // Bij entries zonder lagen (kozijnen/vullingen) tonen we de directe
   // `pc.uValue` — anders zou de card "geen U-waarde" tonen voor glas/deur.
@@ -478,6 +509,33 @@ function ProjectConstructionCard({
             )}
             {hasLayers && (
               <span>{pc.layers.length} lagen</span>
+            )}
+            {hasLayers && (
+              <label
+                className="flex items-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                title={
+                  "Grenstype bepaalt lambda per laag: bij buiten, grond, water en onverwarmd " +
+                  "rekenen lagen buiten de isolatie met lambda_nat. Onbekend = buiten, met melding."
+                }
+              >
+                Grens:
+                <select
+                  value={projectConstructionBoundaryType(pc) ?? ""}
+                  onChange={(e) => handleBoundaryChange(e.target.value)}
+                  className="rounded border border-[var(--oaec-border)] bg-transparent px-1 py-0 text-xs"
+                  aria-label="Grenstype projectconstructie"
+                  data-testid="pc-boundary-select"
+                >
+                  <option value="">onbekend (= buiten)</option>
+                  {PC_BOUNDARY_TYPES.map((b) => (
+                    <option key={b} value={b}>
+                      {BOUNDARY_TYPE_LABELS[b]}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
             {pc.catalogueSourceId && (
               <span className="text-on-surface-muted">Bron: catalogus</span>

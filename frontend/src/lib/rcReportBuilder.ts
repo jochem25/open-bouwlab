@@ -22,6 +22,7 @@ import {
   INHOMOGENEOUS_NOTE,
 } from "./dynamicThermal";
 import { deriveDynamicMethodLabel } from "./dynamicVerification";
+import { isLambdaWarning, lambdaReportSuffix } from "./layerLambda";
 import type { LayerInput, RcResult } from "./rcCalculation";
 import { RC_MIN_BOUWBESLUIT } from "./rcCalculation";
 import {
@@ -158,7 +159,9 @@ function buildDescriptionSection(input: RcReportInput): Record<string, unknown> 
 }
 
 /** Sectie 2: Lagen-opbouw. */
-function buildLayersSection(input: RcReportInput): Record<string, unknown> {
+export function buildLayersSection(
+  input: Pick<RcReportInput, "rcResult">,
+): Record<string, unknown> {
   const { rcResult } = input;
 
   const layerRows: string[][] = [];
@@ -168,7 +171,7 @@ function buildLayersSection(input: RcReportInput): Record<string, unknown> {
 
   // Lagen
   for (const layerResult of rcResult.layers) {
-    const natSuffix = layerResult.lambdaCondition === "buiten" ? " (nat)" : "";
+    const natSuffix = lambdaReportSuffix(layerResult.lambdaCondition);
     const lambdaStr = layerResult.lambda !== null
       ? `${layerResult.lambda.toFixed(3)}${natSuffix}`
       : "\u2014";
@@ -208,11 +211,13 @@ function buildLayersSection(input: RcReportInput): Record<string, unknown> {
           "ruimte rekenen lagen aan de buitenzijde van de buitenste isolatielaag of spouw " +
           "met λ voor overige toepassingen (nat), de overige lagen met λ voor droog " +
           "binnenmilieu. Tussen verwarmde ruimten geldt overal λ droog binnenmilieu. " +
+          "Water rekent als grond. Per laag kan handmatig nat of droog zijn gekozen; dat " +
+          "staat in de tabel en hieronder gemeld. " +
           "Bron: NTA 8800:2025+C1:2026 bijlage E (metselwerk).",
       },
       ...(rcResult.lambdaNotes ?? []).map((note) => ({
         type: "paragraph",
-        text: `<i>${note}</i>`,
+        text: isLambdaWarning(note) ? `<b>${note}</b>` : `<i>${note}</i>`,
       })),
     ],
   };

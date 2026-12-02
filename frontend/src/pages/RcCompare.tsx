@@ -71,6 +71,7 @@ function toLayerInputs(layers: CatalogueLayer[]): LayerInput[] {
     materialId: l.materialId,
     thickness: l.thickness,
     lambdaOverride: l.lambdaOverride,
+    lambdaMode: l.lambdaMode,
     stud: l.stud,
   }));
 }

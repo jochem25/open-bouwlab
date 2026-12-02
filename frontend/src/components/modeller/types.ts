@@ -1,4 +1,4 @@
-import type { MaterialType, VerticalPosition } from "../../types";
+import type { BoundaryType, MaterialType, VerticalPosition } from "../../types";
 import type { CatalogueCategory, CatalogueLayer } from "../../lib/constructionCatalogue";
 
 export interface Point2D {
@@ -31,6 +31,12 @@ export interface ProjectConstruction {
   uValue?: number;
   /** ID of the catalogue entry this was copied from (if any). */
   catalogueSourceId?: string;
+  /**
+   * Grenstype van de constructie (besluit Jochem 02-12-2026, msg_49309d90d4ca
+   * punt 3). Bepaalt of lambda_nat aan de buitenzijde geldt. Ontbreekt het,
+   * dan dat van de catalogusbron; ook dat onbekend = buiten + melding.
+   */
+  boundaryType?: BoundaryType;
   /** Traceability to IFC source (optional). */
   ifcSource?: {
     wallTypeName: string;

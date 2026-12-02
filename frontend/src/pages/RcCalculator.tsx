@@ -16,8 +16,10 @@ import {
   GLASER_DEFAULTS,
 } from "../lib/glaserCalculation";
 import { DynamicThermalBlock } from "../components/construction/DynamicThermalBlock";
+import { LambdaModeSelect } from "../components/construction/LambdaModeSelect";
 import { CATALOGUE_U_NOTE, uDiffers } from "../lib/catalogueUNote";
 import { calculateDynamic } from "../lib/dynamicThermal";
+import { isLambdaWarning, type LambdaMode } from "../lib/layerLambda";
 import { getMaterialById, type Material } from "../lib/materialsDatabase";
 import { buildRcReportData } from "../lib/rcReportBuilder";
 import {
@@ -202,6 +204,7 @@ export function RcCalculator() {
           materialId: l.materialId,
           thickness: l.thickness,
           lambdaOverride: l.lambdaOverride,
+          lambdaMode: l.lambdaMode,
           stud: l.stud,
         })),
       );
@@ -219,15 +222,16 @@ export function RcCalculator() {
     setName(pc.name);
     setCategory(pc.category);
     setMaterialType(pc.materialType);
-    // Projectconstructies hebben geen eigen grenstype; neem dat van de bron.
+    // Eigen grenstype (msg_49309d90d4ca punt 3), anders dat van de bron.
     const source = allEntries.find((e) => e.id === pc.catalogueSourceId);
-    setBoundaryType(source?.boundaryType ?? DEFAULT_MOISTURE_BOUNDARY);
+    setBoundaryType(pc.boundaryType ?? source?.boundaryType ?? DEFAULT_MOISTURE_BOUNDARY);
     if (pc.layers.length) {
       setLayers(
         pc.layers.map((l) => ({
           materialId: l.materialId,
           thickness: l.thickness,
           lambdaOverride: l.lambdaOverride,
+          lambdaMode: l.lambdaMode,
           stud: l.stud,
         })),
       );
@@ -397,6 +401,22 @@ export function RcCalculator() {
     [],
   );
 
+  // ---------- Lambda nat/droog per laag (msg_49309d90d4ca punt 5) ----------
+
+  const handleLambdaModeChange = useCallback((index: number, mode: LambdaMode) => {
+    setLayers((prev) =>
+      prev.map((l, i) => {
+        if (i !== index) return l;
+        if (mode === "auto") {
+          // "auto" = veld weglaten (achterwaarts compatibel: ontbrekend = automatisch).
+          const { lambdaMode: _, ...rest } = l;
+          return rest;
+        }
+        return { ...l, lambdaMode: mode };
+      }),
+    );
+  }, []);
+
   // ---------- Stud handlers ----------
 
   const handleToggleStud = useCallback((index: number) => {
@@ -505,6 +525,7 @@ export function RcCalculator() {
       materialId: l.materialId,
       thickness: l.thickness,
       lambdaOverride: l.lambdaOverride,
+      lambdaMode: l.lambdaMode,
       stud: l.stud,
     }));
     const entryData = {
@@ -524,6 +545,7 @@ export function RcCalculator() {
         category,
         materialType,
         verticalPosition: position,
+        boundaryType,
         layers: mappedLayers,
         uValue: roundedU,
       });
@@ -577,15 +599,17 @@ export function RcCalculator() {
       category,
       materialType,
       verticalPosition: position,
+      boundaryType,
       layers: validLayers.map((l) => ({
         materialId: l.materialId,
         thickness: l.thickness,
+        lambdaMode: l.lambdaMode,
         stud: l.stud,
       })),
     });
 
     addToast("Opgeslagen als projectconstructie", "success");
-  }, [category, materialType, position, layers, addProjectConstruction, addToast]);
+  }, [category, materialType, position, boundaryType, layers, addProjectConstruction, addToast]);
 
   const handleGenerateReport = useCallback(async () => {
     setIsGenerating(true);
@@ -723,6 +747,12 @@ export function RcCalculator() {
                     <th className="w-8 pb-2" />
                     <th className="pb-2">Materiaal</th>
                     <th className="w-24 pb-2 text-right">Dikte [mm]</th>
+                    <th
+                      className="w-24 pb-2 text-right"
+                      title="Rekenwaarde lambda per laag: automatisch (grenstype), nat of droog"
+                    >
+                      {"\u03BB"}
+                    </th>
                     <th className="w-24 pb-2 text-right">
                       R [m{"²"}K/W]
                     </th>
@@ -736,6 +766,7 @@ export function RcCalculator() {
                     <td className="py-1 text-xs italic">
                       Binnenoppervlakteweerstand (Rsi)
                     </td>
+                    <td />
                     <td />
                     <td className="py-1 text-right tabular-nums">
                       {rcResult.rSi.toFixed(2)}
@@ -914,6 +945,18 @@ export function RcCalculator() {
                           )}
                         </td>
 
+                        {/* Lambda: automatisch / nat / droog (msg_49309d90d4ca punt 5) */}
+                        <td className="py-1 pl-2 text-right">
+                          {material && (
+                            <LambdaModeSelect
+                              value={layer.lambdaMode}
+                              condition={layerResult?.lambdaCondition}
+                              warning={layerResult?.lambdaWarning}
+                              onChange={(mode) => handleLambdaModeChange(index, mode)}
+                            />
+                          )}
+                        </td>
+
                         {/* R-waarde */}
                         <td className="py-1 text-right tabular-nums text-on-surface-secondary">
                           {layerResult ? layerResult.r.toFixed(3) : "\u2014"}
@@ -954,6 +997,7 @@ export function RcCalculator() {
                     <td className="py-1 text-xs italic">
                       Buitenoppervlakteweerstand (Rse)
                     </td>
+                    <td />
                     <td />
                     <td className="py-1 text-right tabular-nums">
                       {rcResult.rSe.toFixed(2)}
@@ -1380,7 +1424,12 @@ export function RcCalculator() {
                 {(rcResult.lambdaNotes?.length ?? 0) > 0 && (
                   <ul className="text-xs text-on-surface-muted" data-testid="lambda-notes">
                     {rcResult.lambdaNotes?.map((note) => (
-                      <li key={note}>{note}</li>
+                      <li
+                        key={note}
+                        className={isLambdaWarning(note) ? "font-medium text-amber-600" : undefined}
+                      >
+                        {note}
+                      </li>
                     ))}
                   </ul>
                 )}

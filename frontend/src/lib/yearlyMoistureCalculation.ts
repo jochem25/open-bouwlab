@@ -14,7 +14,7 @@ import {
   type HumidityClass,
   internalVapourPressure,
 } from "./humidityClasses";
-import { resolveLayerLambdas } from "./layerLambda";
+import { resolveLayerLambdas, type LambdaMode } from "./layerLambda";
 import { getMaterialById } from "./materialsDatabase";
 
 // ---------- Toepasbaarheid (grenstype) ----------
@@ -167,7 +167,7 @@ interface LayerData {
 // ---------- Berekening ----------
 
 export function calculateYearlyMoisture(
-  layers: { materialId: string; thickness: number }[],
+  layers: { materialId: string; thickness: number; lambdaMode?: LambdaMode }[],
   position: VerticalPosition,
   thetaI: number,
   rhI: number,
