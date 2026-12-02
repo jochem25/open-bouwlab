@@ -713,7 +713,11 @@ export function resolveConstruction(
       thickness: l.thickness,
       stud: l.stud,
     }));
-    const rcResult = calculateRc(layerInputs, projEntry.verticalPosition);
+    const rcResult = calculateRc(
+      layerInputs,
+      projEntry.verticalPosition,
+      catalogueBoundaryType(projEntry.catalogueSourceId),
+    );
     return {
       id: projEntry.id,
       name: projEntry.name,
@@ -727,4 +731,16 @@ export function resolveConstruction(
 
   // Fall back to catalogue
   return catalogueEntries.find((e) => e.id === entryId) ?? null;
+}
+
+/**
+ * Grenstype van de ingebouwde catalogusopbouw waarvan een projectconstructie
+ * is afgeleid (catalogueSourceId); undefined = onbekend. Bepaalt of lambda_nat
+ * aan de buitenzijde geldt (layerLambda.ts, besluit msg_df7ce9a9ef39 punt 1).
+ */
+export function catalogueBoundaryType(
+  sourceId: string | undefined,
+): BoundaryType | undefined {
+  if (!sourceId) return undefined;
+  return CONSTRUCTION_CATALOGUE.find((e) => e.id === sourceId)?.boundaryType;
 }

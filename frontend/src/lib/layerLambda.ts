@@ -1,16 +1,20 @@
 /**
- * Lambda per laag (besluit planner msg_7fe52b0a2763 punt 2, O-2026-11-28-01).
+ * Lambda per laag (besluit planner msg_7fe52b0a2763 punt 2 en besluit Jochem
+ * 02-12-2026 msg_df7ce9a9ef39, O-2026-11-28-01).
  *
- * Regel en bronlabel staan in `layerLambda.params.json`. Kort: lagen aan de
- * buitenzijde van de buitenste isolatielaag of spouw rekenen met `lambdaWet`
+ * Regel en bronlabel staan in `layerLambda.params.json`. Kort: bij een
+ * constructie die grenst aan buiten, grond of onverwarmde ruimte rekenen lagen
+ * aan de buitenzijde van de buitenste isolatielaag of spouw met `lambdaWet`
  * (lambda_nat, NTA 8800 bijlage E "overige toepassingen"), de rest met
- * `lambda` ("droog binnenmilieu"). Laagvolgorde binnen -> buiten.
+ * `lambda` ("droog binnenmilieu"). Tussen verwarmde ruimten overal `lambda`.
+ * Laagvolgorde binnen -> buiten (laag 0 = binnenzijde).
  *
  * Een plek voor de keuze, zodat Rc/U, Glaser, jaarbalans en de dynamische
  * berekening dezelfde rekenwaarde gebruiken.
  */
 
 import params from "./layerLambda.params.json";
+import type { BoundaryType } from "../types/project";
 import { getMaterialById, type Material, type MaterialCategory } from "./materialsDatabase";
 
 /** Welke rekenwaarde een laag krijgt. */
@@ -43,7 +47,9 @@ export interface LayerLambdaResult {
   layers: LayerLambda[];
   /** Index van de buitenste isolatielaag of spouw; -1 = geen. */
   boundaryIndex: number;
-  /** Meldingen (lambda_nat ontbreekt). */
+  /** True als lambda_nat aan de buitenzijde geldt (grenstype buiten/grond/onverwarmd of onbekend). */
+  wetApplies: boolean;
+  /** Meldingen (lambda_nat ontbreekt, grenstype onbekend). */
   notes: string[];
 }
 
@@ -51,8 +57,25 @@ const BOUNDARY_CATEGORIES: ReadonlySet<MaterialCategory> = new Set(
   params.regels[0]!.grenscategorieen as MaterialCategory[],
 );
 
+const WET_BOUNDARY_TYPES: ReadonlySet<BoundaryType> = new Set(
+  params.regels[1]!.grenstypen as BoundaryType[],
+);
+
+/** Melding als het grenstype onbekend is en lambda_nat toch is toegepast. */
+export const UNKNOWN_BOUNDARY_NOTE =
+  "Grenstype onbekend: lagen aan de buitenzijde van de isolatie gerekend met lambda_nat, " +
+  "alsof de constructie grenst aan buiten, grond of onverwarmde ruimte";
+
 /** Bronlabel van de regel, voor weergave in rapport en Help. */
 export const LAYER_LAMBDA_SOURCE: string = params.regels[0]!.bron;
+
+/**
+ * True als lambda_nat aan de buitenzijde geldt voor dit grenstype. Onbekend
+ * grenstype: ja (zelfde aanname als Rse = 0,04 in de Rc-berekening).
+ */
+export function wetLambdaApplies(boundaryType: BoundaryType | undefined): boolean {
+  return boundaryType === undefined || WET_BOUNDARY_TYPES.has(boundaryType);
+}
 
 /** True als het materiaal isolatie of een spouw is (grens voor de regel). */
 export function isBoundaryMaterial(material: Material | undefined): boolean {
@@ -82,14 +105,24 @@ function pick(
   return { lambda: material.lambda, missingWet: true };
 }
 
-/** Bepaal per laag de rekenwaarde lambda volgens de regel uit de params. */
-export function resolveLayerLambdas(layers: readonly LambdaLayerInput[]): LayerLambdaResult {
+/**
+ * Bepaal per laag de rekenwaarde lambda volgens de regel uit de params.
+ *
+ * @param boundaryType grenstype van de constructie; weglaten = onbekend.
+ */
+export function resolveLayerLambdas(
+  layers: readonly LambdaLayerInput[],
+  boundaryType?: BoundaryType,
+): LayerLambdaResult {
   const boundaryIndex = outerBoundaryIndex(layers);
+  const wetApplies = wetLambdaApplies(boundaryType);
   const notes: string[] = [];
   const noted = new Set<string>();
+  let anyOutside = false;
 
   const result = layers.map((input, i): LayerLambda => {
-    const outside = boundaryIndex >= 0 && i > boundaryIndex;
+    const outside = wetApplies && boundaryIndex >= 0 && i > boundaryIndex;
+    if (outside) anyOutside = true;
     const material = getMaterialById(input.materialId);
     const main = pick(material, outside);
     const studMaterial = input.stud ? getMaterialById(input.stud.materialId) : undefined;
@@ -103,7 +136,8 @@ export function resolveLayerLambdas(layers: readonly LambdaLayerInput[]): LayerL
       if (missing && m && !noted.has(m.id)) {
         noted.add(m.id);
         notes.push(
-          `${m.name}: geen lambda_nat bekend; aan de buitenzijde gerekend met lambda ${m.lambda}`,
+          `${m.name}: geen lambda_nat bekend (geen bron); aan de buitenzijde gerekend ` +
+            `met de droge lambda ${m.lambda}`,
         );
       }
     }
@@ -116,5 +150,30 @@ export function resolveLayerLambdas(layers: readonly LambdaLayerInput[]): LayerL
     return { lambda: main.lambda, studLambda: stud.lambda, condition };
   });
 
-  return { layers: result, boundaryIndex, notes };
+  if (boundaryType === undefined && anyOutside) {
+    notes.push(UNKNOWN_BOUNDARY_NOTE);
+  }
+
+  return { layers: result, boundaryIndex, wetApplies, notes };
+}
+
+/** Alle grenstypen (Record dwingt volledigheid af bij een nieuw grenstype). */
+const KNOWN_BOUNDARY_TYPES: Record<BoundaryType, true> = {
+  exterior: true,
+  unheated_space: true,
+  adjacent_room: true,
+  adjacent_building: true,
+  ground: true,
+  water: true,
+};
+
+/**
+ * Het grenstype als alle opgegeven waarden gelijk en geldig zijn, anders
+ * undefined (onbekend). Voor geimporteerde constructies met meerdere
+ * toepassingen (used_for).
+ */
+export function uniformBoundaryType(values: readonly string[]): BoundaryType | undefined {
+  const first = values[0];
+  if (first === undefined || !(first in KNOWN_BOUNDARY_TYPES)) return undefined;
+  return values.every((v) => v === first) ? (first as BoundaryType) : undefined;
 }

@@ -108,7 +108,7 @@ function computeColumn(
 ): ColumnComputed {
   const inputs = toLayerInputs(layers);
 
-  const rcResult = calculateRc(inputs, position);
+  const rcResult = calculateRc(inputs, position, boundaryType);
 
   const glaserResult = calculateGlaser({
     layers: layers.map((l) => ({
@@ -117,6 +117,7 @@ function computeColumn(
       stud: l.stud,
     })),
     position,
+    boundaryType,
     thetaI: GLASER_DEFAULTS.thetaI,
     thetaE: GLASER_DEFAULTS.thetaE,
     rhI: GLASER_DEFAULTS.rhI,

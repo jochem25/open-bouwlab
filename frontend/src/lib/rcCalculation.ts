@@ -5,7 +5,7 @@
  * Pure functies — geen side-effects, geen state.
  */
 
-import type { VerticalPosition } from "../types";
+import type { BoundaryType, VerticalPosition } from "../types";
 
 import { resolveLayerLambdas, type LambdaCondition } from "./layerLambda";
 import { getMaterialById, type Material } from "./materialsDatabase";
@@ -179,12 +179,14 @@ function fallbackResistance(
 export function calculateRc(
   layers: LayerInput[],
   position: VerticalPosition,
+  /** Grenstype; bepaalt of lambda_nat aan de buitenzijde geldt (layerLambda.ts). */
+  boundaryType?: BoundaryType,
 ): RcResult {
   const rSi = R_SI[position];
   const rSe = R_SE;
 
   const hasInhomogeneous = layers.some((l) => l.stud);
-  const resolved = resolveLayerLambdas(layers);
+  const resolved = resolveLayerLambdas(layers, boundaryType);
   const lambdaNotes = resolved.notes;
 
   // Bouw per-laag resultaten op

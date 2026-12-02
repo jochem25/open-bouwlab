@@ -348,6 +348,7 @@ export const ConstructionCells = memo(function ConstructionCells({
         <LayerEditor
           layers={construction.layers ?? []}
           position={construction.vertical_position ?? "wall"}
+          boundaryType={construction.boundary_type}
           onApply={handleApplyLayers}
           onClose={() => setLayerEditorOpen(false)}
           layerDisplayOverrides={layerDisplayOverrides}

@@ -245,14 +245,14 @@ export function RcCalculator() {
   );
 
   const rcResult = useMemo(
-    () => calculateRc(layers, position),
-    [layers, position],
+    () => calculateRc(layers, position, boundaryType),
+    [layers, position, boundaryType],
   );
 
   // Dynamische eigenschappen (methode NEN-EN-ISO 13786, indicatief)
   const dynamicResult = useMemo(
-    () => calculateDynamic(layers, position),
-    [layers, position],
+    () => calculateDynamic(layers, position, undefined, boundaryType),
+    [layers, position, boundaryType],
   );
 
   // Bevestigingsmiddelen ΔU_f
@@ -291,12 +291,13 @@ export function RcCalculator() {
       calculateGlaser({
         layers,
         position,
+        boundaryType,
         thetaI,
         thetaE,
         rhI,
         rhE,
       }),
-    [layers, position, thetaI, thetaE, rhI, rhE],
+    [layers, position, boundaryType, thetaI, thetaE, rhI, rhE],
   );
 
   // KNMI-klimaat afgeleiden voor de single-dropdown + vochtbalans.

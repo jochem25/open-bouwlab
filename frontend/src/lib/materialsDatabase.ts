@@ -217,6 +217,19 @@ interface RawMaterial {
 // van de buitenste isolatielaag of spouw rekenen met `lambda_nat`, de rest met `lambda`
 // (zie lib/layerLambda.ts en layerLambda.params.json). `lambda_nat` is nergens kleiner
 // dan `lambda` (test). Niet samenvoegen met main zonder go van Jochem.
+// Reikwijdte (besluit Jochem 02-12-2026, msg_df7ce9a9ef39 punt 1): alleen bij grenstype
+// buiten, grond of onverwarmde ruimte; tussen verwarmde ruimten overal `lambda`.
+// Ontbrekende `lambda_nat` (msg_df7ce9a9ef39 punt 3): alleen aanvullen met een bron in
+// `lambda_bron`. Gezocht op 02-12-2026 voor de materialen die in de catalogus aan de
+// buitenzijde liggen zonder lambda_nat (plaatmateriaal-gipskartonplaat,
+// afwerking-stucwerk-gips, afwerking-sierpleister-mineraal, plaatmateriaal-vezelcementplaat):
+// - NTA 8800:2025+C1:2026 bijlage E: voor "overige materialen" alleen een FMA (tabel E.1)
+//   voor alle toepassingen, geen splitsing droog binnenmilieu / overige toepassingen;
+//   de tabellen met die splitsing (E.14-E.17) gelden alleen voor metselwerk.
+// - materiaaltoets 04-11-2026 (tabblad Vergelijking): geen natte waarde.
+// - NEN-EN-ISO 10456 tabel 4 (vochtconversie): niet in het normcorpus.
+// Geen bron gevonden, dus geen waarde aangevuld: deze lagen rekenen aan de buitenzijde met
+// de droge lambda en de uitvoer meldt dat (layerLambda.ts).
 
 // ---------- Soortelijke warmte c [J/(kg·K)] ----------
 // Bron: materiaaltoets 04-11-2026 (D:/dev/shared/uitvoer/open-bouwlab/

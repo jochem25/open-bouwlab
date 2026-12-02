@@ -28,11 +28,11 @@ export const CATALOGUE_U_TOLERANCE = 0.005;
  * null als er geen lagen zijn of de berekening faalt (onbekend materiaal).
  */
 export function catalogueLayerU(
-  entry: Pick<CatalogueEntry, "layers" | "verticalPosition">,
+  entry: Pick<CatalogueEntry, "layers" | "verticalPosition" | "boundaryType">,
 ): number | null {
   if (!entry.layers || entry.layers.length === 0) return null;
   try {
-    const u = calculateRc(entry.layers, entry.verticalPosition).uValue;
+    const u = calculateRc(entry.layers, entry.verticalPosition, entry.boundaryType).uValue;
     return Number.isFinite(u) ? roundUValue(u) : null;
   } catch {
     return null;

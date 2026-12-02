@@ -32,7 +32,7 @@
  * Pure functies, geen UI.
  */
 
-import type { VerticalPosition } from "../types";
+import type { BoundaryType, VerticalPosition } from "../types";
 
 import PARAMS from "./dynamicThermal.params.json";
 import { resolveLayerLambdas } from "./layerLambda";
@@ -265,13 +265,15 @@ export function calculateDynamic(
   layers: LayerInput[],
   position: VerticalPosition,
   periodS: number = PERIOD_24H_S,
+  /** Grenstype; bepaalt of lambda_nat aan de buitenzijde geldt (layerLambda.ts). */
+  boundaryType?: BoundaryType,
 ): DynamicResult {
   const { rSi, rSe } = dynamicSurfaceResistances(position);
   const dyn: DynamicLayer[] = [];
   const neglected: string[] = [];
   let inhomogeneousIgnored = false;
 
-  const resolvedLambdas = resolveLayerLambdas(layers).layers;
+  const resolvedLambdas = resolveLayerLambdas(layers, boundaryType).layers;
   for (const [index, input] of layers.entries()) {
     if (!input.materialId) continue;
     const material = getMaterialById(input.materialId);

@@ -25,6 +25,7 @@ import {
 } from "./constants";
 import { isIsso53Heating } from "./normSwitch";
 import { CATALOGUE_U_NOTE, uDiffers } from "./catalogueUNote";
+import { catalogueBoundaryType } from "./constructionCatalogue";
 import { calculateRc, roundUValue, type LayerInput } from "./rcCalculation";
 import { getMaterialById } from "./materialsDatabase";
 import { bblMinimumVentilationRate } from "./roomDefaults";
@@ -857,6 +858,7 @@ async function buildConstructiesSection(
           stud: l.stud,
         })),
         pc.verticalPosition,
+        catalogueBoundaryType(pc.catalogueSourceId),
       );
       return [pc.name, typeLabel, fmt2(rcResult.rc), fmt2(rcResult.uValue)];
     } catch {
@@ -902,7 +904,11 @@ async function buildConstructiesSection(
 
       let rcResult;
       try {
-        rcResult = calculateRc(layerInputs, pc.verticalPosition);
+        rcResult = calculateRc(
+          layerInputs,
+          pc.verticalPosition,
+          catalogueBoundaryType(pc.catalogueSourceId),
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         content.push({

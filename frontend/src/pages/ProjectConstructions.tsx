@@ -22,6 +22,7 @@ import { useCatalogueStore } from "../store/catalogueStore";
 import { useProjectStore } from "../store/projectStore";
 import {
   CATALOGUE_CATEGORY_LABELS,
+  catalogueBoundaryType,
   type CatalogueCategory,
   type CatalogueEntry,
 } from "../lib/constructionCatalogue";
@@ -364,7 +365,7 @@ function ProjectConstructionCard({
 
   const hasLayers = pc.layers.length > 0;
   const rcResult: RcResult | null = hasLayers
-    ? calculateRc(pc.layers, pc.verticalPosition)
+    ? calculateRc(pc.layers, pc.verticalPosition, catalogueBoundaryType(pc.catalogueSourceId))
     : null;
   // Bij entries zonder lagen (kozijnen/vullingen) tonen we de directe
   // `pc.uValue` — anders zou de card "geen U-waarde" tonen voor glas/deur.

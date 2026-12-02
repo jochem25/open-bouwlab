@@ -14,6 +14,7 @@ import type {
   ProjectConstruction,
 } from "../components/modeller/types";
 
+import { uniformBoundaryType } from "./layerLambda";
 import { calculateRc } from "./rcCalculation";
 import type {
   ThermalImportFile,
@@ -80,6 +81,7 @@ export function applyThermalImport(
         lambdaOverride: l.lambdaOverride,
       })),
       pc.verticalPosition,
+      uniformBoundaryType(entry.used_for.map(([boundary]) => boundary)),
     );
     if (rc.uValue > 0) {
       autoUValues.set(entry.id, Math.round(rc.uValue * 1000) / 1000);

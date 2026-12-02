@@ -29,6 +29,7 @@ import { matchIfcMaterial } from "../../lib/ifcMaterialMatcher";
 import type { ConstructionElementLayer, VerticalPosition } from "../../types";
 import { formatArea } from "../../lib/formatNumber";
 import { LayerEditor } from "../construction/LayerEditor";
+import { uniformBoundaryType } from "../../lib/layerLambda";
 
 interface ConstructionImportStepProps {
   rooms: ThermalRoom[];
@@ -420,6 +421,9 @@ export function ConstructionImportStep({
           key={editingId}
           layers={editingLayers}
           position={editingPosition}
+          boundaryType={uniformBoundaryType(
+            editingEntry.used_for.map(([boundary]) => boundary),
+          )}
           onApply={handleLayerApply}
           onClose={handleLayerClose}
           layerDisplayOverrides={editingDisplayOverrides}

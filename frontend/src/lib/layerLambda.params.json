@@ -1,17 +1,32 @@
 {
   "schema": "layer-lambda-params/1",
-  "toelichting": "Keuze van de rekenwaarde lambda per laag in de Rc-calculator (Rc/U, Glaser, jaarbalans, dynamisch). Besluit planner msg_7fe52b0a2763 punt 2 (go Jochem 30-11-2026), O-2026-11-28-01. Laagvolgorde binnen -> buiten (laag 0 = binnenzijde).",
+  "toelichting": "Keuze van de rekenwaarde lambda per laag in de Rc-calculator (Rc/U, Glaser, jaarbalans, dynamisch). Besluit planner msg_7fe52b0a2763 punt 2 (go Jochem 30-11-2026) en msg_df7ce9a9ef39 (besluit Jochem 02-12-2026), O-2026-11-28-01. Laagvolgorde binnen -> buiten (laag 0 = binnenzijde, laatste laag = buitenzijde).",
   "regels": [
     {
       "id": "lambda-per-laag",
-      "omschrijving": "Lagen aan de buitenzijde van de buitenste isolatielaag of spouw rekenen met lambda_nat (lambda_calc 'overige toepassingen'); lagen aan de binnenzijde, de isolatielaag/spouw zelf en opbouwen zonder isolatie of spouw rekenen met lambda (lambda_calc 'droog binnenmilieu'). Een lambda-override wint altijd.",
-      "grenscategorieen": ["isolatie_mineraal", "isolatie_kunststof", "isolatie_natuurlijk", "spouw"],
+      "omschrijving": "Alleen bij een constructie die grenst aan buiten, grond of onverwarmde ruimte: lagen aan de buitenzijde van de buitenste isolatielaag of spouw rekenen met lambda_nat (lambda_calc 'overige toepassingen'). Lagen aan de binnenzijde, de isolatielaag/spouw zelf, opbouwen zonder isolatie of spouw en constructies tussen verwarmde ruimten (aangrenzend vertrek of gebouw) rekenen met lambda (lambda_calc 'droog binnenmilieu'). Een lambda-override wint altijd.",
+      "grenscategorieen": [
+        "isolatie_mineraal",
+        "isolatie_kunststof",
+        "isolatie_natuurlijk",
+        "spouw"
+      ],
       "bron": "normatief:NTA 8800:2025+C1:2026 bijlage E, E.2.2.3 en tabellen E.14-E.17 (rekenwaarden metselwerk, kolommen droog binnenmilieu / overige toepassingen), voor metselwerk"
     },
     {
+      "id": "lambda-nat-grenstype",
+      "omschrijving": "Grenstypen waarbij lambda_nat aan de buitenzijde geldt. Ander grenstype: overal lambda. Grenstype onbekend: gerekend alsof het een van deze grenstypen is (zelfde aanname als Rse = 0,04) en gemeld.",
+      "grenstypen": [
+        "exterior",
+        "ground",
+        "unheated_space"
+      ],
+      "bron": "publiek:besluit Jochem 02-12-2026 (msg_df7ce9a9ef39 punt 1)"
+    },
+    {
       "id": "lambda-nat-ontbreekt",
-      "omschrijving": "Ontbreekt lambda_nat voor een laag aan de buitenzijde, dan wordt lambda gebruikt en gemeld.",
-      "bron": "publiek:besluit planner msg_7fe52b0a2763 punt 2"
+      "omschrijving": "Ontbreekt lambda_nat voor een laag aan de buitenzijde, dan wordt de droge lambda gebruikt en gemeld. lambda_nat wordt alleen aangevuld als er een bron is; die staat in lambda_bron.",
+      "bron": "publiek:besluit planner msg_7fe52b0a2763 punt 2 en besluit Jochem 02-12-2026 (msg_df7ce9a9ef39 punt 3)"
     }
   ]
 }

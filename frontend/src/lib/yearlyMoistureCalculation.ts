@@ -185,7 +185,8 @@ export function calculateYearlyMoisture(
 
   // Bouw laagdata op
   const layerData: LayerData[] = [];
-  const resolvedLambdas = resolveLayerLambdas(layers).layers;
+  // De jaarbalans geldt alleen bij buitenklimaat (yearlyMoistureApplies).
+  const resolvedLambdas = resolveLayerLambdas(layers, YEARLY_MOISTURE_BOUNDARY).layers;
   for (const [index, li] of layers.entries()) {
     const mat = getMaterialById(li.materialId);
     if (!mat) continue;

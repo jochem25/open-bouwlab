@@ -5,7 +5,7 @@
  * om condensatierisico te beoordelen.
  */
 
-import type { VerticalPosition } from "../types";
+import type { BoundaryType, VerticalPosition } from "../types";
 
 import { resolveLayerLambdas } from "./layerLambda";
 import { getMaterialById, type MaterialCategory } from "./materialsDatabase";
@@ -87,6 +87,8 @@ export interface GlaserInput {
     stud?: { materialId: string; width: number; spacing: number };
   }[];
   position: VerticalPosition;
+  /** Grenstype; bepaalt of lambda_nat aan de buitenzijde geldt (layerLambda.ts). */
+  boundaryType?: BoundaryType;
   thetaI: number;
   thetaE: number;
   /** Relatieve luchtvochtigheid binnen [%]. */
@@ -121,7 +123,7 @@ interface LayerData {
 const CURVE_SUBDIVISIONS = 8;
 
 export function calculateGlaser(input: GlaserInput): GlaserResult {
-  const { layers: layerInputs, position, thetaI, thetaE, rhI, rhE } = input;
+  const { layers: layerInputs, position, boundaryType, thetaI, thetaE, rhI, rhE } = input;
 
   const rSi = R_SI[position];
   const rSe = R_SE;
@@ -135,7 +137,7 @@ export function calculateGlaser(input: GlaserInput): GlaserResult {
   const layerHatchPatterns: (string | undefined)[] = [];
   const layerStuds: (LayerStudInfo | undefined)[] = [];
 
-  const resolvedLambdas = resolveLayerLambdas(layerInputs).layers;
+  const resolvedLambdas = resolveLayerLambdas(layerInputs, boundaryType).layers;
   for (const [index, li] of layerInputs.entries()) {
     const mat = getMaterialById(li.materialId);
     if (!mat) continue;

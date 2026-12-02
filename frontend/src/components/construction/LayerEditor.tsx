@@ -7,6 +7,7 @@ import {
   type LayerInput,
 } from "../../lib/rcCalculation";
 import type {
+  BoundaryType,
   ConstructionElementLayer,
   VerticalPosition,
 } from "../../types";
@@ -15,6 +16,8 @@ import { MaterialPicker } from "./MaterialPicker";
 interface LayerEditorProps {
   layers: ConstructionElementLayer[];
   position: VerticalPosition;
+  /** Grenstype; bepaalt of lambda_nat aan de buitenzijde geldt. Weglaten = onbekend. */
+  boundaryType?: BoundaryType;
   onApply: (layers: ConstructionElementLayer[], uValue: number) => void;
   onClose: () => void;
   /**
@@ -30,6 +33,7 @@ interface LayerEditorProps {
 export function LayerEditor({
   layers: initialLayers,
   position,
+  boundaryType,
   onApply,
   onClose,
   layerDisplayOverrides,
@@ -55,8 +59,8 @@ export function LayerEditor({
     [layers],
   );
   const rcResult = useMemo(
-    () => calculateRc(layerInputs, position),
-    [layerInputs, position],
+    () => calculateRc(layerInputs, position, boundaryType),
+    [layerInputs, position, boundaryType],
   );
 
   const rcMin = RC_MIN_BOUWBESLUIT[position];
