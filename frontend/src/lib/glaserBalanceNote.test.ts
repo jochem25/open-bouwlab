@@ -58,6 +58,25 @@ describe("glaserBalanceNote: relatie en toon", () => {
     expect(n.tone).toBe("bad");
   });
 
+  it("uitdrogen volgt uit driesOut, niet uit het aantal dagen (review vervolg 4)", () => {
+    const notDry = glaserBalanceNote(
+      true,
+      moisture({ maxMa: 8, wetDays: 60, driesOut: false }),
+      thetaE,
+      rhE,
+    );
+    expect(notDry.text).toContain("niet volledig uitdroogt");
+    const risk = glaserBalanceNote(
+      true,
+      moisture({ maxMa: 30, wetDays: 120, hasRisk: true, driesOut: true }),
+      thetaE,
+      rhE,
+    );
+    expect(risk.text).toContain("schimmelrisico");
+    expect(risk.text).toContain("volledig uitdroogt");
+    expect(risk.text).not.toContain("ophoping");
+  });
+
   it("Glaser droog, jaarbalans vocht: uitleg welke bepalend is", () => {
     const n = glaserBalanceNote(false, moisture({ maxMa: 5, wetDays: 30 }), thetaE, rhE);
     expect(n.relation).toBe("balance-only");

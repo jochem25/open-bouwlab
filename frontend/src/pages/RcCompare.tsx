@@ -114,12 +114,11 @@ function computeColumn(
 
   const rcResult = calculateRc(inputs, position, boundaryType);
 
+  // Glaser en jaarbalans krijgen dezelfde laagvelden als Rc (ook lambdaMode en
+  // lambdaOverride), net als in de Rc-calculator; anders rekent een handmatige
+  // nat/droog-keuze alleen in de Rc mee (review vervolg 4).
   const glaserResult = calculateGlaser({
-    layers: layers.map((l) => ({
-      materialId: l.materialId,
-      thickness: l.thickness,
-      stud: l.stud,
-    })),
+    layers: inputs,
     position,
     boundaryType,
     thetaI: GLASER_DEFAULTS.thetaI,
@@ -130,7 +129,7 @@ function computeColumn(
 
   const moistureResult = calculateYearlyMoistureForBoundary(
     boundaryType,
-    layers.map((l) => ({ materialId: l.materialId, thickness: l.thickness })),
+    inputs,
     position,
     GLASER_DEFAULTS.thetaI,
     GLASER_DEFAULTS.rhI,

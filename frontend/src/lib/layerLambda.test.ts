@@ -265,6 +265,9 @@ describe("nat/droog per laag (msg_49309d90d4ca punt 5)", () => {
     expect(r.layers[0]!.lambda).toBe(getMaterialById("plaatmateriaal-gipskartonplaat")!.lambda);
     expect(r.notes).toHaveLength(2);
     expect(r.notes[1]).toMatch(/geen lambda_nat bekend/);
+    // Binnenlaag, handmatig nat: de melding noemt niet de buitenzijde (review vervolg 4).
+    expect(r.notes[1]).toMatch(/bij handmatig nat gerekend/);
+    expect(r.notes[1]).not.toMatch(/buitenzijde/);
   });
 
   it("lambda-override wint van de handmatige keuze", () => {
@@ -275,6 +278,9 @@ describe("nat/droog per laag (msg_49309d90d4ca punt 5)", () => {
     const r = resolveLayerLambdas(layers, "exterior");
     expect(r.layers[4]).toMatchObject({ lambda: 0.9, condition: "override" });
     expect(r.warnings).toEqual([]);
+    // De keuze heeft geen effect; dat wordt gemeld (review vervolg 4).
+    const skipped = "import (0.9) gaat voor; handmatig droog niet toegepast";
+    expect(r.notes.some((n) => n.startsWith("Laag 5 (") && n.includes(skipped))).toBe(true);
   });
 
   it("grenstype onbekend: alleen gemeld als een automatische laag aan de buitenzijde ligt", () => {

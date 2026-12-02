@@ -199,11 +199,17 @@ export function resolveLayerLambdas(
   const noted = new Set<string>();
   let anyAutoOutside = false;
 
-  const noteMissing = (m: Material | undefined, missing: boolean): void => {
+  // where: waarom lambda_nat gevraagd werd (automatisch buiten, of handmatig nat
+  // op een willekeurige laag; review vervolg 4: de tekst zei altijd "buitenzijde").
+  const noteMissing = (
+    m: Material | undefined,
+    missing: boolean,
+    where = "aan de buitenzijde",
+  ): void => {
     if (missing && m && notifyMissingWet(m) && !noted.has(m.id)) {
       noted.add(m.id);
       notes.push(
-        `${m.name}: geen lambda_nat bekend (geen bron); aan de buitenzijde gerekend ` +
+        `${m.name}: geen lambda_nat bekend (geen bron); ${where} gerekend ` +
           `met de droge lambda ${m.lambda}`,
       );
     }
@@ -225,6 +231,14 @@ export function resolveLayerLambdas(
 
     if (hasOverride) {
       if (outside) anyAutoOutside = true;
+      // lambdaOverride (import) wint altijd; een handmatige keuze heeft dan geen
+      // effect. Melden, anders suggereert de keuzelijst een effect (review vervolg 4).
+      if (mode !== "auto") {
+        notes.push(
+          `Laag ${i + 1} (${material?.name ?? input.materialId}): lambda uit de import ` +
+            `(${input.lambdaOverride}) gaat voor; handmatig ${mode} niet toegepast`,
+        );
+      }
       noteMissing(studMaterial, mode === "auto" && autoStud.missingWet);
       return {
         lambda: input.lambdaOverride ?? null,
@@ -254,8 +268,8 @@ export function resolveLayerLambdas(
     let warned = false;
     notes.push(manualModeNote(i, name, mode));
     if (wet) {
-      noteMissing(material, main.missingWet);
-      noteMissing(studMaterial, stud.missingWet);
+      noteMissing(material, main.missingWet, "bij handmatig nat");
+      noteMissing(studMaterial, stud.missingWet, "bij handmatig nat");
     } else if (
       autoCondition === "buiten" &&
       ((autoMain.lambda ?? 0) > (main.lambda ?? 0) || (autoStud.lambda ?? 0) > (stud.lambda ?? 0))

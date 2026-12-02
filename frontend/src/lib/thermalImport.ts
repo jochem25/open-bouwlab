@@ -12,7 +12,8 @@ import type {
   CatalogueCategory,
   CatalogueLayer,
 } from "./constructionCatalogue";
-import type { MaterialType, VerticalPosition } from "../types";
+import type { BoundaryType, MaterialType, VerticalPosition } from "../types";
+import { uniformBoundaryType } from "./layerLambda";
 
 // ---------------------------------------------------------------------------
 // Input types (from Revit thermal export JSON)
@@ -427,6 +428,8 @@ type EnsureProjectConstructionInput = {
   verticalPosition: VerticalPosition;
   layers: CatalogueLayer[];
   catalogueSourceId?: string;
+  /** Grenstype als alle toepassingen hetzelfde zijn; anders onbekend (layerLambda.ts). */
+  boundaryType?: BoundaryType;
 };
 
 /**
@@ -506,5 +509,9 @@ function catalogEntryToProjectConstruction(
     materialType: "masonry", // default; user can edit later
     verticalPosition,
     layers,
+    // Zelfde grenstype als waarmee de import-U wordt berekend (applyThermalImport),
+    // zodat latere herberekeningen (resolveConstruction, kaart, rapport) niet op
+    // "onbekend = buiten" terugvallen. Gemengd gebruik blijft onbekend.
+    boundaryType: uniformBoundaryType(entry.used_for.map(([boundary]) => boundary)),
   };
 }

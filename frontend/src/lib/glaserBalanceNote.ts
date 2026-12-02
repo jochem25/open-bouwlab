@@ -89,6 +89,12 @@ export function glaserBalanceNote(
 
   const wet = moisture.maxMa > MOISTURE_PRESENT_THRESHOLD_G_M2;
   const maxMa = moisture.maxMa.toFixed(1);
+  // Uitdrogen volgt uit driesOut, niet uit het aantal natte dagen (review vervolg 4).
+  const dryingText = moisture.driesOut
+    ? "dat binnen een jaar volledig uitdroogt"
+    : "dat niet volledig uitdroogt (ophoping over de jaren)";
+  // hasRisk = vocht langer dan de schimmeldrempel (yearlyMoistureCalculation.ts).
+  const riskText = `${moisture.wetDays} dagen vocht, schimmelrisico`;
 
   if (hasGlaserCondensation) {
     if (moisture.hasRisk) {
@@ -97,8 +103,8 @@ export function glaserBalanceNote(
         badge: "Condensatierisico",
         tone: "bad",
         text:
-          `${base} Beide wijzen dezelfde kant op: de jaarbalans toont ophoping ` +
-          `(max ${maxMa} g/m², ${moisture.wetDays} dagen vocht). De jaarbalans is bepalend.`,
+          `${base} Beide wijzen dezelfde kant op: de jaarbalans toont vocht (max ${maxMa} g/m², ` +
+          `${riskText}) ${dryingText}. De jaarbalans is bepalend.`,
       };
     }
     if (wet) {
@@ -107,8 +113,8 @@ export function glaserBalanceNote(
         badge: "Condensatie (stationair)",
         tone: "warn",
         text:
-          `${base} De jaarbalans is bepalend: tijdelijk vocht (max ${maxMa} g/m²) dat binnen ` +
-          "een jaar uitdroogt; geen blijvende ophoping.",
+          `${base} De jaarbalans is bepalend: vocht (max ${maxMa} g/m²) ${dryingText}, ` +
+          "zonder schimmelrisico.",
       };
     }
     return {
@@ -128,8 +134,8 @@ export function glaserBalanceNote(
       tone: "ok",
       text:
         `${base} Glaser toont bij de ontwerpconditie geen condensatie, maar de jaarbalans ` +
-        `(bepalend, ander binnenklimaat per maand) wel vocht: max ${maxMa} g/m²` +
-        (moisture.hasRisk ? ", met schimmelrisico." : ", dat binnen een jaar uitdroogt."),
+        `(bepalend, ander binnenklimaat per maand) wel vocht: max ${maxMa} g/m² ${dryingText}` +
+        (moisture.hasRisk ? `, ${riskText}.` : "."),
     };
   }
 

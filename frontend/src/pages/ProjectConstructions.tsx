@@ -22,6 +22,7 @@ import { useCatalogueStore } from "../store/catalogueStore";
 import { useProjectStore } from "../store/projectStore";
 import {
   CATALOGUE_CATEGORY_LABELS,
+  catalogueBoundaryType,
   projectConstructionBoundaryType,
   type CatalogueCategory,
   type CatalogueEntry,
@@ -296,6 +297,10 @@ function ProjectConstructionCard({
     });
   };
 
+  // Grenstype van de catalogusbron: geldt als er geen eigen keuze is. De lege
+  // keuze in de lijst betekent dan "volgens catalogus", niet "onbekend" (review vervolg 4).
+  const sourceBoundary = catalogueBoundaryType(pc.catalogueSourceId);
+
   const isFrame = pc.category === FRAME_CATEGORY;
 
   // Local edit state (niet in de store — UI state per card).
@@ -522,13 +527,17 @@ function ProjectConstructionCard({
               >
                 Grens:
                 <select
-                  value={projectConstructionBoundaryType(pc) ?? ""}
+                  value={pc.boundaryType ?? ""}
                   onChange={(e) => handleBoundaryChange(e.target.value)}
                   className="rounded border border-[var(--oaec-border)] bg-transparent px-1 py-0 text-xs"
                   aria-label="Grenstype projectconstructie"
                   data-testid="pc-boundary-select"
                 >
-                  <option value="">onbekend (= buiten)</option>
+                  <option value="">
+                    {sourceBoundary
+                      ? `volgens catalogus (${BOUNDARY_TYPE_LABELS[sourceBoundary]})`
+                      : "onbekend (= buiten)"}
+                  </option>
                   {PC_BOUNDARY_TYPES.map((b) => (
                     <option key={b} value={b}>
                       {BOUNDARY_TYPE_LABELS[b]}
