@@ -18,9 +18,13 @@
 ## Materiaalcorrecties lambda/rho (2026-11-28, branch `feat/materialen-correctie-1104`, O-2026-11-28-01 stap B) - VOORSTEL
 - [x] lambda-correcties: 13 metselwerkmaterialen uit NTA 8800 bijlage E (E.14/E.16/E.17), 34 uit de toets 04-11 (norm/fabrikant); bron per materiaal in `lambda_bron`; impactrapport in de LEVERING van O-2026-11-28-01
 - [x] Lambda per laag (msg_7fe52b0a2763 punt 2): buitenzijde van de buitenste isolatielaag/spouw = `lambda_nat`, rest `lambda`; regel in `layerLambda.params.json`; Rc/Glaser/jaarbalans/dynamisch via `layerLambda.ts`
-- [ ] Binnenconstructies (woningscheidende wand, verdiepingsvloer) krijgen nu ook lambda_nat aan een "buitenzijde"; besluit: regel alleen bij grenstype buiten/grond/onverwarmd?
-- [ ] Plat dak in de catalogus staat buiten -> binnen (app-conventie binnen -> buiten); U nu gelijk, maar Glaser/dynamisch en de lambda-regel lezen de volgorde verkeerd om
-- [ ] lambda_nat ontbreekt voor o.a. gipskarton, stucwerk gips, sierpleister mineraal, vezelcementplaat (melding; lambda gebruikt)
+- [x] Reikwijdte (besluit Jochem 02-12, msg_df7ce9a9ef39 punt 1): lambda_nat alleen bij grenstype buiten/grond/onverwarmd; aangrenzend vertrek/gebouw overal lambda. Grenstype doorgegeven aan alle aanroepen; projectconstructies via `catalogueBoundaryType`, import via `uniformBoundaryType`; onbekend = buiten + melding
+- [ ] Grenstype `water` valt nu onder droog (niet genoemd in het besluit); bevestigen of het bij buiten/grond hoort
+- [ ] Projectconstructies hebben geen eigen grenstype: alleen via de ingebouwde catalogusbron; zelfgemaakte projectconstructies en eigen bibliotheekopbouwen als bron = onbekend (buiten + melding). Veld `boundaryType` op `ProjectConstruction` overwegen
+- [x] Platte daken omgedraaid naar binnen -> buiten (msg_df7ce9a9ef39 punt 2); `constructionCatalogue.test.ts` legt laag 0 = binnenzijde / laatste laag = buitenzijde vast voor alle 29 opbouwen (plus dakbedekking laatst, dampremmer warm van de isolatie)
+- [ ] Platte daken (PIR + PE-folie 0,15 sd 7,5 m onder bitumen) tonen na het omdraaien ophoping in de jaarbalans (22-24 g/m2, 240 dagen): dampremmer in de catalogus herzien (bijv. bitumineuze dampremmende laag)? Besluit
+- [x] lambda_nat ontbrekend (msg_df7ce9a9ef39 punt 3): geen bron gevonden (NTA 8800 E.1 heeft voor overige materialen geen droog/nat-splitsing; toets 04-11 geen natte waarde; ISO 10456 tabel 4 niet in het corpus); droge waarde + melding, zoekverantwoording in `materialsDatabase.ts`
+- [ ] Bitumen SBS (dakbedekking, categorie folie met lambda) krijgt aan de buitenzijde de melding 'geen lambda_nat'; folies uitzonderen van de regel? Besluit
 - [ ] Poroton/snelbouw (geperforeerd), lichtbeton, schuimbeton, cellenbeton 1000 (buiten E.17) niet via bijlage E; isolatie niet via de forfaitaire E.10/E.11
 - [x] `lambda_nat` nergens meer kleiner dan `lambda` (beton gewapend, breedplaatvloer 2,10 -> 2,5 = lambda; test bewaakt)
 - [x] 7 nieuwe varianten (HDPE, 5x houtvezel, katoen) met vast id; mu overgenomen van het verwante bestaande record (niet getoetst)
