@@ -92,10 +92,12 @@ export function buildLayerName(layers: CatalogueLayer[]): string {
 // Constructiebibliotheek
 //
 // Alle opbouwen met laagdetail.  Lagen-volgorde:
+//   Alle opbouwen: binnen → buiten (laag 0 = binnenzijde, laatste laag =
+//   buitenzijde). Vastgelegd in constructionCatalogue.test.ts.
 //   Wanden:  binnen → buiten
-//   Daken:   plat dak  = buiten → binnen (top → bottom)
-//            hellend dak = binnen → buiten
-//   Vloeren: boven → onder (top → bottom)
+//   Daken:   binnen → buiten (plat dak: onder → boven; tot 02-12-2026 stond
+//            het platte dak omgekeerd, besluit Jochem msg_df7ce9a9ef39 punt 2)
+//   Vloeren: boven → onder (vertrek boven, buiten/grond/onverwarmd onder)
 //
 // U-waarden zijn berekend uit de lagen incl. Rsi/Rse:
 //   Wand horizontaal:   Rsi = 0.13, Rse = 0.04
@@ -528,7 +530,7 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
 
   {
     id: "plat-dak-nieuwbouw",
-    name: "Bitumen 5 | PIRalu 140 | PE-folie | Beton 200 | Stuc 10",
+    name: "Stuc 10 | Beton 200 | PE-folie | PIRalu 140 | Bitumen 5",
     category: "daken",
     uValue: 0.15,
     materialType: "masonry",
@@ -536,16 +538,16 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     boundaryType: "exterior",
     isBuiltIn: true,
     layers: [
-      { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
-      { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 140 },
-      { materialId: "folie-dampremmend-pe-folie-0-15mm", thickness: 0 },
-      { materialId: "beton-beton-gewapend", thickness: 200 },
       { materialId: "afwerking-stucwerk-gips", thickness: 10 },
+      { materialId: "beton-beton-gewapend", thickness: 200 },
+      { materialId: "folie-dampremmend-pe-folie-0-15mm", thickness: 0 },
+      { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 140 },
+      { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
   },
   {
     id: "plat-dak-geisoleerd",
-    name: "Bitumen 5 | PIRalu 95 | PE-folie | Beton 200 | Stuc 10",
+    name: "Stuc 10 | Beton 200 | PE-folie | PIRalu 95 | Bitumen 5",
     category: "daken",
     uValue: 0.22,
     materialType: "masonry",
@@ -553,11 +555,11 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     boundaryType: "exterior",
     isBuiltIn: true,
     layers: [
-      { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
-      { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 95 },
-      { materialId: "folie-dampremmend-pe-folie-0-15mm", thickness: 0 },
-      { materialId: "beton-beton-gewapend", thickness: 200 },
       { materialId: "afwerking-stucwerk-gips", thickness: 10 },
+      { materialId: "beton-beton-gewapend", thickness: 200 },
+      { materialId: "folie-dampremmend-pe-folie-0-15mm", thickness: 0 },
+      { materialId: "isolatie-kunststof-pir-alu-bekleed", thickness: 95 },
+      { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
   },
   {
@@ -597,7 +599,7 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
 
   {
     id: "plat-dak-ongeisoleerd",
-    name: "Bitumen 5 | Beton 150 | Stuc 15",
+    name: "Stuc 15 | Beton 150 | Bitumen 5",
     category: "daken",
     uValue: 3.58,
     materialType: "masonry",
@@ -605,9 +607,9 @@ export const CONSTRUCTION_CATALOGUE: CatalogueEntry[] = [
     boundaryType: "exterior",
     isBuiltIn: true,
     layers: [
-      { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
-      { materialId: "beton-beton-gewapend", thickness: 150 },
       { materialId: "afwerking-stucwerk-gips", thickness: 15 },
+      { materialId: "beton-beton-gewapend", thickness: 150 },
+      { materialId: "folie-overig-bitumen-sbs", thickness: 5 },
     ],
   },
   {
