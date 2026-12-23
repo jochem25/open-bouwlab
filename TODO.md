@@ -1,5 +1,16 @@
 # TODO
 
+## 2D-detail, stationaire warmte (2026-12-23, branch `feat/thermal2d`, O-2026-12-23-14)
+- [x] Rekenkern `thermal2d-core` + WASM, tests a (Rc-calculator), b (roosterconvergentie), c (gevallen 1 en 2 uit openbare validatieverslagen)
+- [x] Scherm `/detail-2d`, Help (Formules en Verificatie), rooktest `frontend/scripts/detail2d-rooktest.mjs`
+- [ ] Test d: dagkant als handmatig ingevoerd voorbeeld (wacht op maten en materialen) met 1D-controle
+- [ ] Vergelijking met THERM (niet geinstalleerd)
+- [ ] Review-dual, push, merge en deploy na go
+- [ ] Desktopapp: WASM in de Tauri-webview niet getest
+- [ ] Detail opslaan bij het project of als bestand (nu alleen localStorage, een detail tegelijk)
+- [ ] Spouw met vaste Rd is een isotrope stof; klopt niet waar warmte langs de spouw loopt
+- [ ] Buiten scope: IFC-snede (F2), vocht (F3/F4), 3D (F5), grond en meer dan twee temperaturen
+
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)
 - [x] C: rekenkern `frontend/src/lib/dynamicThermal.ts` (matrixmethode, 24 h), parameters/regels met bronlabel in `dynamicThermal.params.json`, kernversie 1.0.0

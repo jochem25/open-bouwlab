@@ -1,5 +1,5 @@
 /** Kleurschaal en isothermen voor het temperatuurveld van het 2D-detail. */
-import type { T2dVeld } from "../types/thermal2d";
+import type { T2dUitvoer, T2dVeld } from "../types/thermal2d";
 
 /** Tweezijdige schaal: koud - neutraal - warm. */
 const KOUD = [33, 102, 172] as const;
@@ -56,6 +56,44 @@ export function isothermNiveaus(min: number, max: number): number[] {
 }
 
 export type Lijnstuk = [x1: number, y1: number, x2: number, y2: number];
+
+const lengte = ([x1, y1, x2, y2]: Lijnstuk): number => Math.hypot(x2 - x1, y2 - y1);
+
+/**
+ * Plaats voor het label van een isotherm: op fractie f van de lijnlengte, van
+ * boven naar beneden en links naar rechts. Een andere f per isotherm houdt de
+ * labels uit elkaar waar de lijnen dicht op elkaar liggen.
+ */
+export function labelPlaats(stukken: Lijnstuk[], f: number): { x: number; y: number } | null {
+  const volgorde = [...stukken].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  let rest = f * volgorde.reduce((s, l) => s + lengte(l), 0);
+  for (const stuk of volgorde) {
+    rest -= lengte(stuk);
+    if (rest <= 0) return { x: (stuk[0] + stuk[2]) / 2, y: (stuk[1] + stuk[3]) / 2 };
+  }
+  return null;
+}
+
+/** Relatief verschil met het verdubbelde raster waarboven een waarschuwing volgt. */
+const MAX_RELATIEF = 0.01;
+/** Een kleiner verschil [W/(m·K)] telt niet: bij psi rond 0 zegt een percentage niets. */
+const MAX_ABSOLUUT = 0.0005;
+
+/** Verschil in psi (of L2D zonder 1D-delen) met het verdubbelde raster. */
+export function rasterVerschil(uit: T2dUitvoer) {
+  const v = uit.verdubbeling;
+  if (!v) return null;
+  const metPsi = uit.psi !== null && v.psi !== null;
+  const [grof, fijn] = metPsi ? [uit.psi!, v.psi!] : [uit.l2d, v.l2d];
+  const absoluut = Math.abs(fijn - grof);
+  const relatief = absoluut === 0 ? 0 : absoluut / Math.max(Math.abs(fijn), MAX_ABSOLUUT);
+  return {
+    grootheid: metPsi ? "ψ" : "L2D",
+    absoluut,
+    relatief,
+    teGroot: absoluut > MAX_ABSOLUUT && relatief > MAX_RELATIEF,
+  };
+}
 
 /** Isotherm als losse lijnstukken: per cel twee driehoeken, zonder zadelpunt-gevallen. */
 export function isotherm(veld: T2dVeld, niveau: number): Lijnstuk[] {

@@ -109,6 +109,7 @@
       "full": "Full (H.10)"
     },
     "rcCompare": "R-value comparator",
+    "detail2d": "2D detail (indicative)",
     "constructie": {
       "hout": "Timber",
       "volgt": "Coming in a later version",
@@ -1104,5 +1105,61 @@
       "geenJson": "File is not readable JSON.",
       "toelichting": "IFC with clearance: red transparent free space as representation and as proxy 'Clearance' (for Revit). IFC for supplier: without clearance geometry."
     }
+  },
+  "detail2d": {
+    "titel": "2D detail (indicative)",
+    "ondertitel": "Linear thermal bridge: ψ, fRsi and temperature field",
+    "melding": "Indicative, not validated against the standard (ISO 10211 not held)",
+    "voorbeeld": "Example: corner",
+    "nieuw": "Empty detail",
+    "bereken": "Calculate",
+    "bezig": "Calculating...",
+    "gereedschap": {
+      "kies": "Select / move",
+      "rechthoek": "Draw rectangle",
+      "binnen": "Edge: interior",
+      "buiten": "Edge: exterior",
+      "adiabatisch": "Edge: adiabatic"
+    },
+    "soort": {
+      "binnen": "Interior",
+      "buiten": "Exterior",
+      "adiabatisch": "Adiabatic (no edge)"
+    },
+    "stap": "Mouse step",
+    "tekenvlak": "Drawing area of the 2D detail",
+    "klimaat": "Temperatures and surface resistances",
+    "tBinnen": "Interior temperature",
+    "tBuiten": "Exterior temperature",
+    "rsOpAlle": "Apply Rsi/Rse to all edges",
+    "rsUitleg": "Used for newly set edges. The initial values 0.13 and 0.04 are for horizontal heat flow (NTA 8800:2025+C1:2026 table C.2, read 23-12-2026). A mould check with fRsi often requires a higher Rsi: enter it and calculate separately.",
+    "rechthoeken": "Rectangles",
+    "materiaal": "Material",
+    "breedte": "w [mm]",
+    "hoogte": "h [mm]",
+    "onbekend": "Unknown material",
+    "verwijder": "Delete",
+    "rechthoekenUitleg": "A lower row lies on top of a higher row. Leave λ empty for the dry λ from the material database; a cavity with fixed R gets λ = d/R over its smallest dimension.",
+    "rand": "Edge",
+    "randen": "Edges",
+    "randenUitleg": "Pick an edge type above the drawing area and click the outline. Adjust the coordinates if only part of a side is interior or exterior. Outline without an edge is adiabatic.",
+    "delen": "1D parts for ψ",
+    "deel": "Part",
+    "naam": "Name",
+    "lengte": "Length [mm]",
+    "delenUitleg": "ψ = L2D − Σ U·l. The chosen lengths (internal or external dimensions) determine the value of ψ; use the same dimensions as in the heat loss calculation.",
+    "snede": "U from section",
+    "horizontaal": "horizontal",
+    "verticaal": "vertical",
+    "plaats": "Position of the section [mm]",
+    "geenSnede": "section does not run from an interior to an exterior edge",
+    "snedeToevoegen": "Add section",
+    "deelToevoegen": "Add empty part",
+    "resultaat": "Result",
+    "koudstePunt": "Coldest interior point",
+    "warmtestroom": "Heat flow interior to exterior",
+    "controle": "Grid {{cellen}} cells, heat balance error {{balans}}.",
+    "controleRaster": "Difference in {{grootheid}} with doubled grid: {{verschil}} W/(m·K) ({{procent}} %).",
+    "rasterGrof": "The result changes by more than 1 % with a finer grid. Do not use the value without further checking."
   }
 }

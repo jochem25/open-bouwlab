@@ -318,6 +318,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroupSpec> = [
         labelKey: "sidebar.rcCompare",
         Icon: IconLayers,
       },
+      { to: "/detail-2d", labelKey: "sidebar.detail2d", Icon: IconThermometer },
     ],
   },
   {

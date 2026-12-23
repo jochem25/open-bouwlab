@@ -10,7 +10,7 @@ import { bronHash } from "../../scripts/thermal2d-bronhash.mjs";
 import type { T2dInvoer, T2dVeld } from "../types/thermal2d";
 import { CONSTRUCTION_CATALOGUE } from "./constructionCatalogue";
 import { calculateRc } from "./rcCalculation";
-import { isotherm, isothermNiveaus, kleurCss, temperatuurOp } from "./thermal2dBeeld";
+import { isotherm, isothermNiveaus, kleurCss, labelPlaats, rasterVerschil, temperatuurOp } from "./thermal2dBeeld";
 import { laadKern, Thermal2dFout, type Thermal2dKern } from "./thermal2dKern";
 import {
   type Detail,
@@ -134,6 +134,20 @@ describe("model van het detail", () => {
   });
 });
 
+describe("verschil met het verdubbelde raster", () => {
+  const metPsi = (grof: number, fijn: number) => {
+    const uit = kern(naarInvoer(voorbeeldHoek()));
+    return rasterVerschil({ ...uit, psi: grof, verdubbeling: { ...uit.verdubbeling!, psi: fijn } })!;
+  };
+
+  it("waarschuwt niet bij psi rond 0 en wel bij een echt verschil", () => {
+    expect(metPsi(1e-14, 5e-14).teGroot).toBe(false);
+    expect(metPsi(0.05, 0.0502).teGroot).toBe(false);
+    expect(metPsi(0.05, 0.052).teGroot).toBe(true);
+    expect(metPsi(-0.05, -0.052).teGroot).toBe(true);
+  });
+});
+
 describe("weergave van het veld", () => {
   // t = x op een raster van 2 x 1 cellen; rechtercel zonder materiaal.
   const veld: T2dVeld = { x: [0, 10, 20], y: [0, 10], t_cel: [5, null], t_knoop: [0, 10, null, 0, 10, null] };
@@ -151,6 +165,12 @@ describe("weergave van het veld", () => {
       expect(x1).toBeCloseTo(3, 9);
       expect(x2).toBeCloseTo(3, 9);
     }
+  });
+
+  it("zet labels verspreid langs de isotherm", () => {
+    const stukken = isotherm(veld, 3);
+    expect(labelPlaats(stukken, 0.1)!.y).toBeGreaterThan(labelPlaats(stukken, 0.9)!.y);
+    expect(labelPlaats([], 0.5)).toBeNull();
   });
 
   it("kiest ronde niveaus en schaalkleuren", () => {

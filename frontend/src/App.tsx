@@ -10,6 +10,7 @@ import { RoomEditor } from "./pages/RoomEditor";
 import { RcCalculator } from "./pages/RcCalculator";
 import { RcCompare } from "./pages/RcCompare";
 import { UwCalculator } from "./pages/UwCalculator";
+import { Detail2d } from "./pages/Detail2d";
 import { Results } from "./pages/Results";
 import { WarmteverliesInstellingen } from "./pages/WarmteverliesInstellingen";
 import { Tojuli } from "./pages/Tojuli";
@@ -65,6 +66,7 @@ export function App() {
             <Route path="/rc" element={<RcCalculator />} />
             <Route path="/rc-compare" element={<RcCompare />} />
             <Route path="/uw" element={<UwCalculator />} />
+            <Route path="/detail-2d" element={<Detail2d />} />
             <Route path="/tojuli/quick" element={<Tojuli />} />
             <Route path="/tojuli" element={<TojuliFull />} />
             <Route path="/beng" element={<Beng />} />
