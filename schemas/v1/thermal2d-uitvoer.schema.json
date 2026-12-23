@@ -1,0 +1,319 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Uitvoer",
+  "type": "object",
+  "required": [
+    "l2d",
+    "meetpunten",
+    "melding",
+    "oplosser",
+    "randen",
+    "som_ul",
+    "veld",
+    "waarschuwingen",
+    "warmtestroom"
+  ],
+  "properties": {
+    "f_rsi": {
+      "description": "(Tsi,min - Te) / (Ti - Te).",
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double"
+    },
+    "l2d": {
+      "description": "Thermische koppelingscoefficient [W/(m·K)].",
+      "type": "number",
+      "format": "double"
+    },
+    "meetpunten": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/MeetpuntResultaat"
+      }
+    },
+    "melding": {
+      "description": "Vaste melding over de status van de berekening.",
+      "type": "string"
+    },
+    "oplosser": {
+      "$ref": "#/definitions/Oplosserinfo"
+    },
+    "psi": {
+      "description": "Lineaire warmtedoorgangscoefficient [W/(m·K)]; `null` zonder 1D-delen.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double"
+    },
+    "randen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/RandResultaat"
+      }
+    },
+    "som_ul": {
+      "description": "som(U_i * l_i) [W/(m·K)].",
+      "type": "number",
+      "format": "double"
+    },
+    "tsi_min": {
+      "description": "Laagste oppervlaktetemperatuur op de binnenranden [graden C] met plaats.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/MeetpuntResultaat"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "veld": {
+      "$ref": "#/definitions/Rasterveld"
+    },
+    "verdubbeling": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Verdubbeling"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "waarschuwingen": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warmtestroom": {
+      "description": "Warmtestroom van binnen naar buiten [W/m].",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "definitions": {
+    "MeetpuntResultaat": {
+      "type": "object",
+      "required": [
+        "naam",
+        "t",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "naam": {
+          "type": "string"
+        },
+        "t": {
+          "type": "number",
+          "format": "double"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "Oplosserinfo": {
+      "type": "object",
+      "required": [
+        "balansfout",
+        "cellen",
+        "iteraties",
+        "residu"
+      ],
+      "properties": {
+        "balansfout": {
+          "description": "|som van alle randstromen| / ingaande warmtestroom.",
+          "type": "number",
+          "format": "double"
+        },
+        "cellen": {
+          "description": "Aantal cellen met materiaal.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "iteraties": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "residu": {
+          "description": "||b - A·T|| / ||b||, na afloop opnieuw berekend.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "RandResultaat": {
+      "type": "object",
+      "required": [
+        "lengte",
+        "naam",
+        "soort",
+        "t_max",
+        "t_min",
+        "warmtestroom"
+      ],
+      "properties": {
+        "lengte": {
+          "description": "Lengte waarover het segment op de omtrek ligt [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "naam": {
+          "type": "string"
+        },
+        "soort": {
+          "$ref": "#/definitions/RandSoort"
+        },
+        "t_max": {
+          "description": "Hoogste oppervlaktetemperatuur op het segment [graden C].",
+          "type": "number",
+          "format": "double"
+        },
+        "t_min": {
+          "description": "Laagste oppervlaktetemperatuur op het segment [graden C].",
+          "type": "number",
+          "format": "double"
+        },
+        "warmtestroom": {
+          "description": "Warmtestroom [W/m]; positief = het detail in.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "RandSoort": {
+      "oneOf": [
+        {
+          "description": "Temperatuur `t_binnen`, weerstand `rs` (Rsi).",
+          "type": "string",
+          "enum": [
+            "binnen"
+          ]
+        },
+        {
+          "description": "Temperatuur `t_buiten`, weerstand `rs` (Rse).",
+          "type": "string",
+          "enum": [
+            "buiten"
+          ]
+        },
+        {
+          "description": "Geen warmtestroom (symmetrie- of snedevlak). Ook de standaard voor omtrek waar geen rand is opgegeven.",
+          "type": "string",
+          "enum": [
+            "adiabatisch"
+          ]
+        }
+      ]
+    },
+    "Rasterveld": {
+      "description": "Temperatuurveld op het raster; rijen van onder naar boven, per rij van links naar rechts. `null` = geen materiaal.",
+      "type": "object",
+      "required": [
+        "t_cel",
+        "t_knoop",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "t_cel": {
+          "description": "Temperatuur in de celmiddens, nx * ny.",
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        },
+        "t_knoop": {
+          "description": "Temperatuur op de rasterknopen, (nx + 1) * (ny + 1); voor isothermen.",
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        },
+        "x": {
+          "description": "Rasterlijnen x [mm], nx + 1 stuks.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "y": {
+          "description": "Rasterlijnen y [mm], ny + 1 stuks.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      }
+    },
+    "Verdubbeling": {
+      "description": "Resultaat van de controle met het verdubbelde raster.",
+      "type": "object",
+      "required": [
+        "cellen",
+        "l2d",
+        "verschil_l2d"
+      ],
+      "properties": {
+        "cellen": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "f_rsi": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "l2d": {
+          "type": "number",
+          "format": "double"
+        },
+        "psi": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "verschil_l2d": {
+          "description": "Relatieve verandering van L2D (fractie).",
+          "type": "number",
+          "format": "double"
+        },
+        "verschil_psi": {
+          "description": "Relatieve verandering van psi (fractie); `null` zonder psi of bij psi = 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      }
+    }
+  }
+}

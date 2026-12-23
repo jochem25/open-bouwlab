@@ -37,6 +37,14 @@ jobs:
       - name: cargo test
         run: cargo test --workspace --exclude isso51-desktop
 
+      # De gebouwde .wasm staat in git (frontend/src/wasm); hier alleen de controle
+      # dat de schil op wasm32 compileert. vitest toetst de binary zelf en of hij
+      # bij de huidige bronnen hoort.
+      - name: thermal2d-wasm bouwt voor wasm32
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --release -p thermal2d-wasm --target wasm32-unknown-unknown
+
   frontend:
     name: Frontend typecheck + vitest
     runs-on: ubuntu-latest

@@ -1,0 +1,25 @@
+{
+  "schema": "thermal2d-expected/1",
+  "titel": "Geval 2: beton, hout, isolatie en aluminium",
+  "bron": "Bauklimatik Dresden, documentatie DELPHIN, 'Validation case 2' (temperaturen); QuickField, 'Test case A.2' (coordinaten, warmtestroom); Fraunhofer IBP, WUFI 2D, 'Test case 2' (maten, lambda, Rs)",
+  "urls": [
+    "https://bauklimatik-dresden.de/en/software/delphin/documentation/validation-of-calculation-algorithms-for-two-dimensional-thermal-bridge-problems/",
+    "https://wufi.de/en/two-dimensional-test-cases-of-iso-10211/",
+    "https://quickfield.com/advanced/iso_10211_2007_case2.htm",
+    "https://buildingphysics.com/download/iso/ISO_10211_HEAT2_HEAT3.pdf"
+  ],
+  "temperaturen": {
+    "A": 7.1,
+    "B": 0.8,
+    "C": 7.9,
+    "D": 6.3,
+    "E": 0.8,
+    "F": 16.4,
+    "G": 16.3,
+    "H": 16.8,
+    "I": 18.3
+  },
+  "tolerantie_t": 0.1,
+  "warmtestroom": 9.5,
+  "tolerantie_warmtestroom": 0.1
+}

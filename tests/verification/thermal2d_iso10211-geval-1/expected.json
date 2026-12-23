@@ -1,0 +1,42 @@
+{
+  "schema": "thermal2d-expected/1",
+  "titel": "Geval 1: halve vierkante kolom",
+  "bron": "Bauklimatik Dresden, documentatie DELPHIN, 'Validation case 1' (28 referentiewaarden tussen haakjes); randvoorwaarden: Fraunhofer IBP, WUFI 2D, 'Test case 1'",
+  "urls": [
+    "https://bauklimatik-dresden.de/en/software/delphin/documentation/validation-of-calculation-algorithms-for-two-dimensional-thermal-bridge-problems/",
+    "https://wufi.de/en/two-dimensional-test-cases-of-iso-10211/"
+  ],
+  "temperaturen": {
+    "r1k1": 9.7,
+    "r1k2": 13.4,
+    "r1k3": 14.7,
+    "r1k4": 15.1,
+    "r2k1": 5.3,
+    "r2k2": 8.6,
+    "r2k3": 10.3,
+    "r2k4": 10.8,
+    "r3k1": 3.2,
+    "r3k2": 5.6,
+    "r3k3": 7.0,
+    "r3k4": 7.5,
+    "r4k1": 2.0,
+    "r4k2": 3.6,
+    "r4k3": 4.7,
+    "r4k4": 5.0,
+    "r5k1": 1.3,
+    "r5k2": 2.3,
+    "r5k3": 3.0,
+    "r5k4": 3.2,
+    "r6k1": 0.7,
+    "r6k2": 1.4,
+    "r6k3": 1.8,
+    "r6k4": 1.9,
+    "r7k1": 0.3,
+    "r7k2": 0.6,
+    "r7k3": 0.8,
+    "r7k4": 0.9
+  },
+  "tolerantie_t": 0.1,
+  "warmtestroom": null,
+  "tolerantie_warmtestroom": null
+}

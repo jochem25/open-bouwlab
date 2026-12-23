@@ -21,6 +21,8 @@ members = [
     "crates/nta8800-transmission",
     "crates/nta8800-ventilation",
     "crates/openaec-project-shared",
+    "crates/thermal2d-core",
+    "crates/thermal2d-wasm",
     "crates/trap-core",
     "crates/uniec3-import",
     "crates/vabi-importer",
