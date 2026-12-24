@@ -483,6 +483,32 @@
         }
       ]
     },
+    "FrameType": {
+      "description": "Kozijnmateriaal voor de Ψ_g-tabelwaarde (NTA 8800 bijlage L, tabel L.1/L.2).",
+      "oneOf": [
+        {
+          "description": "Hout of PVC",
+          "enum": [
+            "wood_pvc"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Metaal met thermische onderbreking",
+          "enum": [
+            "metal_thermal_break"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Metaal zonder thermische onderbreking",
+          "enum": [
+            "metal_no_break"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "FrostProtectionType": {
       "description": "Frost protection method for heat recovery units. Determines the supply temperature θ_t (ISSO 51 Table 2.14, erratum).",
       "oneOf": [
@@ -1075,6 +1101,17 @@
           "description": "Afgeleid: totale glasoppervlakte ΣA_g in m². Gecachet, herberekenbaar.",
           "format": "double",
           "type": "number"
+        },
+        "frame_type": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FrameType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kozijnmateriaal voor de Ψ_g-tabelwaarde. `None` = niet vastgelegd (oudere bestanden); de invoer rekent dan met hout of PVC."
         },
         "frame_width_mm": {
           "description": "Uniforme profielbreedte (buitenkozijn + tussenprofielen) in mm.",

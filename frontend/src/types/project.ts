@@ -177,7 +177,17 @@ export interface ConstructionElementLayer {
     width: number;
     spacing: number;
   };
+  /** Bevestigingsmiddelen door deze (isolatie)laag. */
+  fastener?: {
+    lambdaFastener: number;
+    crossSection: number;
+    countPerM2: number;
+    penetrationDepth: number;
+  };
 }
+
+/** Kozijnmateriaal volgens NTA 8800 tabel L.1/L.2. Mirror van Rust `FrameType`. */
+export type FrameType = "wood_pvc" | "metal_thermal_break" | "metal_no_break";
 
 /**
  * Type randafstandhouder voor de Ψ_g-waarde van de beglazingsrand.
@@ -232,6 +242,8 @@ export interface UwBreakdown {
    * `null`/afwezig = volledig handmatige Ψ_g-invoer.
    */
   spacer?: Spacer | null;
+  /** Kozijnmateriaal voor de Ψ_g-tabelwaarde; afwezig = hout of kunststof. */
+  frame_type?: FrameType;
   /** Effectieve lineaire warmtedoorgangscoëfficiënt Ψ_g in W/(m·K). */
   psi_g: number;
   /** `true` wanneer `psi_g` een handmatige override op de spacer-tabelwaarde is. */

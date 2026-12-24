@@ -25,10 +25,10 @@ import {
 } from "./constants";
 import { isIsso53Heating } from "./normSwitch";
 import { CATALOGUE_U_NOTE, uDiffers } from "./catalogueUNote";
-import { calculateRc, roundUValue, type LayerInput } from "./rcCalculation";
+import { calculateRc, toLayerInputs, roundUValue, type LayerInput } from "./rcCalculation";
 import { getMaterialById } from "./materialsDatabase";
 import { bblMinimumVentilationRate } from "./roomDefaults";
-import { SPACER_LABELS_NL } from "./spacerTable";
+import { DEFAULT_FRAME_TYPE, FRAME_TYPE_LABELS_NL, SPACER_LABELS_NL } from "./spacerTable";
 import {
   buildConstructionLossSvg,
   buildStackedBarSvg,
@@ -817,7 +817,7 @@ function usedUValuesByConstruction(rooms: Room[]): Map<string, number[]> {
 
 /** Build the "Constructie-opbouw & Rc-waarden" section.
  *
- * Per ProjectConstruction met layers: ISO 6946 Rc/U-resultaat via `calculateRc`.
+ * Per ProjectConstruction met layers: Rc/U-resultaat (NTA 8800 bijlage C) via `calculateRc`.
  * Voor elke layered opbouw ook een temperatuurverloop-grafiek
  * (`buildTemperatureGradientSvg` → PNG) zodat de lezer per laag de
  * grensvlak-temperaturen ziet bij ontwerpcondities θ_i / θ_e.
@@ -850,12 +850,7 @@ async function buildConstructiesSection(
     }
     try {
       const rcResult = calculateRc(
-        pc.layers.map((l) => ({
-          materialId: l.materialId,
-          thickness: l.thickness,
-          lambdaOverride: l.lambdaOverride,
-          stud: l.stud,
-        })),
+        toLayerInputs(pc.layers),
         pc.verticalPosition,
       );
       return [pc.name, typeLabel, fmt2(rcResult.rc), fmt2(rcResult.uValue)];
@@ -890,15 +885,10 @@ async function buildConstructiesSection(
     content.push({ type: "spacer", height_mm: 1 });
 
     if (pc.layers.length > 0) {
-      // Layered construction — compute Rc via ISO 6946.
+      // Layered construction — compute Rc via NTA 8800 bijlage C.
       // ProjectConstruction.layers IS already CatalogueLayer[] which matches
       // LayerInput shape (materialId / thickness / lambdaOverride / stud).
-      const layerInputs: LayerInput[] = pc.layers.map((l) => ({
-        materialId: l.materialId,
-        thickness: l.thickness,
-        lambdaOverride: l.lambdaOverride,
-        stud: l.stud,
-      }));
+      const layerInputs: LayerInput[] = toLayerInputs(pc.layers);
 
       let rcResult;
       try {
@@ -960,16 +950,20 @@ async function buildConstructiesSection(
         }
       }
 
+      if (rcResult.weightFactor !== undefined) {
+        resultRows.push(["Weegfactor a' (tabel C.1)", fmt2(rcResult.weightFactor)]);
+      }
+
       if (rcResult.deltaUf != null && rcResult.deltaUf > 0) {
         resultRows.push([
           "ΔU_f (bevestigingsmiddelen)",
-          `${fmt2(rcResult.deltaUf)} W/m²·K`,
+          `${rcResult.deltaUf.toFixed(4)} W/m²·K ${rcResult.deltaUfApplied ? "(in U en Rc verwerkt)" : "(< 3 % van U, telt niet mee)"}`,
         ]);
       }
 
       content.push({
         type: "table",
-        title: "Resultaten (ISO 6946)",
+        title: "Resultaten (NTA 8800 bijlage C)",
         headers: ["Parameter", "Waarde"],
         rows: resultRows,
       });
@@ -1098,7 +1092,7 @@ function buildUwBreakdownSection(
     const psiGSource =
       b.psi_g_is_manual || !b.spacer
         ? "handmatige invoer"
-        : `tabelwaarde — ${SPACER_LABELS_NL[b.spacer]}`;
+        : `tabelwaarde — ${SPACER_LABELS_NL[b.spacer]}, kozijn ${FRAME_TYPE_LABELS_NL[b.frame_type ?? DEFAULT_FRAME_TYPE]} (NTA 8800 bijlage L)`;
 
     const label = element.description
       ? `${element.description} — ${roomName}`

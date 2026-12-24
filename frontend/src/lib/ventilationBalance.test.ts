@@ -335,11 +335,15 @@ describe("bblDemandDm3s — per-persoon utiliteit (Bbl 4.122 lid 2)", () => {
     expect(bblDemandDm3s(40, "sportfunctie", 8)).toBeCloseTo(52, 6);
   });
 
-  it("gezondheidszorg: bedgebied 12, overig 8,5 dm³/s p.p.", () => {
+  it("gezondheidszorg: bedgebied 12, overig 6,5 dm³/s p.p. (Bbl tabel 4.121)", () => {
     expect(
       bblDemandDm3s(30, "gezondheidszorgfunctie (bedgebied)", 4),
     ).toBeCloseTo(48, 6);
-    expect(bblDemandDm3s(30, "gezondheidszorgfunctie", 4)).toBeCloseTo(34, 6);
+    expect(bblDemandDm3s(30, "gezondheidszorgfunctie", 4)).toBeCloseTo(26, 6);
+  });
+
+  it("logies: 12 dm³/s p.p. (Bbl tabel 4.121)", () => {
+    expect(bblDemandDm3s(20, "logiesfunctie", 2)).toBeCloseTo(24, 6);
   });
 
   it("minimum blijft de ondergrens bij een kleine bezetting", () => {

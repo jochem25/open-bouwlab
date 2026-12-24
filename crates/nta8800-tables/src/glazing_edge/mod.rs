@@ -1,7 +1,9 @@
 //! NTA 8800 bijlage L — ψ-waarden voor beglazingsrand (glazing-to-frame edge).
 //!
-//! V1 defaults — representatieve NL-praktijkwaarden, NIET de volledige NTA 8800 tabel.
-//! Volledige tabel-overname volgt in V2. Validatie tegen de norm-tekst is open punt.
+//! Waarden: kolom hout/PVC, beglazing met lage-emissiecoating, uit tabel L.1
+//! (afstandhouder van aluminium of staal) en tabel L.2 (thermisch verbeterd).
+//! Voor metalen kozijnen gelden andere waarden (0,11/0,05 en 0,08/0,04); die
+//! staan in de frontend-tabel `spacerTable.ts`.
 //!
 //! Deze module bevat ψ-waarden voor de beglazingsrand volgens NTA 8800:2025+C1:2026
 //! bijlage L. De beglazingsrand is de aansluiting tussen het glas en het kozijn,
@@ -51,15 +53,15 @@ const GLAZING_EDGE_DEFAULTS: &[GlazingEdgeDefault] = &[
     },
     GlazingEdgeDefault {
         kind: SpacerKind::Stainless,
-        psi_edge: 0.06,
+        psi_edge: 0.08,
     },
     GlazingEdgeDefault {
         kind: SpacerKind::WarmEdgePolymer,
-        psi_edge: 0.04,
+        psi_edge: 0.06,
     },
     GlazingEdgeDefault {
         kind: SpacerKind::WarmEdgeFoam,
-        psi_edge: 0.02,
+        psi_edge: 0.06,
     },
 ];
 
@@ -77,7 +79,7 @@ const GLAZING_EDGE_DEFAULTS: &[GlazingEdgeDefault] = &[
 ///
 /// let warm_edge = get_glazing_edge(SpacerKind::WarmEdgePolymer)
 ///     .expect("Warm-edge spacer moet bestaan");
-/// assert_eq!(warm_edge.psi_edge, 0.04);
+/// assert_eq!(warm_edge.psi_edge, 0.06);
 /// ```
 #[must_use]
 pub fn get_glazing_edge(kind: SpacerKind) -> Option<&'static GlazingEdgeDefault> {
@@ -109,23 +111,14 @@ mod tests {
     }
 
     #[test]
-    fn warm_edge_performs_better_than_metal() {
-        let aluminium = get_glazing_edge(SpacerKind::Aluminium).unwrap();
-        let stainless = get_glazing_edge(SpacerKind::Stainless).unwrap();
-        let warm_polymer = get_glazing_edge(SpacerKind::WarmEdgePolymer).unwrap();
-        let warm_foam = get_glazing_edge(SpacerKind::WarmEdgeFoam).unwrap();
-
-        assert!(
-            aluminium.psi_edge > stainless.psi_edge,
-            "RVS moet beter zijn dan aluminium"
-        );
-        assert!(
-            stainless.psi_edge > warm_polymer.psi_edge,
-            "Warm-edge polymeer moet beter zijn dan RVS"
-        );
-        assert!(
-            warm_polymer.psi_edge > warm_foam.psi_edge,
-            "Warm-edge schuim moet beste zijn"
-        );
+    fn values_match_tables_l1_and_l2_wood_pvc_low_e() {
+        for (kind, psi) in [
+            (SpacerKind::Aluminium, 0.08),
+            (SpacerKind::Stainless, 0.08),
+            (SpacerKind::WarmEdgePolymer, 0.06),
+            (SpacerKind::WarmEdgeFoam, 0.06),
+        ] {
+            assert_eq!(get_glazing_edge(kind).unwrap().psi_edge, psi, "{kind:?}");
+        }
     }
 }

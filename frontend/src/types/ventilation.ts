@@ -344,8 +344,8 @@ export interface BblRequirement {
  *   - lid 1 (woonfunctie): verblijfsruimte 0,7 / verblijfsgebied 0,9
  *     dm³/(s·m²), minimum 7 dm³/s;
  *   - lid 2 (overige gebruiksfuncties, **per persoon**, `personDm3s`):
- *     gezondheidszorg bedgebied 12 · onderwijs + gezondheidszorg overig 8,5 ·
- *     kantoor/industrie/sport 6,5 · winkel/bijeenkomst (niet-kinderopvang) 4 ·
+ *     gezondheidszorg bedgebied 12 · logies 12 · onderwijs 8,5 ·
+ *     gezondheidszorg overig/kantoor/industrie/sport 6,5 · winkel/bijeenkomst (niet-kinderopvang) 4 ·
  *     bijeenkomst-kinderopvang 6,5 dm³/s per persoon;
  *   - lid 3: opstelplaats kooktoestel (keuken) 21 dm³/s;
  *   - lid 5: toiletruimte 7 / badruimte 14 dm³/s (alle functies).
@@ -359,9 +359,9 @@ export const BBL_REQUIREMENTS = {
   sportfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
   winkelfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 4 },
   woonfunctie: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply" },
-  gezondheidszorgfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 8.5 },
+  gezondheidszorgfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
   "gezondheidszorgfunctie (bedgebied)": { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 12 },
-  logiesfunctie: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply" },
+  logiesfunctie: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply", personDm3s: 12 },
   verblijfsgebied: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply" },
   verblijfsruimte: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply" },
   "overige gebruiksfunctie": { dm3PerM2: 0.7, minimumDm3s: 7, type: "exhaust" },

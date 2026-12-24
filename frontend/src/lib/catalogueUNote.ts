@@ -3,7 +3,7 @@
  *
  * De constructiecatalogus heeft een VASTE U-waarde per opbouw. Die waarde wordt
  * in de warmteverliesberekening gebruikt (element.u_value) en komt NIET uit de
- * lagen. De Rc-calculator rekent wel uit de lagen (ISO 6946) en kan dus een
+ * lagen. De Rc-calculator rekent wel uit de lagen (NTA 8800 bijlage C) en kan dus een
  * andere U tonen, bijvoorbeeld na een correctie van lambda in de
  * materialendatabase. De catalogus blijft zo; deze module levert de tekst en
  * de vergelijking voor app en rapport.
@@ -15,7 +15,7 @@ import { calculateRc, roundUValue } from "./rcCalculation";
 /** Korte tekst voor app (lijst, picker) en rapport. */
 export const CATALOGUE_U_NOTE =
   "De U-waarde in de catalogus is een vaste waarde en komt niet uit de lagen. " +
-  "De Rc-calculator rekent uit de lagen (NEN-EN-ISO 6946) en kan daarvan afwijken.";
+  "De Rc-calculator rekent uit de lagen (NTA 8800 bijlage C) en kan daarvan afwijken.";
 
 /**
  * Afwijking waarboven we een verschil melden [W/(m2.K)]. De catalogus-U staat op

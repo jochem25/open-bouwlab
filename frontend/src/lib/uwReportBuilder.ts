@@ -10,7 +10,7 @@
  */
 
 import { organisatieNaam } from "../store/organisatieStore";
-import { SPACER_LABELS_NL } from "./spacerTable";
+import { DEFAULT_FRAME_TYPE, FRAME_TYPE_LABELS_NL, SPACER_LABELS_NL } from "./spacerTable";
 import type { UwInput, UwResult, UwSources } from "./uwCalculation";
 
 /** ISO date string for today. */
@@ -157,7 +157,7 @@ function buildMaterialsSection(arg: UwReportInput): Record<string, unknown> {
   const psiGSource = input.psi_g_is_manual
     ? "Handmatige invoer (override op de spacer-tabelwaarde)"
     : spacerLabel
-      ? `Tabelwaarde — randafstandhouder: ${spacerLabel}`
+      ? `Tabelwaarde NTA 8800 bijlage L — randafstandhouder: ${spacerLabel}, kozijn: ${FRAME_TYPE_LABELS_NL[input.frame_type ?? DEFAULT_FRAME_TYPE]}`
       : "Handmatige invoer";
 
   const rows: string[][] = [
