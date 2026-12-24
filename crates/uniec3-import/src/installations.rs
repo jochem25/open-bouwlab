@@ -27,7 +27,19 @@ pub fn map_installations(
 ) -> (EnergyInput, Option<f64>) {
     let mut energy = EnergyInput::default();
 
+    let mut seen: Vec<&str> = Vec::new();
     for inst in idx.of_type("INSTALLATIE") {
+        // Per dienst rekent de keten met één systeem; het eerste telt.
+        if let Some(kind) = inst.prop("INSTALL_TYPE") {
+            if seen.contains(&kind) {
+                warnings.push(format!(
+                    "tweede installatie {kind} ({}) → overgeslagen, alleen de eerste telt mee",
+                    inst.prop("INSTALL_OMSCHR").unwrap_or("zonder omschrijving")
+                ));
+                continue;
+            }
+            seen.push(kind);
+        }
         match inst.prop("INSTALL_TYPE") {
             Some("INST_VERW") => energy.heating = map_heating(idx, inst, warnings),
             Some("INST_TAPW") => energy.dhw = map_dhw(idx, inst, warnings),
@@ -43,11 +55,12 @@ pub fn map_installations(
     (energy, q_v10)
 }
 
-/// `q_v10;spec` uit de eerste gevulde `INFILUNIT` (INFILUNIT_QV).
+/// `q_v10;spec` uit de eerste gevulde `INFILUNIT` (INFILUNIT_QV),
+/// anders het forfait dat Uniec erbij zet (INFILUNIT_QV_NON).
 fn map_q_v10(idx: &EntityIndex) -> Option<f64> {
     idx.of_type("INFILUNIT")
         .into_iter()
-        .find_map(|e| e.num("INFILUNIT_QV"))
+        .find_map(|e| e.num_or_non("INFILUNIT_QV"))
 }
 
 // ---------------------------------------------------------------------------
@@ -71,7 +84,12 @@ fn map_heating(idx: &EntityIndex, inst: &Entity, warnings: &mut Vec<String>) -> 
             HeatGeneratorType::HeatPumpAir
         }
         None => {
-            // Geen warmtepomp-bron → ketel (HR) als tolerante terugval.
+            // De codes van VERW-OPWEK_TYPE zijn alleen voor warmtepompen bekend.
+            warnings.push(format!(
+                "verwarming: opwekker {:?} ({}) niet herkend → HR-ketel aangenomen, controleren",
+                opwek.and_then(|o| o.prop("VERW-OPWEK_TYPE")).unwrap_or("onbekend"),
+                inst.prop("INSTALL_OMSCHR").unwrap_or("zonder omschrijving")
+            ));
             HeatGeneratorType::HrBoiler
         }
     };
@@ -118,10 +136,10 @@ fn map_dhw(idx: &EntityIndex, inst: &Entity, warnings: &mut Vec<String>) -> Opti
         },
     };
 
-    // Rendement: SCOP_W (warmtepomp, COP_NON) of η_gen (ketel, REND_NON).
+    // Rendement: SCOP_W (warmtepomp, COP_NON) of η_gen (ketel, REND of REND_NON).
     let efficiency = opwek.and_then(|o| {
         o.num_or_non("TAPW-OPWEK_COP")
-            .or_else(|| o.num("TAPW-OPWEK_REND_NON"))
+            .or_else(|| o.num_or_non("TAPW-OPWEK_REND"))
     });
 
     let _ = warnings; // dhw-mapping heeft (nog) geen eigen waarschuwingen
@@ -171,7 +189,15 @@ fn map_ventilation(
     // WTW-rendement uit de eerste WARMTETERUG met een actieve WTW.
     let wtw_efficiency = idx.children_of(vent, "WARMTETERUG").into_iter().find_map(|w| {
         match w.prop("WARMTETERUG_WTW") {
-            Some("WARMTETERUG_WTW_NIET") | None => None,
+            Some("WARMTETERUG_WTW_NIET") | None => {
+                if let Some(rend) = w.num("WARMTETERUG_REND").filter(|r| *r > 0.0) {
+                    warnings.push(format!(
+                        "ventilatie: WTW-rendement {rend} staat in het bestand, maar de WTW is \
+                         daar niet geactiveerd → zonder WTW gerekend, controleren"
+                    ));
+                }
+                None
+            }
             Some(_) => w.num("WARMTETERUG_REND"),
         }
     });
