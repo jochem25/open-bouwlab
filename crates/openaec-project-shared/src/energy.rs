@@ -285,20 +285,41 @@ pub struct DhwInput {
     pub source: Option<ValueSource>,
 }
 
-/// Douchewater-warmteterugwinning (bijlage U, vereenvoudigd). Mapt op
+/// Wijze van aansluiten van een DWTW-unit (NTA 8800 tabel 13.8). Mapt op
+/// `nta8800_dhw::model::recovery::DwtwAansluiting`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DwtwConnection {
+    /// Koudepoort van de douchemengkraan én inlaat van het toestel (1,00).
+    MixerAndAppliance,
+    /// Alleen koudepoort van de douchemengkraan (0,85).
+    MixerOnly,
+    /// Alleen inlaat van het toestel (0,75).
+    ApplianceOnly,
+    /// Gezamenlijke opstelling of onbekend (0,75).
+    SharedOrUnknown,
+}
+
+/// Douchewater-warmteterugwinning (§13.5). Mapt op
 /// `nta8800_dhw::model::DouchewtwRecovery`.
 ///
 /// Niet langer `Copy` sinds het optionele [`ValueSource`] (met `String`) hier
 /// hangt; de mapping leest via `as_ref()`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct DwtwInput {
-    /// Netto thermisch rendement η (0..=1), typisch 0,25-0,50.
+    /// Thermisch rendement `η_W;sh;rcd` (0..=1) volgens bijlage U of forfait
+    /// §13.5.3 (0,40 verticaal, 0,20 horizontaal). De praktijk-, temperatuur-
+    /// en aansluitcorrectie past de berekening zelf toe (formule 13.51).
     pub efficiency: f64,
 
-    /// Aandeel douche in Q_W;nd (C_W;nd;sh, 0..=1). Afwezig ⇒ crate-default 0,4
-    /// (woningbouw).
+    /// Aandeel douche in Q_W;nd (C_W;nd;sh, 0..=1). Afwezig ⇒ tabel 13.7 per
+    /// gebruiksfunctie (woonfunctie 0,80).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub douche_aandeel: Option<f64>,
+
+    /// Wijze van aansluiten (tabel 13.8). Afwezig ⇒ onbekend (factor 0,75).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aansluiting: Option<DwtwConnection>,
 
     /// Herkomst van het DWTW-rendement (dossierplicht, zie module-doc).
     /// `None`/forfait = norm-forfait. Puur metadata — raakt de berekening niet.
@@ -537,6 +558,7 @@ mod tests {
                 dwtw: Some(DwtwInput {
                     efficiency: 0.45,
                     douche_aandeel: Some(0.4),
+                    aansluiting: Some(DwtwConnection::MixerOnly),
                     source: Some(ValueSource {
                         kind: ValueSourceKind::Meting,
                         reference: None,

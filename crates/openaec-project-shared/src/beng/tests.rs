@@ -754,6 +754,7 @@ fn base_with_dwtw() -> ProjectV2 {
         d.dwtw = Some(crate::energy::DwtwInput {
             efficiency: 0.45,
             douche_aandeel: None,
+            aansluiting: None,
             source: None,
         });
     }

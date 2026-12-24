@@ -636,7 +636,7 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
                 DhwEmission::UtiliteitKort
             };
             let generation = map_dhw_generation(d);
-            let recovery = map_dwtw(d);
+            let recovery = map_dwtw(d, usage);
             let r = calculate_dhw(
                 &zone,
                 &dhw_demand,

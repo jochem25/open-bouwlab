@@ -38,6 +38,7 @@ import type {
   CoolingGeneratorType,
   CoolingInput,
   DhwGeneratorType,
+  DwtwConnection,
   DhwInput,
   EnergyVentilationSystemType,
   HeatEmissionType,
@@ -112,6 +113,13 @@ const COOLING_GENERATORS: Array<{ value: CoolingGeneratorType; label: string }> 
     { value: "absorption", label: "Absorptiekoeling" },
     { value: "free_cooling", label: "Vrije koeling" },
   ];
+
+const DWTW_CONNECTIONS: Array<{ value: DwtwConnection; label: string }> = [
+  { value: "shared_or_unknown", label: "Gezamenlijk of onbekend" },
+  { value: "mixer_and_appliance", label: "Mengkraan en toestel" },
+  { value: "mixer_only", label: "Alleen mengkraan" },
+  { value: "appliance_only", label: "Alleen toestel" },
+];
 
 const BACS_CLASSES: Array<{ value: BacsClassInput; label: string }> = [
   { value: "A", label: "A — high performance" },
@@ -758,7 +766,13 @@ export function Beng() {
                         dwtw: { ...dwtw, efficiency: v ?? 0 },
                       })
                     }
-                    hint="Typisch 0,25–0,50"
+                    hint="Verklaring of forfait: 0,40 verticaal, 0,20 horizontaal"
+                  />
+                  <SelectField
+                    label={t("beng.dhw.dwtwConnection", "Aansluiting")}
+                    value={dwtw.aansluiting ?? "shared_or_unknown"}
+                    options={DWTW_CONNECTIONS}
+                    onChange={(v) => patchDhw({ dwtw: { ...dwtw, aansluiting: v } })}
                   />
                 </div>
                 <SourceRow

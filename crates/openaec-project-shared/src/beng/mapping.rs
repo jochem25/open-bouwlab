@@ -6,7 +6,7 @@
 //! `-automation`) hebben elk hun eigen runtime-typen. Deze module is de enige
 //! plek waar die twee werelden elkaar raken. **Alle defaults-bij-`None` horen
 //! hier** (HR-107 als HR-klasse afwezig, η_dist 0,95, f_reg 0,97, SFP-forfait
-//! tabel 11.23 = 0,125 W/(m³/h), DWTW-douche-aandeel 0,4, warmtepomp-SCOP-
+//! tabel 11.23 = 0,125 W/(m³/h), DWTW-douche-aandeel uit tabel 13.7, warmtepomp-SCOP-
 //! forfaits): zo blijft [`crate::beng::compute_beng`] vrij van
 //! magische getallen en staat elke aanname op één traceerbare plek.
 //!
@@ -18,6 +18,7 @@
 
 use nta8800_automation::{AutomationConfig, BacsClass};
 use nta8800_cooling::CoolingSystem;
+use nta8800_dhw::model::recovery::{douche_aandeel, DwtwAansluiting};
 use nta8800_dhw::model::{DhwGenerationSystem, DouchewtwRecovery};
 use nta8800_ep::EnergyCarrier as EpCarrier;
 use nta8800_heating::model::{
@@ -29,7 +30,7 @@ use nta8800_ventilation::model::{AirFlow, VentilationSystem, WtwSpecification};
 
 use crate::energy::{
     AutomationInput, BacsClassInput, CoolingGeneratorType, CoolingInput, DhwGeneratorType, DhwInput,
-    HeatEmissionType, HeatGeneratorType, HeatingInput, HrBoilerClass, PvInput, VentilationInput,
+    DwtwConnection, HeatEmissionType, HeatGeneratorType, HeatingInput, HrBoilerClass, PvInput, VentilationInput,
     VentilationSystemType,
 };
 
@@ -49,10 +50,6 @@ pub const DEFAULT_CONTROL_FACTOR: f64 = 0.97;
 /// Forfaitair specifiek ventilatorvermogen f_SFP in W/(m³/h) — NTA 8800
 /// tabel 11.23, moderne DC-unit. Zelfde waarde als de TO-juli-keten.
 pub const DEFAULT_SFP_W_PER_M3H: f64 = 0.125;
-
-/// Aandeel douche in Q_W;nd (C_W;nd;sh) bij afwezige invoer — NTA 8800 §13.5.3
-/// woningbouw-forfait.
-pub const DEFAULT_DOUCHE_AANDEEL: f64 = 0.4;
 
 /// Forfaitaire grensvlak-factor voor stadsverwarming bij afwezige invoer.
 /// `< 1` reflecteert het verlies tussen gebouwgrens en afgifte; de primaire-
@@ -204,14 +201,24 @@ pub fn map_dhw_generation(input: &DhwInput) -> DhwGenerationSystem {
 }
 
 /// Vertaal het optionele DWTW-blok naar [`DouchewtwRecovery`]. `None` = geen
-/// unit. Douche-aandeel → [`DEFAULT_DOUCHE_AANDEEL`] bij afwezigheid.
+/// unit. Douche-aandeel bij afwezigheid uit tabel 13.7 voor `usage`;
+/// aansluitwijze bij afwezigheid onbekend.
 #[must_use]
-pub fn map_dwtw(input: &DhwInput) -> Option<DouchewtwRecovery> {
+pub fn map_dwtw(input: &DhwInput, usage: UsageFunction) -> Option<DouchewtwRecovery> {
     input.dwtw.as_ref().map(|d| {
+        let aansluiting = match d.aansluiting {
+            Some(DwtwConnection::MixerAndAppliance) => DwtwAansluiting::MengkraanEnToestel,
+            Some(DwtwConnection::MixerOnly) => DwtwAansluiting::AlleenMengkraan,
+            Some(DwtwConnection::ApplianceOnly) => DwtwAansluiting::AlleenToestel,
+            Some(DwtwConnection::SharedOrUnknown) | None => {
+                DwtwAansluiting::GezamenlijkOfOnbekend
+            }
+        };
         DouchewtwRecovery::with_aandeel(
             d.efficiency,
-            d.douche_aandeel.unwrap_or(DEFAULT_DOUCHE_AANDEEL),
+            d.douche_aandeel.unwrap_or_else(|| douche_aandeel(usage)),
         )
+        .met_aansluiting(aansluiting)
     })
 }
 
@@ -577,7 +584,7 @@ mod tests {
             map_dhw_generation(&input),
             DhwGenerationSystem::ElectricBoiler { storage_loss_factor: 0.90 }
         );
-        assert!(map_dwtw(&input).is_none());
+        assert!(map_dwtw(&input, UsageFunction::Woonfunctie).is_none());
     }
 
     #[test]
@@ -585,7 +592,12 @@ mod tests {
         let input = DhwInput {
             generator: DhwGeneratorType::HeatPump,
             efficiency: None,
-            dwtw: Some(DwtwInput { efficiency: 0.45, douche_aandeel: None, source: None }),
+            dwtw: Some(DwtwInput {
+                efficiency: 0.45,
+                douche_aandeel: None,
+                aansluiting: None,
+                source: None,
+            }),
             has_solar_boiler: false,
             solar_boiler_fraction: None,
             source: None,
@@ -594,9 +606,12 @@ mod tests {
             map_dhw_generation(&input),
             DhwGenerationSystem::HeatPumpDhw { scop_dhw: DEFAULT_DHW_HEAT_PUMP_SCOP }
         );
-        let dwtw = map_dwtw(&input).unwrap();
+        let dwtw = map_dwtw(&input, UsageFunction::Woonfunctie).unwrap();
         assert!((dwtw.efficiency - 0.45).abs() < 1e-12);
-        assert!((dwtw.douche_aandeel - 0.4).abs() < 1e-12);
+        assert!((dwtw.douche_aandeel - 0.8).abs() < 1e-12);
+        // Kantoor: geen douche in tabel 13.7, dus geen terugwinning.
+        let kantoor = map_dwtw(&input, UsageFunction::Kantoorfunctie).unwrap();
+        assert!(kantoor.douche_aandeel.abs() < 1e-12);
     }
 
     #[test]

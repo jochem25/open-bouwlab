@@ -189,12 +189,21 @@ export type DhwGeneratorType =
   | "heat_pump"
   | "district_heating";
 
+/** Wijze van aansluiten van een DWTW-unit (NTA 8800 tabel 13.8). */
+export type DwtwConnection =
+  | "mixer_and_appliance"
+  | "mixer_only"
+  | "appliance_only"
+  | "shared_or_unknown";
+
 /** Douchewater-warmteterugwinning. */
 export interface DwtwInput {
-  /** Netto thermisch rendement η (0..=1). */
+  /** Thermisch rendement η_W;sh;rcd (0..=1), vóór de correcties van formule 13.51. */
   efficiency: number;
-  /** Aandeel douche in Q_W;nd (0..=1); Rust-default 0,4. */
+  /** Aandeel douche in Q_W;nd (0..=1); afwezig = tabel 13.7 per gebruiksfunctie. */
   douche_aandeel?: number | null;
+  /** Wijze van aansluiten; afwezig = onbekend (factor 0,75). */
+  aansluiting?: DwtwConnection | null;
   /** Herkomst van het DWTW-rendement (dossierplicht; puur metadata). */
   source?: ValueSource | null;
 }
