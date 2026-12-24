@@ -344,7 +344,7 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             // rekenzones: de per-zone-flux Φ_int;zi = 180·N_woon;zi·N_P;woon;zi/A_g;zi
             // reduceert via N_woon;zi = A_g;zi/A_g;tot (formule 6.2b) tot de
             // constante 180·N_P(A_g;tot)/A_g;tot, gelijk aan de unit-brede waarde
-            // (MZ-doc §10.2). Alleen woonfunctie; utiliteit (7.25) blijft forfaitair.
+            // (MZ-doc §10.2). Utiliteit volgt tabel 7.2/7.3 per gebruiksfunctie.
             // De `a_g_total > 0`-guard is defensief: `beng_geometry_to_shared`
             // valideert al elke `a_g_m2 > 0` (`beng_geometry.rs`), maar zonder deze
             // guard zou een (hypothetische) A_g;tot = 0 in
@@ -360,8 +360,25 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
                 notes.push(format!(
                     "Interne warmtewinst (C3b): woningbouw formule 7.21 \
                      (Φ_int = 180·N_woon·N_P;woon/A_g;tot = {flux:.2} W/m², N_woon = 1, \
-                     A_g;tot = {a_g_total:.2} m²) i.p.v. het forfait 3 W/m² (tabel 7.6)."
+                     A_g;tot = {a_g_total:.2} m²) (§7.5.2.1)."
                 ));
+            } else if usage_for_dynamics != UsageFunction::Woonfunctie {
+                // Gebruiksfuncties per rekenzone kennen het subtype (kinderopvang,
+                // bedgebied) dat het gebouwtype mist.
+                let aandelen: Vec<_> = bg
+                    .zones
+                    .iter()
+                    .flat_map(|z| z.gebruiksfuncties.iter())
+                    .map(|gf| (gf.functie, gf.a_g_m2))
+                    .collect();
+                if let Some(gains) = dynamics::derive_internal_gains_utiliteit(&aandelen) {
+                    let flux = gains.heat_flux_per_m2[Month::Juli];
+                    beng_internal_gains = Some(gains);
+                    notes.push(format!(
+                        "Interne warmtewinst: {flux:.2} W/m² uit de gebruiksfuncties (NTA 8800 \
+                         tabel 7.2 en 7.3), zonder verlichting en tapwaterverliezen."
+                    ));
+                }
             }
 
             if multi {

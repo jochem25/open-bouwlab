@@ -1,7 +1,5 @@
-//! Review O-2026-12-24-01 deel A (rev-nta-vent-systems): reproductietests
-//! ventilatie. Tests met prefix `gemeten_` pinnen het huidige gedrag;
-//! tests met prefix `norm_` drukken de NTA 8800:2025+C1:2026-waarde uit en
-//! FALEN zolang de afwijking bestaat.
+//! Ventilatorenergie volgens NTA 8800:2025+C1:2026 formule 11.132.
+//! Herkomst: review O-2026-12-24-01, bevinding A5-01.
 
 use nta8800_ventilation::calc::fan_energy::fan_energy_mj;
 

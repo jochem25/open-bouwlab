@@ -11,7 +11,9 @@ use openaec_project_shared::energy::{
 use openaec_project_shared::geometry::{
     BoundaryKind, Construction, ConstructionKind, Opening, OpeningKind, SharedGeometry, Space,
 };
-use openaec_project_shared::shared::{BuildingTypeShared, ResidentialType, VentilationSystemKind};
+use openaec_project_shared::shared::{
+    BuildingTypeShared, HeatRecovery, ResidentialType, VentilationSystemKind,
+};
 use openaec_project_shared::{compute_beng, compute_tojuli_full, ProjectV2, TojuliFullInputs};
 
 const T_JULI_H: f64 = 744.0;

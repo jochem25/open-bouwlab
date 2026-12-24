@@ -1,5 +1,5 @@
 //! Thermische dynamica van een BENG-rekenzone: effectieve interne
-//! warmtecapaciteit (C3a) en interne warmtewinst woningbouw (C3b).
+//! warmtecapaciteit (C3a) en interne warmtewinst (C3b, §7.5.2).
 //!
 //! Deze module leidt de twee aan de verwarming/koeling **gekoppelde** invoerposten
 //! af uit een [`BengZone`], zodat de gevel-georiënteerde BENG-keten ze via
@@ -12,8 +12,9 @@
 //! aangeroepen (aanwezig `beng_geometry`-blok). Zonder dat blok blijven de
 //! defaults staan (byte-identiek gedrag).
 
-use nta8800_demand::model::{InternalGains, ThermalMassInput};
-use nta8800_model::time::MonthlyProfile;
+use nta8800_demand::model::{InternalGains, InternalLoadFunction, ThermalMassInput};
+use nta8800_ep::BblGebruiksfunctie;
+use nta8800_model::time::{Month, MonthlyProfile};
 use nta8800_model::zoning::UsageFunction;
 use nta8800_tables::thermal_capacity::{
     specific_heat_capacity, CeilingType, FloorMassClass, WallMassClass,
@@ -106,25 +107,6 @@ pub fn weighted_specific_capacity(zones: &[BengZone], usage: UsageFunction) -> O
 // C3b — interne warmtewinst woningbouw (NTA 8800 §7.5.2.1, formule 7.21)
 // ---------------------------------------------------------------------------
 
-/// Gemiddeld aantal bewoners per woonfunctie `N_P;woon;zi` volgens de gemiddelde
-/// gebruiksoppervlakte per woning `x = A_g/N_woon` (NTA 8800 formules 7.22–7.24,
-/// p. 176-177):
-///
-/// - `x ≤ 30 m²` → 1                                    (7.22)
-/// - `30 < x ≤ 100 m²` → 2,28 − 1,28/70 · (100 − x)     (7.23)
-/// - `x > 100 m²` → 1,28 + 0,01 · x                     (7.24)
-#[must_use]
-pub fn n_p_woon(area_per_dwelling_m2: f64) -> f64 {
-    let x = area_per_dwelling_m2;
-    if x <= 30.0 {
-        1.0
-    } else if x <= 100.0 {
-        2.28 - (1.28 / 70.0) * (100.0 - x)
-    } else {
-        1.28 + 0.01 * x
-    }
-}
-
 /// Leid de interne warmtewinst voor woningbouw af uit A_g en het aantal
 /// woonfuncties (NTA 8800 §7.5.2.1, formule 7.21).
 ///
@@ -138,22 +120,71 @@ pub fn n_p_woon(area_per_dwelling_m2: f64) -> f64 {
 /// `n_woon` = aantal woonfuncties in de rekenzone (§6.6.7); voor een
 /// grondgebonden woning = 1.
 ///
-/// # Panics
-///
-/// Nooit in de praktijk: de flux is per constructie eindig en ≥ 0 (`a_g_m2 > 0` is
-/// door [`BengZone`]-validatie gegarandeerd), dus [`InternalGains::new`] slaagt.
+/// De formule zelf staat in [`InternalGains::woningbouw`].
 #[must_use]
 pub fn derive_internal_gains_woningbouw(a_g_m2: f64, n_woon: f64) -> InternalGains {
-    let n_p = n_p_woon(a_g_m2 / n_woon);
-    let flux_w_per_m2 = 180.0 * n_woon * n_p / a_g_m2;
-    InternalGains::new(MonthlyProfile::from_constant(flux_w_per_m2))
-        .expect("Φ_int = 180·N_woon·N_P/A_g is eindig en ≥ 0")
+    InternalGains::woningbouw(a_g_m2, n_woon)
+}
+
+/// Interne warmtewinst utiliteit uit de gebruiksfuncties van de rekenzones
+/// (formules 7.26 en 7.27, tabel 7.2 en 7.3), gewogen naar gebruiksoppervlakte.
+///
+/// `None` als geen enkele functie een oppervlakte heeft; de aanroeper valt dan
+/// terug op het forfait van de globale gebruiksfunctie.
+#[must_use]
+pub fn derive_internal_gains_utiliteit(
+    aandelen: &[(BblGebruiksfunctie, f64)],
+) -> Option<InternalGains> {
+    let mut som = 0.0;
+    let mut a_g = 0.0;
+    for &(functie, area) in aandelen {
+        if !(area.is_finite() && area > 0.0) {
+            continue;
+        }
+        let gains = match internal_load_function(functie) {
+            Some(f) => InternalGains::utiliteit(f),
+            None => match functie {
+                BblGebruiksfunctie::AndereWoonfunctie | BblGebruiksfunctie::Woongebouw => {
+                    InternalGains::woningbouw(area, 1.0)
+                }
+                _ => InternalGains::forfaitair(UsageFunction::OverigeGebruiksfunctie, area),
+            },
+        };
+        som += gains.heat_flux_per_m2[Month::Januari] * area;
+        a_g += area;
+    }
+    if a_g <= 0.0 {
+        return None;
+    }
+    InternalGains::new(MonthlyProfile::from_constant(som / a_g)).ok()
+}
+
+/// Rij in tabel 7.2/7.3 bij een Bbl-gebruiksfunctie; `None` zonder rij.
+fn internal_load_function(functie: BblGebruiksfunctie) -> Option<InternalLoadFunction> {
+    use BblGebruiksfunctie as B;
+    use InternalLoadFunction as F;
+    Some(match functie {
+        B::BijeenkomstKinderopvang => F::BijeenkomstKinderopvang,
+        B::BijeenkomstOverig => F::BijeenkomstOverig,
+        B::Celfunctie => F::Cel,
+        B::GezondheidszorgMetBedgebied => F::ZorgMetBedgebied,
+        B::GezondheidszorgOverig => F::ZorgOverig,
+        B::Kantoorfunctie => F::Kantoor,
+        B::LogiesInLogiesgebouw | B::LogiesOverig => F::Logies,
+        B::Onderwijsfunctie => F::Onderwijs,
+        B::Sportfunctie => F::Sport,
+        B::Winkelfunctie => F::Winkel,
+        B::AndereWoonfunctie
+        | B::Woongebouw
+        | B::Industriefunctie
+        | B::OverigeGebruiksfunctie => return None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nta8800_model::time::Month;
+    use nta8800_demand::model::n_p_woon;
 
     fn zone_with(floor: Option<&str>, wall: Option<&str>) -> BengZone {
         BengZone {
@@ -213,6 +244,18 @@ mod tests {
         assert!(derive_thermal_mass(&zone_with(Some("CONSTRM_FL_26"), None), UsageFunction::Woonfunctie).is_none());
         // `eigen waarde` (bijlage B) → None.
         assert!(derive_thermal_mass(&zone_with(Some("CONSTRM_FL_31"), Some("CONSTRM_W_11")), UsageFunction::Woonfunctie).is_none());
+    }
+
+    #[test]
+    fn utiliteit_weegt_functies_naar_oppervlakte() {
+        // Kantoor 300 m² (5,5) + kinderopvang 100 m² (4,0) → 5,125 W/m².
+        let g = derive_internal_gains_utiliteit(&[
+            (BblGebruiksfunctie::Kantoorfunctie, 300.0),
+            (BblGebruiksfunctie::BijeenkomstKinderopvang, 100.0),
+        ])
+        .expect("oppervlakte bekend");
+        assert!((g.heat_flux_per_m2[Month::Maart] - 5.125).abs() < 1e-9);
+        assert!(derive_internal_gains_utiliteit(&[]).is_none());
     }
 
     #[test]
