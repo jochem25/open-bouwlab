@@ -1,3 +1,4 @@
+import { RESULT_REVISION, storedResultIsStale } from "../lib/resultRevision";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -950,7 +951,7 @@ export const useProjectStore = create<ProjectStore>()(
       setResult: (result, runEpoch) =>
         set((state) => ({
           result,
-          resultStale: runEpoch !== undefined && runEpoch !== projectInputEpoch,
+          resultStale: runEpoch !== undefined && runEpoch < lastCalcInputEpoch,
           // Stale-guard: is de calc-input gewijzigd sinds de run startte
           // (epoch-mismatch), dan blijft de dirty-vlag staan zodat
           // auto-save en de "resultaat verouderd"-hints blijven werken.
@@ -1352,6 +1353,7 @@ export function partializeProjectStore(state: ProjectStore) {
     ifcImport: stripIfcAnalyse(state.ifcImport),
     result: state.result,
     resultStale: state.resultStale,
+    resultRevision: RESULT_REVISION,
     isDirty: state.isDirty,
     activeProjectId: state.activeProjectId,
     serverUpdatedAt: state.serverUpdatedAt,
@@ -1434,7 +1436,12 @@ export function mergePersistedProjectStore(
       (persisted as Partial<ProjectStore>)?.activeProjectId ?? null,
     serverUpdatedAt:
       (persisted as Partial<ProjectStore>)?.serverUpdatedAt ?? null,
-    resultStale: (persisted as Partial<ProjectStore>)?.resultStale ?? false,
+    resultStale:
+      Boolean((persisted as Partial<ProjectStore>)?.result) &&
+      storedResultIsStale(
+        (persisted as Partial<ProjectStore>)?.resultStale,
+        (persisted as { resultRevision?: number })?.resultRevision,
+      ),
     hasConflict: false,
     isCalculating: false,
     error: null,
@@ -1456,6 +1463,8 @@ export function mergePersistedProjectStore(
  * re-renders of persist-writes triggeren.
  */
 let projectInputEpoch = 0;
+/** Epoch van de laatste wijziging die de warmteverliesberekening raakt. */
+let lastCalcInputEpoch = 0;
 
 useProjectStore.subscribe((state, prev) => {
   if (
@@ -1470,13 +1479,15 @@ useProjectStore.subscribe((state, prev) => {
     state.uniecReference !== prev.uniecReference
   ) {
     projectInputEpoch += 1;
+    const calcChanged = calcInputChanged(state, prev);
+    if (calcChanged) lastCalcInputEpoch = projectInputEpoch;
     // Alleen markeren als het resultaat zelf bleef staan: bij laden en
     // tab-wissel komen project en resultaat samen binnen.
     if (
       state.result !== null &&
       state.result === prev.result &&
       !state.resultStale &&
-      calcInputChanged(state, prev)
+      calcChanged
     ) {
       useProjectStore.setState({ resultStale: true });
     }

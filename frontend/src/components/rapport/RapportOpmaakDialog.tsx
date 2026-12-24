@@ -28,6 +28,11 @@ interface RapportOpmaakDialogProps {
   onClose: () => void;
 }
 
+/** Marge in mm binnen 5-80; leeg geeft de standaardwaarde. */
+function marginMm(text: string): number | undefined {
+  return text === "" ? undefined : Math.min(80, Math.max(5, Number(text)));
+}
+
 export default function RapportOpmaakDialog({
   open,
   onClose,
@@ -263,7 +268,7 @@ export default function RapportOpmaakDialog({
                 live
                 value={style.margin_top_mm ?? STYLE_DEFAULTS.margin_top_mm}
                 onCommit={(text) =>
-                  updateStyle({ margin_top_mm: Number(text) })
+                  updateStyle({ margin_top_mm: marginMm(text) })
                 }
               />
               <small>mm</small>
@@ -274,7 +279,7 @@ export default function RapportOpmaakDialog({
                 live
                 value={style.margin_bottom_mm ?? STYLE_DEFAULTS.margin_bottom_mm}
                 onCommit={(text) =>
-                  updateStyle({ margin_bottom_mm: Number(text) })
+                  updateStyle({ margin_bottom_mm: marginMm(text) })
                 }
               />
               <small>mm</small>
@@ -288,7 +293,7 @@ export default function RapportOpmaakDialog({
                   STYLE_DEFAULTS.margin_horizontal_mm
                 }
                 onCommit={(text) =>
-                  updateStyle({ margin_horizontal_mm: Number(text) })
+                  updateStyle({ margin_horizontal_mm: marginMm(text) })
                 }
               />
               <small>mm</small>

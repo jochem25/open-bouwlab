@@ -5,6 +5,7 @@
  * Import accepts both the envelope format and raw Project JSON.
  * Auto-detects thermal import files (Revit/IFC) and signals the caller.
  */
+import { RESULT_REVISION, storedResultIsStale } from "./resultRevision";
 import type {
   ConstructionElement,
   HeatingSystem,
@@ -154,6 +155,8 @@ export interface ProjectEnvelope {
   beng?: BengEnvelope;
   /** `true` wanneer de invoer na de laatste berekening is gewijzigd. */
   resultStale?: boolean;
+  /** Zie `RESULT_REVISION`; ontbreekt in bestanden van voor die versie. */
+  resultRevision?: number;
 }
 
 /** Result of a successful regular project import. */
@@ -270,7 +273,10 @@ export function buildProjectEnvelope(
 
   const beng = snapshotBeng();
   if (beng) envelope.beng = beng;
-  if (result && projectState.resultStale) envelope.resultStale = true;
+  if (result) {
+    envelope.resultRevision = RESULT_REVISION;
+    if (projectState.resultStale) envelope.resultStale = true;
+  }
 
   return envelope;
 }
@@ -649,7 +655,10 @@ function importProjectValue(
       ventilation,
       ifcImport,
       beng: readBengEnvelope(obj.beng),
-      resultStale: obj.resultStale === true,
+      resultStale: storedResultIsStale(
+        obj.resultStale === true,
+        obj.resultRevision as number | undefined,
+      ),
     };
   }
 
@@ -938,7 +947,8 @@ function constructionFingerprint(c: ConstructionElement): string {
 }
 
 /** Omschrijvingen die op een kozijn, raam of deur wijzen. */
-const FRAME_DESCRIPTION = /raam|kozijn|deur|glas|glaz|beglazing|pui|venster|window|door|curtain|hr\+/i;
+const FRAME_DESCRIPTION = 
+  /raam|kozijn|deur|glas(?!wol|vezel|vlies)|glaz|\bpui\b|\bpui(?!n)|[^s]pui\b|venster|window|\bdoors?\b|curtain|hr\+/i;
 
 /**
  * Map element to CatalogueCategory based on position and layer presence.

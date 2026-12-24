@@ -28,6 +28,9 @@ export function wtwSupplyTemperature(
   thetaI: number,
   norm: "isso51" | "isso53",
 ): number {
+  if (norm === "isso51" && ventilation.has_preheating) {
+    return ventilation.preheating_temperature ?? 5;
+  }
   const frost = ventilation.frost_protection ?? "unknown";
   const efficiency = ventilation.heat_recovery_efficiency;
   if (efficiency == null) {

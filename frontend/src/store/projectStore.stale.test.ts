@@ -62,6 +62,31 @@ describe("resultStale", () => {
     expect(useProjectStore.getState().resultStale).toBe(false);
   });
 
+  it("een naamswijziging tijdens de berekening maakt het resultaat niet verouderd", () => {
+    berekendProject();
+    const epoch = getProjectInputEpoch();
+    const { project } = useProjectStore.getState();
+    useProjectStore.setState({ project: { ...project, info: { ...project.info, name: "X" } } });
+    useProjectStore.getState().setResult(fakeResult, epoch);
+    expect(useProjectStore.getState().resultStale).toBe(false);
+
+    useProjectStore.getState().updateRoom("r1", { floor_area: 50 });
+    useProjectStore.getState().setResult(fakeResult, epoch);
+    expect(useProjectStore.getState().resultStale).toBe(true);
+  });
+
+  it("een opgeslagen resultaat van oudere rekenregels is verouderd", () => {
+    berekendProject();
+    const persisted = JSON.parse(
+      JSON.stringify(partializeProjectStore(useProjectStore.getState())),
+    ) as Record<string, unknown>;
+    const merged = () =>
+      mergePersistedProjectStore(persisted, useProjectStore.getState()).resultStale;
+    expect(merged()).toBe(false);
+    delete persisted.resultRevision;
+    expect(merged()).toBe(true);
+  });
+
   it("opnieuw berekenen maakt het resultaat weer actueel", () => {
     berekendProject();
     useProjectStore.getState().updateRoom("r1", { floor_area: 40 });

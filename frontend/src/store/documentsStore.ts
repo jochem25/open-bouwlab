@@ -18,6 +18,7 @@
  * Persist: tabs + snapshots worden bewaard in localStorage onder
  * "ohs-documents", dus de geopende set tabs overleeft een herstart.
  */
+import { RESULT_REVISION, storedResultIsStale } from "../lib/resultRevision";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -101,6 +102,8 @@ interface ProjectSnapshot {
   /** BENG-invoer per tab (optioneel voor legacy snapshots). */
   beng?: BengEnvelope;
   resultStale?: boolean;
+  /** Zie `RESULT_REVISION`; ontbreekt in bestanden van voor die versie. */
+  resultRevision?: number;
   /** Undo-stack (max 50 entries, gehandhaafd per tab). */
   past: ProjectHistoryEntry[];
   /** Redo-stack (gewist bij elke nieuwe edit). */
@@ -218,6 +221,7 @@ function captureSnapshot(): DocumentSnapshot {
         uniecReference: ps.uniecReference,
       },
       resultStale: ps.resultStale,
+      resultRevision: RESULT_REVISION,
       past: ps._past ?? [],
       future: ps._future ?? [],
     },
@@ -263,7 +267,9 @@ function loadSnapshot(snap: DocumentSnapshot): void {
     energy: snap.project.beng?.energy ?? null,
     bengGeometry: snap.project.beng?.bengGeometry ?? null,
     uniecReference: snap.project.beng?.uniecReference ?? null,
-    resultStale: snap.project.resultStale ?? false,
+    resultStale:
+      Boolean(snap.project.result) &&
+      storedResultIsStale(snap.project.resultStale, snap.project.resultRevision),
     // Per-tab server-binding herstellen i.p.v. kaal resetten: de auto-save
     // van deze tab moet naar zíjn serverproject schrijven. Een stale
     // debounce-timer van de vórige tab valt nu in de race-guard van

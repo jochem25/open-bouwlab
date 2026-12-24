@@ -20,6 +20,7 @@
  * project.rooms sinds PR D), maar de envelope kan alle modellerStore state
  * dragen voor wanneer editable-modus terugkomt.
  */
+import { RESULT_REVISION, storedResultIsStale } from "./resultRevision";
 import type {
   IfcxDataEntry,
   IfcxDocument,
@@ -115,6 +116,8 @@ interface EnvelopeSidecars {
 }
 
 interface IfcEnergyEnvelope extends EnvelopeSidecars {
+  /** Zie `RESULT_REVISION`; ontbreekt in bestanden van voor die versie. */
+  resultRevision?: number;
   /** Schema version for forward migration. */
   version: string;
   /** When the file was authored (ISO 8601). */
@@ -196,6 +199,7 @@ export function buildIfcEnergyDocument(opts: BuildIfcEnergyOptions): IfcxDocumen
     ...(opts.isso53 ? { isso53: opts.isso53 } : {}),
     ...(opts.beng ? { beng: opts.beng } : {}),
     ...(opts.resultStale ? { resultStale: true } : {}),
+    ...(opts.result ? { resultRevision: RESULT_REVISION } : {}),
   };
 
   const projectEntry: IfcxDataEntry = {
@@ -321,7 +325,7 @@ export function parseIfcEnergy(jsonString: string): ParsedIfcEnergy {
         norm: e.norm,
         isso53: e.isso53,
         beng: e.beng,
-        resultStale: e.resultStale,
+        resultStale: storedResultIsStale(e.resultStale, e.resultRevision),
         envelopeVersion: e.version ?? "unknown",
       };
     }

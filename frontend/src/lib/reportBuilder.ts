@@ -332,6 +332,8 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
                 ],
                 ventilation.supply_temperature != null
                   ? ["Toevoertemperatuur (opgegeven)", `${fmt2(ventilation.supply_temperature)} °C`]
+                  : ventilation.has_preheating
+                  ? ["Toevoertemperatuur (voorverwarming)", `${fmt2(ventilation.preheating_temperature ?? 5)} °C`]
                   : [
                       "Meetellend deel van het rendement (ISSO 51 bijlage C)",
                       `${wtwEfficiencyFraction(ventilation.frost_protection, "isso51") * 100}%`,

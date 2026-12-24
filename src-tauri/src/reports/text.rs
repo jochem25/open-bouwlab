@@ -26,7 +26,7 @@ pub fn strip_markup(text: &str) -> String {
         let tail = &rest[start..];
         let tag = tail
             .find('>')
-            .map(|end| (tail[1..end].trim_matches('/').trim().to_ascii_lowercase(), end));
+            .map(|end| (tail[1..end].trim_start_matches('/').trim_end_matches('/').trim_end().to_ascii_lowercase(), end));
         match tag {
             Some((name, end)) if name == "br" => {
                 out.push('\n');
@@ -96,6 +96,8 @@ mod tests {
         assert_eq!(strip_markup("<b>136 W</b>"), "136 W");
         assert_eq!(strip_markup("<i>x</i> <B>y</B>"), "x y");
         assert_eq!(strip_markup("regel1<br>regel2<br/>regel3"), "regel1\nregel2\nregel3");
+        assert_eq!(strip_markup("a<br />b"), "a\nb");
+        assert_eq!(strip_markup("A < B > C"), "A < B > C");
         assert_eq!(strip_markup("U < 0,3 en Rc > 4"), "U < 0,3 en Rc > 4");
         assert_eq!(strip_markup("a <b>< 1,5</b> é<"), "a < 1,5 é<");
     }

@@ -163,3 +163,26 @@ describe("server round-trip — project_constructions groeit per open/save-cyclu
     expect(savedIds).toEqual(origIds);
   });
 });
+
+describe("categorie van een element zonder lagen en koppeling", () => {
+  const category = (description: string) => {
+    const { project } = makeEnvelope();
+    const wall = project.rooms[0]!.constructions[0]!;
+    project.rooms[0]!.constructions = [
+      { ...wall, description, project_construction_id: undefined },
+    ];
+    useModellerStore.getState().replaceProjectConstructions([]);
+    extractAndLinkConstructions(project);
+    return useModellerStore.getState().projectConstructions[0]!.category;
+  };
+
+  it.each(["Spouwmuur glaswol", "Muur doorgaand", "Puinwand", "Wand met spuitpleister"])(
+    "%s blijft een wand",
+    (d) => expect(category(d)).toBe("wanden"),
+  );
+
+  it.each(["Dubbelglas", "Voordeur", "Winkelpui", "Puikozijn", "HR++"])(
+    "%s is een kozijn of vulling",
+    (d) => expect(category(d)).toBe("kozijnen_vullingen"),
+  );
+});
