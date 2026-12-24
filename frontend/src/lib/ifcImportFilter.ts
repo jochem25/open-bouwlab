@@ -63,6 +63,7 @@ export function filterApprovedRooms(
   };
 
   const rooms = importResult.project.rooms.filter((r) => approvedRoomIds.has(r.id));
+  const elementIds = new Set(rooms.flatMap((r) => r.constructions.map((ce) => ce.id)));
   const usedCatalogRefs = new Set<string>();
   let orphanedHeatedCount = 0;
   let orphanedUnheatedCount = 0;
@@ -89,6 +90,9 @@ export function filterApprovedRooms(
     ),
     opening_geometries: (importResult.opening_geometries ?? []).filter((g) =>
       openingIds.has(g.id),
+    ),
+    element_sources: (importResult.element_sources ?? []).filter((s) =>
+      elementIds.has(s.element_id),
     ),
   };
 

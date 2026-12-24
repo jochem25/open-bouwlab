@@ -269,6 +269,7 @@ export function ThermalImportWizard() {
             importResult={importResult}
             editedRooms={editedRooms}
             editedOpenings={editedOpenings}
+            catalogUValues={catalogUValues}
             onImport={handleFinalImport}
           />
         )}

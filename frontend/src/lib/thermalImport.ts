@@ -3,6 +3,7 @@
  *
  * Matches the thermal-import.schema.json v1 contract.
  */
+import type { DesignUValue } from "./designU";
 import { API_PREFIX } from "./constants";
 import { authFetch } from "./backend";
 import { matchIfcMaterial } from "./ifcMaterialMatcher";
@@ -69,6 +70,12 @@ export interface ThermalConstruction {
    * geleverd en wordt door de import niet gespiegeld.
    */
   pair_id?: string;
+  /** GlobalId van het bouwdeel in het IFC. */
+  ifc_global_id?: string;
+  /** Ontwerp-U uit het model [W/(m²·K)]; rekent niet mee. */
+  design_u_value?: number;
+  /** Het veld waar `design_u_value` uit komt. */
+  design_u_source?: string;
 }
 
 export type ThermalOpeningType = "window" | "door" | "curtain_wall";
@@ -85,6 +92,8 @@ export interface ThermalOpening {
   revit_type_name?: string;
   /** 3D surface vertices in meters (v1.1, additive). */
   vertices?: [number, number, number][];
+  /** GlobalId van het kozijn in het IFC. */
+  ifc_global_id?: string;
 }
 
 export interface ThermalOpenConnection {
@@ -146,6 +155,16 @@ export interface CatalogEntry {
   total_area_m2: number;
   /** Number of raw surfaces in the source export that use this entry. */
   surface_count: number;
+  /** Verschillende ontwerp-U-waarden uit het model bij deze opbouw. */
+  design_u_values?: DesignUValue[];
+}
+
+/** Herkomst van een rekenelement: bronvlakken en IFC-elementen (Rust `ElementSource`). */
+export interface ElementSource {
+  /** `ConstructionElement.id` in het project. */
+  element_id: string;
+  source_ids: string[];
+  ifc_global_ids: string[];
 }
 
 export interface ThermalImportRoomPolygon {
@@ -182,6 +201,8 @@ export interface ThermalImportResult {
   construction_geometries?: SurfaceGeometry[];
   /** Per-opening 3D vertices in meters (v1.1). `id` matches opening.id. */
   opening_geometries?: SurfaceGeometry[];
+  /** Per rekenelement de bronvlakken en IFC-GlobalIds. */
+  element_sources?: ElementSource[];
 }
 
 // ---------------------------------------------------------------------------
@@ -454,7 +475,7 @@ export function importCatalogToProjectConstructions(
 }
 
 /** Convert a single CatalogEntry to the shape expected by ensureProjectConstruction. */
-function catalogEntryToProjectConstruction(
+export function catalogEntryToProjectConstruction(
   entry: CatalogEntry,
 ): EnsureProjectConstructionInput {
   // Derive category and verticalPosition from the first used_for combo.

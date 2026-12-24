@@ -7,7 +7,11 @@
 - [ ] IFCX-roundtrip verliest nog velden (review H-2, D-17)
 - [ ] Wizard: ruimte van onverwarmd naar verwarmd omzetten laat de functie op berging (15 °C) staan
 - [ ] Formulier projectwaarden visueel controleren in de draaiende app (alleen SSR-test en productiebuild gedaan)
-- [ ] Ventilatie uit IFC (review-d 12.6), stap 14-16 en 18-20
+- [x] Schemacontrole op `/import/thermal` en het sidecar-antwoord; ontwerp-U met 10 %-melding; IFC-GlobalId per element
+- [x] Ventilatie uit IFC, stap 14: ventilatie-import v1 in ifc-ruimtebalans (bron van het schema)
+- [ ] Ventilatie uit IFC, stap 16: `/import/ventilatie` en de proxy (`uitvoer=ventilatie` wordt nu geweigerd); daarna 18-20. Stap 15 en 17 lopen elders
+- [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
+- [ ] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge
 
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)

@@ -8,7 +8,9 @@ pub mod thermal;
 #[cfg(feature = "vabi-import")]
 pub mod vabi;
 
-pub use thermal::{map_thermal_import, ThermalImport, ThermalImportResult};
+pub use thermal::{
+    check_references, map_thermal_import, ElementSource, ThermalImport, ThermalImportResult,
+};
 
 #[cfg(feature = "vabi-import")]
 pub use vabi::import_vabi_project;

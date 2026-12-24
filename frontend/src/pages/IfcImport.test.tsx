@@ -95,6 +95,34 @@ describe("ImportResultView", () => {
   });
 });
 
+describe("ontwerp-U in de importweergave", () => {
+  const view = (u: number) => {
+    const importResult = makeImportResult(ifcAnalyseMock.thermal);
+    importResult.construction_catalog[0]!.design_u_values = [
+      { u_value: u, source: "Pset_WallCommon.ThermalTransmittance", surface_count: 5 },
+    ];
+    return renderToString(
+      <ImportResultView
+        response={ifcAnalyseBlocking}
+        importResult={importResult}
+        existingRoomCount={0}
+        onImport={() => {}}
+      />,
+    );
+  };
+
+  it("meldt een afwijking boven 10 % en toont beide waarden", () => {
+    const html = view(0.2);
+    expect(html).toContain('data-testid="design-u-note"');
+    expect(html).toContain("dan de ontwerp-U 0,20 uit het model");
+  });
+
+  it("zwijgt als de waarden overeenkomen", () => {
+    // Baksteen 100 mm, lambda 0,9: R = 0,111 + 0,17 -> U = 3,557
+    expect(view(3.56)).not.toContain('data-testid="design-u-note"');
+  });
+});
+
 describe("ConfirmModal", () => {
   const base = {
     blocking: [],

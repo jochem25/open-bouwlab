@@ -208,6 +208,16 @@ export function IfcImport() {
         project_form: loaded.projectForm,
         destinations,
         ...(bengOrigin ? { beng: bengOrigin } : {}),
+        design_u_values: Object.fromEntries(
+          importResult.construction_catalog
+            .filter((e) => (e.design_u_values ?? []).length > 0)
+            .map((e) => [e.id, e.design_u_values ?? []]),
+        ),
+        element_ifc_ids: Object.fromEntries(
+          (importResult.element_sources ?? [])
+            .filter((s) => s.ifc_global_ids.length > 0)
+            .map((s) => [s.element_id, s.ifc_global_ids]),
+        ),
       });
       messages.unshift(`${approvedIds.length} ruimten`);
       addToast(`${messages.join(" en ")} overgenomen uit ${loaded.response.source_filename}`, "success");

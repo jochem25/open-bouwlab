@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/obl-ifc]
   pull_request:
 
 # Verouderde runs op dezelfde branch/PR annuleren zodra een nieuwe start.

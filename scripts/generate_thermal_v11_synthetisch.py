@@ -204,7 +204,7 @@ def main() -> None:
 
     doc = {
         "version": "1.1",
-        "source": "synthetisch",
+        "source": "revit-eam",
         "project_name": "Synthetisch v1.1-geometrie",
         "exported_at": "2026-10-12T00:00:00",
         "true_north_deg": TRUE_NORTH_DEG,

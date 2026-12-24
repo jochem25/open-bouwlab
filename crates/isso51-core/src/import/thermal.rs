@@ -137,6 +137,16 @@ pub struct ThermalConstruction {
     /// "1.2" is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pair_id: Option<String>,
+    /// GlobalId van het bouwdeel in het IFC (herleidbaarheid).
+    #[serde(default)]
+    pub ifc_global_id: Option<String>,
+    /// Ontwerp-U uit het model [W/(m²·K)]. Rekent niet mee: de U komt uit de
+    /// lagen, deze waarde staat ernaast.
+    #[serde(default)]
+    pub design_u_value: Option<f64>,
+    /// Het veld waar `design_u_value` uit komt.
+    #[serde(default)]
+    pub design_u_source: Option<String>,
 }
 
 /// Orientation of a construction element.
@@ -210,6 +220,9 @@ pub struct ThermalOpening {
     pub revit_type_name: Option<String>,
     #[serde(default)]
     pub vertices: Option<Vec<[f64; 3]>>,
+    /// GlobalId van het kozijn in het IFC (herleidbaarheid).
+    #[serde(default)]
+    pub ifc_global_id: Option<String>,
 }
 
 /// Opening type classification.
@@ -252,6 +265,30 @@ pub struct ThermalImportResult {
     /// Per-opening 3D vertices (v1.1). Same contract as `construction_geometries`;
     /// `id` matches the source `opening.id`.
     pub opening_geometries: Vec<SurfaceGeometry>,
+    /// Per rekenelement (vlak of kozijn) uit welke bronvlakken en
+    /// IFC-elementen het komt. Een element kan meer vlakken samenvoegen.
+    pub element_sources: Vec<ElementSource>,
+}
+
+/// Herkomst van een `ConstructionElement` uit de import.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ElementSource {
+    /// `ConstructionElement.id`.
+    pub element_id: String,
+    /// `constructions[].id` of `openings[].id` uit het importbestand.
+    pub source_ids: Vec<String>,
+    /// GlobalIds van de IFC-elementen; leeg als de bron ze niet geeft.
+    pub ifc_global_ids: Vec<String>,
+}
+
+/// Ontwerp-U die het model voor een opbouw opgeeft.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DesignUValue {
+    pub u_value: f64,
+    /// Veld in het model, of leeg als de bron het niet noemt.
+    pub source: String,
+    /// Aantal vlakken met deze waarde.
+    pub surface_count: usize,
 }
 
 /// 3D geometry for a single surface (construction or opening), v1.1.
@@ -287,6 +324,8 @@ pub struct CatalogEntry {
     pub total_area_m2: f64,
     /// Number of raw surfaces in the source export that use this entry.
     pub surface_count: usize,
+    /// Verschillende ontwerp-U-waarden uit het model bij deze opbouw.
+    pub design_u_values: Vec<DesignUValue>,
 }
 
 /// Room polygon for 3D viewer.
@@ -297,6 +336,57 @@ pub struct RoomPolygon {
     pub level: Option<String>,
     pub height_m: f64,
     pub polygon: Vec<[f64; 2]>,
+}
+
+/// Verwijzingen die een JSON-schema niet kan toetsen: dubbele ids en ids die
+/// nergens bestaan. De mapping zelf zou een onbekende buurruimte als
+/// buitenlucht rekenen en een kozijn zonder vlak laten vallen.
+pub fn check_references(input: &ThermalImport) -> Vec<String> {
+    fn unique<'a>(
+        list: &str,
+        ids: impl Iterator<Item = &'a str>,
+        errors: &mut Vec<String>,
+    ) -> std::collections::HashSet<&'a str> {
+        let mut seen = std::collections::HashSet::new();
+        for id in ids {
+            if !seen.insert(id) {
+                errors.push(format!("{list}: id '{id}' komt meer dan een keer voor"));
+            }
+        }
+        seen
+    }
+
+    let mut errors = Vec::new();
+    let rooms = unique("rooms", input.rooms.iter().map(|r| r.id.as_str()), &mut errors);
+    let constructions = unique(
+        "constructions",
+        input.constructions.iter().map(|c| c.id.as_str()),
+        &mut errors,
+    );
+    unique("openings", input.openings.iter().map(|o| o.id.as_str()), &mut errors);
+
+    let mut check_room = |list: &str, i: usize, field: &str, id: &str| {
+        if !rooms.contains(id) {
+            errors.push(format!("{list}[{i}].{field}: ruimte '{id}' staat niet in rooms"));
+        }
+    };
+    for (i, c) in input.constructions.iter().enumerate() {
+        check_room("constructions", i, "room_a", &c.room_a);
+        check_room("constructions", i, "room_b", &c.room_b);
+    }
+    for (i, o) in input.open_connections.iter().enumerate() {
+        check_room("open_connections", i, "room_a", &o.room_a);
+        check_room("open_connections", i, "room_b", &o.room_b);
+    }
+    for (i, o) in input.openings.iter().enumerate() {
+        if !constructions.contains(o.construction_id.as_str()) {
+            errors.push(format!(
+                "openings[{i}].construction_id: vlak '{}' staat niet in constructions",
+                o.construction_id
+            ));
+        }
+    }
+    errors
 }
 
 // ─── Mapping logic ───
@@ -347,6 +437,8 @@ struct RawSurface {
     /// `catalog_ref` after collision handling: `(room_index, element_index)`.
     room_index: usize,
     element_index: usize,
+    /// (U, bron) uit het model.
+    design_u: Option<(f64, String)>,
 }
 
 /// `p-` gevolgd door 16 kleine hex-tekens (contract v1.2).
@@ -641,6 +733,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
 
     // Map each real room.
     let mut isso_rooms: Vec<Room> = Vec::new();
+    let mut element_sources: Vec<ElementSource> = Vec::new();
     for thermal_room in &real_rooms {
         let floor_area = thermal_room.area_m2.unwrap_or(0.0);
         let height = thermal_room.height_m.unwrap_or(2.6);
@@ -675,6 +768,9 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             layers: Vec<ThermalLayer>,
             adjacent_room_id: Option<String>,
             mirrored: bool,
+            source_id: String,
+            ifc_global_id: Option<String>,
+            design_u: Option<(f64, String)>,
         }
         let mut grouping_infos: Vec<GroupingInfo> = Vec::new();
 
@@ -829,6 +925,11 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     layers: construction.layers.clone(),
                     adjacent_room_id,
                     mirrored: orientation != construction.orientation,
+                    source_id: construction.id.clone(),
+                    ifc_global_id: construction.ifc_global_id.clone(),
+                    design_u: construction.design_u_value.map(|u| {
+                        (u, construction.design_u_source.clone().unwrap_or_default())
+                    }),
                 });
 
                 // Map openings as separate ConstructionElements (not grouped).
@@ -866,6 +967,11 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                         };
 
                         elem_counter += 1;
+                        element_sources.push(ElementSource {
+                            element_id: format!("{}-c{}", thermal_room.id, elem_counter),
+                            source_ids: vec![opening.id.clone()],
+                            ifc_global_ids: opening.ifc_global_id.iter().cloned().collect(),
+                        });
                         opening_elements.push(ConstructionElement {
                             id: format!("{}-c{}", thermal_room.id, elem_counter),
                             description: opening_desc,
@@ -1074,6 +1180,17 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
 
             let group_elem_index = elements.len();
             group_counter += 1;
+            let mut ifc_global_ids: Vec<String> = Vec::new();
+            for gid in indices.iter().filter_map(|&i| grouping_infos[i].ifc_global_id.as_ref()) {
+                if !ifc_global_ids.contains(gid) {
+                    ifc_global_ids.push(gid.clone());
+                }
+            }
+            element_sources.push(ElementSource {
+                element_id: format!("{}-g{}", thermal_room.id, group_counter),
+                source_ids: indices.iter().map(|&i| grouping_infos[i].source_id.clone()).collect(),
+                ifc_global_ids,
+            });
             elements.push(ConstructionElement {
                 id: format!("{}-g{}", thermal_room.id, group_counter),
                 description,
@@ -1113,6 +1230,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     area_m2: raw_elements[raw_idx].area,
                     room_index,
                     element_index: group_elem_index,
+                    design_u: raw_info.design_u.clone(),
                 });
             }
         }
@@ -1281,6 +1399,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
         true_north_deg,
         construction_geometries,
         opening_geometries,
+        element_sources,
     }
 }
 
@@ -1322,6 +1441,7 @@ fn build_construction_catalog(
         surface_count: usize,
         initial_description: String,
         total_thickness_mm: f64,
+        design_u_values: Vec<DesignUValue>,
     }
 
     let mut pending: Vec<Pending> = Vec::with_capacity(order.len());
@@ -1355,6 +1475,21 @@ fn build_construction_catalog(
             }
         }
 
+        let mut design_u_values: Vec<DesignUValue> = Vec::new();
+        for (u, source) in indices.iter().filter_map(|&i| raw_surfaces[i].design_u.as_ref()) {
+            match design_u_values
+                .iter_mut()
+                .find(|d| d.u_value == *u && d.source == *source)
+            {
+                Some(d) => d.surface_count += 1,
+                None => design_u_values.push(DesignUValue {
+                    u_value: *u,
+                    source: source.clone(),
+                    surface_count: 1,
+                }),
+            }
+        }
+
         let initial_description =
             build_sfb_name(first.boundary_type, first.orientation, &first.layers);
         let thickness = total_thickness_mm(&first.layers);
@@ -1368,6 +1503,7 @@ fn build_construction_catalog(
             surface_count: indices.len(),
             initial_description,
             total_thickness_mm: thickness,
+            design_u_values,
         });
     }
 
@@ -1453,6 +1589,7 @@ fn build_construction_catalog(
             used_for: p.used_for,
             total_area_m2: p.total_area_m2,
             surface_count: p.surface_count,
+            design_u_values: p.design_u_values,
         });
     }
 
@@ -1934,8 +2071,7 @@ mod tests {
                     revit_type_name: Some("Wand met pui".to_string()),
                     layers: vec![],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 // Normal construction with area.
                 ThermalConstruction {
                     id: "c-normal".to_string(),
@@ -1948,8 +2084,7 @@ mod tests {
                     revit_type_name: Some("Spouwmuur".to_string()),
                     layers: vec![],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
             ],
             openings: vec![
                 // Opening consumes all area of c-zero.
@@ -1963,8 +2098,7 @@ mod tests {
                     u_value: Some(1.6),
                     revit_element_id: None,
                     revit_type_name: Some("Pui".to_string()),
-                                    vertices: None,
-},
+                                    vertices: None, ifc_global_id: None, },
             ],
             open_connections: vec![],
                     true_north_deg: None,
@@ -2072,8 +2206,7 @@ mod tests {
                         },
                     ],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 ThermalConstruction {
                     id: "c2".to_string(),
                     room_a: "r1".to_string(),
@@ -2114,8 +2247,7 @@ mod tests {
                         },
                     ],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 ThermalConstruction {
                     id: "c3".to_string(),
                     room_a: "r1".to_string(),
@@ -2156,8 +2288,7 @@ mod tests {
                         },
                     ],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
             ],
             openings: vec![],
             open_connections: vec![],
@@ -2345,8 +2476,7 @@ mod tests {
                         lambda: Some(1.0),
                     }],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 ThermalConstruction {
                     id: "c2".to_string(),
                     room_a: "r1".to_string(),
@@ -2364,8 +2494,7 @@ mod tests {
                         lambda: Some(1.0),
                     }],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 // Different layer fingerprint (different material), same boundary_type → should NOT group.
                 ThermalConstruction {
                     id: "c3".to_string(),
@@ -2384,8 +2513,7 @@ mod tests {
                         lambda: Some(0.25),
                     }],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
             ],
             openings: vec![],
             open_connections: vec![],
@@ -2489,8 +2617,7 @@ mod tests {
             revit_type_name: Some(revit_type.to_string()),
             layers: vec![],
                     vertices: None,
-            pair_id: None,
-}
+            pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, }
     }
 
     #[test]
@@ -2781,8 +2908,7 @@ mod tests {
             revit_type_name: None,
             layers,
                     vertices: None,
-            pair_id: None,
-}
+            pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, }
     }
 
     #[test]
@@ -3340,8 +3466,7 @@ mod tests {
                 u_value: Some(1.4),
                 revit_element_id: None,
                 revit_type_name: Some("Raam standaard".to_string()),
-                            vertices: None,
-}],
+                            vertices: None, ifc_global_id: None, }],
             open_connections: vec![],
                     true_north_deg: None,
 };
@@ -3771,8 +3896,7 @@ mod tests {
                     lambda: Some(2.5),
                 }],
                             vertices: None,
-                pair_id: None,
-}],
+                pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, }],
             openings: vec![],
             open_connections: vec![],
                     true_north_deg: None,

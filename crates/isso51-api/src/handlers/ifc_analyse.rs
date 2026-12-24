@@ -483,6 +483,10 @@ async fn forward_to_sidecar(
                 bad_gateway("De analyse-service heeft de projectwaarden niet verwerkt")
             }
             Some(Value::Object(mut map)) => {
+                if let Err(detail) = check_documents(&map) {
+                    tracing::error!("IFC-analyse: sidecar-antwoord afgekeurd: {detail}");
+                    return bad_gateway(&truncate_chars(&detail, MAX_DETAIL_CHARS));
+                }
                 map.insert(
                     SOURCE_FILENAME_FIELD.to_string(),
                     Value::String(source_filename.to_string()),
@@ -556,6 +560,19 @@ fn extract_detail(v: &Value) -> Option<String> {
         Value::Null => None,
         other => Some(truncate_chars(&other.to_string(), MAX_DETAIL_CHARS)),
     })
+}
+
+/// Toets de importdocumenten in het sidecar-antwoord tegen hun contract, zodat
+/// een afwijkende engineversie hier stopt en niet half in een project belandt.
+fn check_documents(map: &Map<String, Value>) -> Result<(), String> {
+    if let Some(thermal) = map.get("thermal").filter(|v| !v.is_null()) {
+        crate::schema_check::parse_thermal(thermal)?;
+    }
+    if let Some(beng) = map.get("beng").filter(|v| !v.is_null()) {
+        openaec_project_shared::beng_import::import_beng(beng)
+            .map_err(|e| format!("beng-import: {e}"))?;
+    }
+    Ok(())
 }
 
 fn bad_gateway(detail: &str) -> Response {
@@ -877,13 +894,37 @@ mod tests {
         );
 
         // Een oudere sidecar zwijgt over de projectwaarden: geen stille uitkomst.
-        let oud = sidecar_with(StatusCode::OK, json!({"thermal": {}}), None).await;
+        let oud = sidecar_with(StatusCode::OK, json!({"rooms_extra": {}}), None).await;
         let (status, v) = call_project(&oud, r#"{"maaiveld_m": 1.0}"#).await;
         assert_eq!(status, StatusCode::BAD_GATEWAY);
         assert_eq!(v["error"], "analyse_error");
         // Zonder waarden is er niets te bevestigen.
         let (status, _) = call_project(&oud, "{}").await;
         assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn sidecar_antwoord_wordt_tegen_het_schema_getoetst() {
+        let goed: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/thermal-import-v12-ongelijke-hoogte.json"
+        ))
+        .unwrap();
+        let base = sidecar_with(StatusCode::OK, json!({"thermal": goed}), None).await;
+        assert_eq!(call(&base, TEST_TIMEOUT).await.0, StatusCode::OK);
+
+        let mut fout = goed.clone();
+        fout["rooms"][0]["type"] = json!("lauw");
+        let base = sidecar_with(StatusCode::OK, json!({"thermal": fout}), None).await;
+        let (status, v) = call(&base, TEST_TIMEOUT).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(v["detail"].as_str().unwrap().contains("rooms[0].type"), "{v}");
+
+        let base =
+            sidecar_with(StatusCode::OK, json!({"thermal": goed, "beng": {"format": "x"}}), None)
+                .await;
+        let (status, v) = call(&base, TEST_TIMEOUT).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(v["detail"].as_str().unwrap().contains("beng-import"), "{v}");
     }
 
     #[test]

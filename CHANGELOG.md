@@ -11,6 +11,9 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 - **Ruimtefunctie uit het model** bij `/import/thermal` (dus ook de importwizard): toilet 18, badruimte 22, verkeersruimte 20, berging/techniek 15 °C (ISSO 51 tabel 2.11) in plaats van alles woonkamer 22 °C. Onbekend blijft woonkamer, nu met melding. De IFC-tab deed dit al
 - **Projectwaarden bij de IFC-analyse**: maaiveld, vloer op maaiveldhoogte, noorden, Rc, U, ggl en rekenzones zijn in te vullen en gaan mee naar de analyse-service. Verwerkt de service ze niet, dan volgt een fout (502)
 - **thermal-import**: optioneel `g_value` en `frame_fraction` op openingen, `function` en `function_source` op ruimten. Versie blijft 1.2
+- **Strenge controle bij `/import/thermal`**: het document wordt getoetst aan het schema, inclusief verwijzingen tussen ruimten, vlakken en openingen. Fout = 422 met het JSON-pad (was 400 of een stille standaardwaarde: een onbekende buurruimte rekende als buitenlucht). Onbekende velden staan in de waarschuwingen. Het antwoord van de analyse-service krijgt dezelfde controle (502). Zie `docs/2026-12-24-schemacontrole-import.md`
+- **Ontwerp-U uit het IFC naast de berekende U**: nieuw optioneel `design_u_value` en `design_u_source` op constructies. Wijkt de berekende U meer dan 10 % af, dan volgt een melding in de IFC-import, de importwizard en de checklist. De berekening blijft met de berekende U rekenen
+- **Herleidbaar naar het model**: optioneel `ifc_global_id` op constructies en openingen; `/import/thermal` geeft per rekenelement de IFC-GlobalIds terug (`element_sources`) en het project bewaart ze
 
 ### 🔄 Gewijzigd
 

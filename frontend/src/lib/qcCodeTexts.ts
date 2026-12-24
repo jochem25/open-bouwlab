@@ -13,6 +13,10 @@ const QC_CODE_TEXTS: Record<string, string> = {
   "B24-GEEN-MAAIVELD": "Maaiveldhoogte niet bepaald; er is niets als grond geleverd",
   "BENG-VLOER-TEGENSPRAAK":
     "Vloer op of boven het maaiveld: kies bij de projectwaarden of hij aan grond of buitenlucht grenst",
+  "BENG-GEEN-RUIMTEN":
+    "Het model bevat geen ruimten (IfcSpace); de BENG-geometrie is niet compleet",
+  "L-ONTWERP-U-STRIJDIG":
+    "Onderdelen van een constructie dragen verschillende ontwerp-U-waarden; er is geen waarde overgenomen",
   "B24-PROJECTHOOGTE-GENEGEERD":
     "Het model bevat zelf een maaiveld; de ingevulde maaiveldhoogte is niet gebruikt",
   "O-GLASWAARDE-TEGENSTRIJDIG":
