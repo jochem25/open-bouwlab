@@ -141,6 +141,16 @@ pub fn into_ifcx_response(err: isso51_ifcx::IfcxError) -> Response {
             "missing_attribute",
             format!("Missing required attribute '{attr}' on {entry}"),
         ),
+        err @ IfcxError::InvalidAttribute { .. } => (
+            StatusCode::BAD_REQUEST,
+            "invalid_attribute",
+            err.to_string(),
+        ),
+        err @ IfcxError::UnknownValue { .. } => (
+            StatusCode::BAD_REQUEST,
+            "unknown_value",
+            err.to_string(),
+        ),
         IfcxError::Json(e) => (
             StatusCode::BAD_REQUEST,
             "json_error",

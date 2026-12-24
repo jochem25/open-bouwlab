@@ -181,9 +181,7 @@ mod tests {
         assert_eq!(r.floor_area, 30.0);
         assert_eq!(r.height, 2.6);
         assert_eq!(r.constructions.len(), 2);
-        // HashMap iteration order is non-deterministic, so check both values exist.
-        let mut u_values: Vec<f64> = r.constructions.iter().map(|c| c.u_value).collect();
-        u_values.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let u_values: Vec<f64> = r.constructions.iter().map(|c| c.u_value).collect();
         assert_eq!(u_values, vec![0.22, 1.1]);
     }
 
