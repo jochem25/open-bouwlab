@@ -171,24 +171,22 @@ fn calculate_f_v(
         return Ok(0.0); // Avoid division by zero
     }
 
-    if config.has_heat_recovery {
-        // WTW: formule 4.38 — f_v is het deel van Δθ dat nog opgewarmd moet
-        // worden ná WTW. Fysisch: f_v · (θ_i − θ_e) = (θ_i − θ_t).
-        // TODO A7: form. 4.38 met Δθ_v (f_v = (θ_i + Δθ_v − θ_t)/(θ_i − θ_e))
-        // zodra θ_t echt uit een toevoertemperatuur-/voorverwarming-model komt
-        // (U5). Nu is θ_t hier de gemodelleerde ná-WTW-toevoertemperatuur en is
-        // de Δθ_v-stratificatie van de toevoerlucht al impliciet; we laten Δθ_v
-        // bewust buiten deze tak om geen dubbeltelling te introduceren.
-        let theta_t = if let Some(supply_temp) = config.supply_temperature {
-            supply_temp
-        } else {
-            let efficiency = config.heat_recovery_efficiency.unwrap_or(0.75);
-            theta_e + efficiency * (theta_i - theta_e)
-        };
+    // Par. 4.7.3: een rendement telt alleen als de unit niet kan dichtvriezen.
+    // Anders, of zonder rendement (de norm geeft geen forfait), komt de lucht
+    // op buitentemperatuur binnen en geldt de tak zonder WTW.
+    let recovered = config.supply_temperature.or_else(|| {
+        config
+            .frost_protection
+            .filter(|frost| frost.heat_recovery_counts())
+            .and(config.heat_recovery_efficiency)
+            .map(|efficiency| theta_e + efficiency * (theta_i - theta_e))
+    });
 
+    if let (true, Some(theta_t)) = (config.has_heat_recovery, recovered) {
+        // TODO(A3-12): Δθ_v uit formule 4.38 ontbreekt hier nog.
         let f_v = (theta_i - theta_t) / delta_t;
         Ok(f_v.clamp(0.0, 1.0))
-    } else if config.has_preheating {
+    } else if config.has_preheating && !config.has_heat_recovery {
         // Voorverwarming: formule 4.38 geldt ook (zelfde definitie θ_t = toevoertemp).
         // Bij luchtverwarming (θ_t > θ_i) → f_v = 0 per norm.
         // TODO A7: idem 4.38-Δθ_v-tak (zie WTW hierboven, U5).
@@ -214,7 +212,7 @@ mod tests {
     use super::*;
     use crate::model::{
         GebruiksFunctie, RuimteType, VentilatieBouwfase, VentilationSystemType, ConstructionElement,
-        BoundaryType, MaterialType, VerticalPosition, Bezetting
+        BoundaryType, MaterialType, VerticalPosition, Bezetting, FrostProtectionType
     };
 
     #[test]
@@ -243,7 +241,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.85),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -307,7 +305,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.8),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -393,6 +391,39 @@ mod tests {
         assert!((r.h_v - 1.25 * 7.8).abs() < 0.1, "none: expected area-based H_v {}, got {}", 1.25 * 7.8, r.h_v);
     }
 
+    /// Par. 4.7.3 (p. 51-53): zonder bekende vorstbeveiliging geldt θ_t = θ_e.
+    #[test]
+    fn unknown_frost_protection_gives_no_heat_recovery_credit() {
+        for efficiency in [None, Some(0.85)] {
+            let config = VentilationConfig {
+                system_type: VentilationSystemType::SystemD,
+                bouwfase: VentilatieBouwfase::Nieuwbouw,
+                has_heat_recovery: true,
+                heat_recovery_efficiency: efficiency,
+                frost_protection: None,
+                supply_temperature: None,
+                has_preheating: false,
+                preheating_temperature: None,
+            };
+            let f_v = calculate_f_v(&config, 20.0, -10.0, 0.0).unwrap();
+            assert!((f_v - 1.0).abs() < 1e-9, "{efficiency:?}: {f_v}");
+
+            let freezing = VentilationConfig {
+                frost_protection: Some(FrostProtectionType::CentralReducedSpeed),
+                ..config.clone()
+            };
+            assert!((calculate_f_v(&freezing, 20.0, -10.0, 0.0).unwrap() - 1.0).abs() < 1e-9);
+
+            let preheated = VentilationConfig {
+                frost_protection: Some(FrostProtectionType::CentralPreheating),
+                ..config
+            };
+            let expected = 1.0 - efficiency.unwrap_or(0.0);
+            let f_v = calculate_f_v(&preheated, 20.0, -10.0, 0.0).unwrap();
+            assert!((f_v - expected).abs() < 1e-9, "{efficiency:?}: {f_v}");
+        }
+    }
+
     #[test]
     fn test_ventilation_vabi_wtw_scenario() {
         // Vabi scenario: η=0.85, θ_i=20, θ_e=-10, expected f_v ≈ 0.15
@@ -402,7 +433,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.85),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -640,7 +671,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.8),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,

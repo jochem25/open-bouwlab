@@ -297,7 +297,10 @@ fn map_ventilation(data: &Isso51Ventilation) -> VentilationConfig {
         system_type: parse_ventilation_system(&data.system_type),
         has_heat_recovery: data.has_heat_recovery,
         heat_recovery_efficiency: data.heat_recovery_efficiency,
-        frost_protection: None,
+        frost_protection: data
+            .frost_protection
+            .as_ref()
+            .and_then(|name| serde_json::from_value(name.as_str().into()).ok()),
         supply_temperature: None,
         has_preheating: false,
         preheating_temperature: None,

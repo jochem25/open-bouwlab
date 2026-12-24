@@ -209,6 +209,9 @@ pub struct Isso51Ventilation {
     #[serde(default)]
     pub has_heat_recovery: bool,
     pub heat_recovery_efficiency: Option<f64>,
+    /// Vorstbeveiliging van de WTW, bijv. "central_preheating".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frost_protection: Option<String>,
 }
 
 // ---------------------------------------------------------------------------

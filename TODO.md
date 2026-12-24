@@ -8,6 +8,10 @@
 - [ ] Vabi-import: ontbrekende ontwerptemperatuur wordt stil 20 graden; openingen en oriëntatie niet gekoppeld; V2-import geeft geen waarschuwingen door
 - [ ] Reviewpunten scripts B17 t/m B20 en conventie eenheden B23 (mm in CLAUDE.md, m in project.schema.json)
 - [x] OBL-4: rapporten, npm/cargo audit, mcp-server (zie CHANGELOG)
+- [x] WTW-rendement en vorstbeveiliging, ISSO 51 (N-1) en ISSO 53 (A3-03)
+- [ ] ISSO 53: enthalpiewisselaar telt met vol rendement; par. 4.7.3 (editie 2017) noemt hem niet, afgeleid uit ISSO 51 bijlage C - bevestigen
+- [ ] ISSO 53: correctie voor luchtgelaagdheid ontbreekt bij WTW (A3-12, hooguit ca. 3% op ventilatie); ISSO 53-rapport vermeldt WTW en vorstbeveiliging niet
+- [ ] IFCX bewaart een handmatige toevoertemperatuur en voorverwarming zonder WTW niet
 - [ ] cargo audit, 3 over: lopdf 0.31 (via printpdf 0.7), libsqlite3-sys (rusqlite en sqlx samen ophogen), rsa (staat via sqlx in de lockfile, wordt niet meegebouwd)
 - [x] Rapport: vertrektabel na te rekenen (review B9)
 - [ ] test.yml: branch feat/obl-herstel weer uit de push-trigger halen bij de merge
@@ -18,7 +22,7 @@
 - [ ] Uniec-import: regeltype `VERW-AFG_TYPE_RUIM_*` niet vertaald (betekenis code onbekend), dus regeling onbekend
 - [ ] Interne winst industrie en overig: 3,5 W/m² is een projectwaarde, geen normwaarde
 - [ ] Stubtabellen bijlage F, G, H, I en L dragen een normbron die niet klopt (geen rekeneffect)
-- [ ] Reviewpunten middel/laag: A2-04/06/07, A3-02/03, A5-05/07, A6-03/04/07, A7-02/05, C-opslag-06/07/08/10-13, C-veiligheid-01, C-rekenlibs-06, C-rc-6
+- [ ] Reviewpunten middel/laag: A2-04/06/07, A3-02, A5-05/07, A6-03/04/07, A7-02/05, C-opslag-06/07/08/10-13, C-veiligheid-01, C-rekenlibs-06, C-rc-6
 
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)

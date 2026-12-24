@@ -25,7 +25,7 @@
     "systemType": "systemD",
     "hasHeatRecovery": true,
     "heatRecoveryEfficiency": 0.8,
-    "frostProtection": null,
+    "frostProtection": "centralPreheating",
     "supplyTemperature": null,
     "hasPreheating": false,
     "preheatingTemperature": null

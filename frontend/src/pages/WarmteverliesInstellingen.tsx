@@ -25,7 +25,6 @@ import {
   DEFAULT_INFILTRATION_METHOD,
   DEFAULT_THETA_WATER,
   FROST_PROTECTION_LABELS,
-  FROST_PROTECTION_SUPPLY_TEMP,
   getHeatingSystemLabels,
   HEATING_CONTROL_TYPE_LABELS,
   INFILTRATION_METHOD_LABELS,
@@ -43,6 +42,7 @@ import type {
   InfiltrationMethod,
   VentilationConfig,
 } from "../types";
+import { wtwSupplyTemperature } from "../lib/wtwSupplyTemperature";
 
 const BULK_APPLY_CONFIRM_THRESHOLD = 5;
 const DEFAULT_HEATING_SYSTEM_ISSO51: HeatingSystem = "radiator_ht";
@@ -74,6 +74,12 @@ export function WarmteverliesInstellingen() {
   // set en welke labels we tonen, en welke tabel-tooltip de norm-referentie
   // krijgt. Default verwarmingssysteem volgt de norm-specifieke fallback.
   const isIsso53 = norm === "isso53";
+  const automaticSupplyTemp = wtwSupplyTemperature(
+    project.ventilation,
+    project.climate.theta_e ?? -10,
+    20,
+    isIsso53 ? "isso53" : "isso51",
+  );
   const heatingLabels = getHeatingSystemLabels(isIsso53 ? "isso53" : "isso51");
   const defaultHeatingSystem = isIsso53
     ? DEFAULT_HEATING_SYSTEM_ISSO53
@@ -560,11 +566,8 @@ export function WarmteverliesInstellingen() {
                   label="Toevoertemperatuur θ_t"
                   type="number"
                   unit="°C"
-                  value={
-                    ventilation.supply_temperature ??
-                    FROST_PROTECTION_SUPPLY_TEMP[ventilation.frost_protection ?? "unknown"] ??
-                    10
-                  }
+                  value={ventilation.supply_temperature ?? ""}
+                  placeholder={formatDecimals(automaticSupplyTemp)}
                   onChange={(e) =>
                     updateVentilation({
                       supply_temperature: e.target.value === "" ? null : numVal(e.target.value),
@@ -572,15 +575,18 @@ export function WarmteverliesInstellingen() {
                   }
                 />
                 <p className="mt-1 text-[10px] leading-tight text-on-surface-muted">
-                  ISSO 51 Tabel 2.14 (erratum). Wordt automatisch bepaald op basis
-                  van vorstbeveiliging. Handmatig aanpassen overschrijft de tabelwaarde.
+                  Leeg = automatisch uit rendement en vorstbeveiliging (
+                  {isIsso53 ? "ISSO 53 par. 4.7.3" : "ISSO 51 bijlage C en tabel 2.14"}
+                  ). Bij onbekend of toerenverlaging telt{" "}
+                  {isIsso53 ? "het rendement niet mee" : "75% van het rendement mee"}. Een
+                  ingevulde waarde gaat voor.
                 </p>
               </div>
               <div className="flex items-center">
                 <div className="rounded-md bg-[var(--oaec-accent-soft)] px-3 py-2 text-sm">
                   <span className="text-on-surface-muted">ΔT ventilatie: </span>
                   <span className="font-semibold tabular-nums">
-                    {formatDecimals(20 - (ventilation.supply_temperature ?? FROST_PROTECTION_SUPPLY_TEMP[ventilation.frost_protection ?? "unknown"] ?? 10))}
+                    {formatDecimals(20 - (ventilation.supply_temperature ?? automaticSupplyTemp))}
                   </span>
                   <span className="text-on-surface-muted"> K</span>
                   <span className="ml-2 text-xs text-on-surface-muted">(bij θ_i = 20°C)</span>

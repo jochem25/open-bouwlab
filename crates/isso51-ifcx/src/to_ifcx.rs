@@ -43,6 +43,11 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                 .unwrap_or_else(|| "system_c".to_string()),
             has_heat_recovery: project.ventilation.has_heat_recovery,
             heat_recovery_efficiency: project.ventilation.heat_recovery_efficiency,
+            frost_protection: project
+                .ventilation
+                .frost_protection
+                .and_then(|frost| serde_json::to_value(frost).ok())
+                .and_then(|value| value.as_str().map(String::from)),
         },
     );
 

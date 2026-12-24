@@ -114,19 +114,19 @@ export const VERTICAL_POSITION_LABELS: Record<string, string> = {
   ceiling: "Plafond",
 };
 
-/** Frost protection type labels (NL). ISSO 51 Tabel 2.14 (erratum). */
+/** Vorstbeveiliging van de WTW (NL). De toevoertemperatuur volgt uit `wtwSupplyTemperature`. */
 export const FROST_PROTECTION_LABELS: Record<string, string> = {
-  unknown: "Onbekend (θ_t = 10°C)",
-  central_reduced_speed: "Centraal — toerenverlaging (θ_t = 10°C)",
-  central_enthalpy: "Centraal — enthalpiewisselaar (θ_t = 12°C)",
-  central_preheating: "Centraal — voorverwarming (θ_t = 16°C)",
-  decentral_reduced_speed: "Decentraal — toerenverlaging (θ_t = 10°C)",
-  decentral_enthalpy: "Decentraal — enthalpiewisselaar (θ_t = 12°C)",
-  decentral_preheating: "Decentraal — voorverwarming (θ_t = 14°C)",
-  electric_preheating: "Elektrisch voorverwarmen (θ_t = 5°C)",
+  unknown: "Onbekend",
+  central_reduced_speed: "Centraal — toerenverlaging",
+  central_enthalpy: "Centraal — enthalpiewisselaar",
+  central_preheating: "Centraal — voorverwarming",
+  decentral_reduced_speed: "Decentraal — toerenverlaging",
+  decentral_enthalpy: "Decentraal — enthalpiewisselaar",
+  decentral_preheating: "Decentraal — voorverwarming",
+  electric_preheating: "Elektrisch voorverwarmen",
 };
 
-/** Supply temperatures per frost protection type (°C). ISSO 51 Tabel 2.14 (erratum). */
+/** Toevoertemperatuur (°C) als het WTW-rendement niet bekend is. ISSO 51 Tabel 2.14 (erratum). */
 export const FROST_PROTECTION_SUPPLY_TEMP: Record<string, number> = {
   unknown: 10,
   central_reduced_speed: 10,

@@ -113,11 +113,12 @@ def _build_ventilation(config):
             "heat_recovery_efficiency", 0.80
         )
         vent["frost_protection"] = config.get(
-            "frost_protection", "central_preheating"
+            "frost_protection", "unknown"
         )
-        vent["supply_temperature"] = config.get(
-            "supply_temperature", 17.5
-        )
+        # Alleen een opgegeven waarde: anders volgt de toevoertemperatuur uit
+        # rendement en vorstbeveiliging (ISSO 51 bijlage C).
+        if config.get("supply_temperature") is not None:
+            vent["supply_temperature"] = config["supply_temperature"]
 
     return vent
 

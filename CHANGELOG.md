@@ -39,6 +39,13 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Uniec3-import: geen fout meer bij accenten in id's; forfaitaire q_v10 en bouwjaar komen mee; melding bij onbekende opwekker, tweede installatie of niet-actieve WTW
 - Revit-export (pyRevit): plafonds en verdiepingsvloeren krijgen de ruimte aan de andere kant, λ stond 3,28 keer te hoog, ramen telden bij elke ruimte langs de wand, wanden met een andere U werden samengevoegd. Meldingen over aannames staan in het scherm en in `info.notes`. Nog niet in Revit gedraaid
 
+**WTW en vorstbeveiliging (uitkomsten wijzigen)**
+- ISSO 51: bij onbekende vorstbeveiliging of toerenverlaging telt 75% van het WTW-rendement mee (bijlage C, p. 85); eerder altijd 100%. Twee praktijkprojecten: +4,7% en +10,9% aansluitvermogen
+- ISSO 53: dan telt het rendement niet mee (par. 4.7.3, p. 51-53). De gekozen vorstbeveiliging bereikt nu ook de ISSO 53-berekening. WTW zonder ingevuld rendement geeft geen aftrek meer
+- Bij voorverwarming, enthalpiewisselaar of een opgegeven toevoertemperatuur verandert er niets. Bestaande projecten met WTW: vorstbeveiliging invullen
+- Revit-export: vult geen toevoertemperatuur van 17,5 °C en geen voorverwarming meer in als die niet zijn opgegeven
+- IFCX bewaart de vorstbeveiliging; het scherm waarschuwt als die onbekend is en het ISSO 51-rapport vermeldt hem
+
 **Rapport (desktop)**
 - Geen vastloper meer bij accenten of Griekse letters in een tabelcel; tekst na "<" blijft staan en `<br>` geeft een nieuwe regel
 - Paginanummers in de inhoudsopgave kloppen, ook bij lange teksten

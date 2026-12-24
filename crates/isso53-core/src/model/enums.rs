@@ -278,3 +278,33 @@ pub enum HeatingSystem {
     /// Ventilatorgedreven convectorradiatoren — Δθ_2 = 0 K
     VentilatorgedrevenConvRadi,
 }
+
+/// Vorstbeveiliging van de WTW (ISSO 53 par. 4.7.3, p. 51-53). Zelfde
+/// varianten als in ISSO 51, zodat een project van norm kan wisselen.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub enum FrostProtectionType {
+    Unknown,
+    CentralReducedSpeed,
+    CentralEnthalpy,
+    CentralPreheating,
+    DecentralReducedSpeed,
+    DecentralEnthalpy,
+    DecentralPreheating,
+    ElectricPreheating,
+}
+
+impl FrostProtectionType {
+    /// Of het WTW-rendement onder ontwerpcondities meetelt. Kan de unit
+    /// dichtvriezen of is de beveiliging onbekend, dan geldt θ_t = θ_e.
+    ///
+    /// Par. 4.7.3 noemt de enthalpiewisselaar niet. Die heeft volgens ISSO 51
+    /// bijlage C geen vorstbeveiliging nodig en telt hier daarom als een unit
+    /// die niet dichtvriest.
+    pub fn heat_recovery_counts(self) -> bool {
+        !matches!(
+            self,
+            Self::Unknown | Self::CentralReducedSpeed | Self::DecentralReducedSpeed
+        )
+    }
+}

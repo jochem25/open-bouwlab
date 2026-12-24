@@ -16,6 +16,7 @@ import {
   BOUNDARY_TYPE_LABELS,
   BUILDING_TYPE_LABELS,
   DEFAULT_THETA_WATER,
+  FROST_PROTECTION_LABELS,
   getHeatingSystemLabels,
   ROOM_FUNCTION_LABELS,
   ROOM_FUNCTION_TEMPERATURES,
@@ -29,6 +30,7 @@ import { CATALOGUE_U_NOTE, uDiffers } from "./catalogueUNote";
 import { calculateRc, toLayerInputs, roundUValue, type LayerInput } from "./rcCalculation";
 import { getMaterialById } from "./materialsDatabase";
 import { bblMinimumVentilationRate } from "./roomDefaults";
+import { wtwEfficiencyFraction } from "./wtwSupplyTemperature";
 import { DEFAULT_FRAME_TYPE, FRAME_TYPE_LABELS_NL, SPACER_LABELS_NL } from "./spacerTable";
 import {
   buildConstructionLossSvg,
@@ -322,7 +324,19 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
           ["Systeemtype", VENTILATION_SYSTEM_LABELS[ventilation.system_type] ?? ventilation.system_type],
           ["Warmteterugwinning", ventilation.has_heat_recovery ? "Ja" : "Nee"],
           ...(ventilation.has_heat_recovery && ventilation.heat_recovery_efficiency != null
-            ? [["WTW rendement (η_hr)", `${(ventilation.heat_recovery_efficiency * 100).toFixed(0)}%`]]
+            ? [
+                ["WTW rendement (η_hr)", `${(ventilation.heat_recovery_efficiency * 100).toFixed(0)}%`],
+                [
+                  "WTW vorstbeveiliging",
+                  FROST_PROTECTION_LABELS[ventilation.frost_protection ?? "unknown"] ?? "Onbekend",
+                ],
+                ventilation.supply_temperature != null
+                  ? ["Toevoertemperatuur (opgegeven)", `${fmt2(ventilation.supply_temperature)} °C`]
+                  : [
+                      "Meetellend deel van het rendement (ISSO 51 bijlage C)",
+                      `${wtwEfficiencyFraction(ventilation.frost_protection, "isso51") * 100}%`,
+                    ],
+              ]
             : []),
         ],
       },

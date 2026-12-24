@@ -175,6 +175,16 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
                             None => "-".into(),
                         },
                     ],
+                    vec![
+                        "Meetellend deel van het rendement".into(),
+                        match (&project.ventilation, project.ventilation.supply_temperature) {
+                            (v, None) if v.has_heat_recovery && v.heat_recovery_efficiency.is_some() => format!(
+                                "{:.0}%",
+                                100.0 * v.frost_protection.map_or(0.75, |f| f.efficiency_fraction())
+                            ),
+                            _ => "-".into(),
+                        },
+                    ],
                 ],
             },
         ],

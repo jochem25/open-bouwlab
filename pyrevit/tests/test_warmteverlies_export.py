@@ -228,6 +228,15 @@ class JsonBuilder(unittest.TestCase):
             self.assertTrue(u"\u00e9\u00e9n" in data.values())
 
 
+class Ventilation(unittest.TestCase):
+    def test_toevoertemperatuur_wordt_niet_verzonnen(self):
+        vent = json_builder.build_project_json(
+            {"has_heat_recovery": True, "heat_recovery_efficiency": 0.8}, []
+        )["ventilation"]
+        self.assertNotIn("supply_temperature", vent)
+        self.assertEqual("unknown", vent["frost_protection"])
+
+
 class Pipeline(unittest.TestCase):
     """Van vlakken tot JSON, met een gevelwand langs twee ruimten."""
 
