@@ -16,7 +16,7 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 - **Geen ontwerp-U-toets tussen twee verwarmde ruimten**: de melding geldt alleen voor vlakken naar buiten, grond, water of een onverwarmde ruimte
 - **Ontwerptemperatuur uit het IFC**: nieuw optioneel `design_temperature_c` en `design_temperature_source` op ruimten. De waarde gaat voor de temperatuur die bij de ruimtefunctie hoort
 - **Maaiveld ten opzichte van peil** in de projectwaarden van de IFC-analyse, in plaats van een hoogte in het IFC. **Vereist een analyse-service die `maaiveld_tov_peil_m` kent**; een oudere geeft een fout
-- **NAA.K.T.-namen met een onbekend kenmerk**: hout, kunststof, metaal en glas vallen terug op een materiaal van de hoofdgroep, zichtbaar als aanname in de checklist. Isolatie, beton en steenachtig blijven open, net als een naam die zichzelf tegenspreekt (`hout_.._dubbel_helder` is een ruit). `hout_hardhout`, `hout_iroko` en `hout_frake` zijn gekoppeld aan tropisch hardhout
+- **NAA.K.T.-namen met een onbekend kenmerk**: hout, kunststof, metaal en glas vallen terug op een materiaal van de hoofdgroep, zichtbaar als aanname in de checklist. Minerale wol, voorgespannen beton, gevelsteen en bitumen krijgen ook een aanname, op de toepassing in de naam. Andere isolatie, beton en steenachtig blijven open, net als een naam die zichzelf tegenspreekt (`hout_.._dubbel_helder` is een ruit). `hout_hardhout`, `hout_iroko` en `hout_frake` zijn gekoppeld aan tropisch hardhout
 - **Herleidbaar naar het model**: optioneel `ifc_global_id` op constructies en openingen; `/import/thermal` geeft per rekenelement de IFC-GlobalIds terug (`element_sources`) en het project bewaart ze
 
 ### 🔄 Gewijzigd

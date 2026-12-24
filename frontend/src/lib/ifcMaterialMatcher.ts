@@ -4,7 +4,7 @@
  * Matching strategy (layered):
  * 1. Exact: normalized name matches material.id or material.name
  * 2. NAA.K.T.: `naam_kenmerk_toepassing` via een vaste tabel (`naaktMaterials.ts`);
- *    bij een onbekend kenmerk soms op de hoofdgroep, dan als "heuristic"
+ *    anders soms op de toepassing of de hoofdgroep, dan als "heuristic"
  * 3. Keyword overlap: tokenize IFC name, match against material keywords[]
  * 4. Heuristic: patroon → een vast material-id
  * 5. Geen koppeling: confidence "none" met een `reason`
@@ -188,7 +188,7 @@ export function matchIfcMaterial(ifcName: string): MaterialMatch {
 
   // Strategy 2: NAA.K.T.-naam. Een herkende vorm valt nooit door naar de score.
   const naakt = lookupNaakt(ifcName);
-  if (naakt.kind === "gekoppeld" || naakt.kind === "hoofdgroep") {
+  if (naakt.kind === "gekoppeld" || naakt.kind === "aanname") {
     const material = getMaterialById(naakt.materialId);
     const confidence = naakt.kind === "gekoppeld" ? "keyword" : "heuristic";
     return material ? { material, confidence, ifcName } : none("onbekend_kenmerk");

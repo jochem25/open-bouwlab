@@ -11,7 +11,7 @@
 - [x] Ventilatie uit IFC, stap 14: ventilatie-import v1 in ifc-ruimtebalans (bron van het schema)
 - [ ] Ventilatie uit IFC, stap 16: `/import/ventilatie` en de proxy (`uitvoer=ventilatie` wordt nu geweigerd); daarna 18-20. Stap 15 en 17 lopen elders
 - [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
-- [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
+- [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep- en toepassing-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
 - [ ] ISSO 53 bij IFC-import (G-8): gebruiksfunctie, personen en debiet per ruimte uit ventilatie-import v1 overnemen. De ISSO 53-kern en normkeuze bestaan; afstemmen met `feat/obl-herstel`
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
 - [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)

@@ -4,8 +4,9 @@
  *
  * Alleen koppelingen die eenduidig zijn staan in {@link NAAKT_TO_MATERIAL}.
  * `ntb` (nog te bepalen) en `generiek` zeggen dat het kenmerk open is: die
- * krijgen nooit een materiaal, net als een kenmerk waarvoor de database
- * meerdere lambda's heeft (baksteen, cellenbeton, minerale wol).
+ * krijgen geen materiaal, net als een kenmerk waarvoor de database meerdere
+ * lambda's heeft (baksteen, cellenbeton). Zegt de toepassing wel genoeg
+ * (gevelsteen, kanaalplaat), dan geldt {@link AANNAMES}.
  */
 
 /** NAAM-woorden (positie 1) uit lijst v2.5. */
@@ -108,6 +109,22 @@ const HOOFDGROEP_TO_MATERIAL: Readonly<Record<string, string>> = {
   metaal: "metaal-staal",
 };
 
+/**
+ * Aannames op `naam_kenmerk_toepassing`, voor de tabel en de open kenmerken.
+ * Eerste treffer telt; zegt de naam niet welke soort, dan de hoge lambda.
+ *  - minerale wol: de database loopt van 0,034 tot 0,040;
+ *  - gevelsteen is een harde steen, "baksteen" alleen blijft open (0,39-1,16);
+ *  - bitumen heeft in de database een lambda, dus `generiek` maakt niet uit.
+ */
+const AANNAMES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^isolatie_minerale-?wol(?:_.*)?plaat/, "isolatie-mineraal-minerale-wol-platen"],
+  [/^isolatie_minerale-?wol(?:_|$)/, "isolatie-mineraal-minerale-wol-dekens"],
+  [/^steenachtig_baksteen_(?:.*_)?gevel(?:bak)?steen/, "metselwerk-baksteen-1800-kg-m"],
+  [/^beton_(?:voorgespannen|prefab)_(?:.*_)?kanaalplaat/, "beton-kanaalplaatvloer"],
+  [/^beton_voorgespannen(?:_|$)/, "beton-beton-gewapend"],
+  [/^bitumen_(?!ntb(?:_|$))./, "folie-overig-bitumen-app"],
+];
+
 /** De rest van de naam spreekt de hoofdgroep tegen (`hout_bi_54mm_dubbel_helder` is een ruit). */
 const SPREEKT_TEGEN = /helder|glas|dubbel|triple|schuim|foam|isolatie|wol(?:_|$)|vezel/;
 
@@ -118,8 +135,8 @@ export type NaaktLookup =
   /** Geen NAA.K.T.-vorm. */
   | { kind: "geen_naakt" }
   | { kind: "gekoppeld"; materialId: string }
-  /** Kenmerk onbekend; materiaal aangenomen op de hoofdgroep. */
-  | { kind: "hoofdgroep"; materialId: string }
+  /** Kenmerk niet eenduidig; aangenomen op de toepassing of de hoofdgroep. */
+  | { kind: "aanname"; materialId: string }
   /** Kenmerk is `ntb`, `generiek` of leeg. */
   | { kind: "te_bepalen" }
   /** Kenmerk ingevuld, maar geen eenduidig databasemateriaal. */
@@ -132,6 +149,8 @@ export function lookupNaakt(ifcName: string): NaaktLookup {
   const naam = segments[0] ?? "";
   if (segments.length < 2 || !NAAKT_NAMEN.has(naam)) return { kind: "geen_naakt" };
 
+  const aanname = AANNAMES.find(([patroon]) => patroon.test(segments.join("_")));
+  if (aanname) return { kind: "aanname", materialId: aanname[1] };
   const kenmerk = segments[1] ?? "";
   if (kenmerk === "" || OPEN_KENMERK.has(kenmerk)) return { kind: "te_bepalen" };
   const materialId = NAAKT_TO_MATERIAL[`${naam}/${kenmerk}`];
@@ -140,6 +159,6 @@ export function lookupNaakt(ifcName: string): NaaktLookup {
   if (withoutPrefix !== lower) return { kind: "geen_naakt" };
   const groepId = HOOFDGROEP_TO_MATERIAL[naam];
   return groepId && !SPREEKT_TEGEN.test(segments.slice(1).join("_"))
-    ? { kind: "hoofdgroep", materialId: groepId }
+    ? { kind: "aanname", materialId: groepId }
     : { kind: "onbekend_kenmerk" };
 }

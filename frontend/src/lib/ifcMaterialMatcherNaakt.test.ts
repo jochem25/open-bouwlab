@@ -43,6 +43,7 @@ const OPEN: ReadonlyArray<readonly [string, NoMatchReason]> = [
   ["hout_ntb_ntb", "te_bepalen"],
   ["ntb_ntb_ntb", "te_bepalen"],
   ["steenachtig_baksteen_generiek", "onbekend_kenmerk"],
+  ["bitumen_ntb_ntb", "te_bepalen"],
   ["beton_cellenbeton_ntb", "onbekend_kenmerk"],
   ["isolatie_bestaatniet_ntb", "onbekend_kenmerk"],
   ["kunststof_ntb_plaat_wit", "te_bepalen"],
@@ -69,7 +70,14 @@ describe("matchIfcMaterial: NAA.K.T. en open namen", () => {
     ["kunststof_epoxyhars_bedekking_gietvloer", "kunststof-polypropyleen-pp"],
     ["hout_wenge_profiel", "hout-tropisch-hardhout"],
     ["metaal_messing_plaat", "metaal-staal"],
-  ])("%s valt terug op de hoofdgroep, als aanname", (naam, id) => {
+    ["steenachtig_baksteen_steen_gevelsteen", "metselwerk-baksteen-1800-kg-m"],
+    ["isolatie_minerale-wol_plaat_spouwplaat", "isolatie-mineraal-minerale-wol-platen"],
+    ["isolatie_minerale-wol_plaat_scheidingswand", "isolatie-mineraal-minerale-wol-platen"],
+    ["isolatie_minerale-wol_deken", "isolatie-mineraal-minerale-wol-dekens"],
+    ["bitumen_generiek_bedekking_dakbaan-2-laags", "folie-overig-bitumen-app"],
+    ["beton_voorgespannen_prefab-element_kanaalplaat", "beton-kanaalplaatvloer"],
+    ["beton_voorgespannen_ligger", "beton-beton-gewapend"],
+  ])("%s krijgt een materiaal, als aanname", (naam, id) => {
     const m = matchIfcMaterial(naam);
     expect(m.material?.id).toBe(id);
     expect(m.confidence).toBe("heuristic");
