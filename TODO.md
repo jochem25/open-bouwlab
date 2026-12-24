@@ -7,7 +7,11 @@
 - [ ] Revit-exporter: temperatuurfactor onverwarmde ruimte wordt niet afgeleid (engine neemt 0,5, export meldt het)
 - [ ] Vabi-import: ontbrekende ontwerptemperatuur wordt stil 20 graden; openingen en oriëntatie niet gekoppeld; V2-import geeft geen waarschuwingen door
 - [ ] Reviewpunten scripts B17 t/m B20 en conventie eenheden B23 (mm in CLAUDE.md, m in project.schema.json)
-- [ ] OBL-4: rapporten, npm/cargo audit, mcp-server
+- [x] OBL-4: rapporten, npm/cargo audit, mcp-server (zie CHANGELOG)
+- [ ] cargo audit, 3 over: lopdf 0.31 (via printpdf 0.7), libsqlite3-sys (rusqlite en sqlx samen ophogen), rsa (staat via sqlx in de lockfile, wordt niet meegebouwd)
+- [ ] Rapport: optelling in de vertrektabel is niet na te rekenen (infiltratie staat er los bij, kwadratische sommatie niet genoemd) - besluit over de opzet nodig (review B9)
+- [ ] Rapport: kop kan onderaan een pagina los van zijn tabel staan; centreren van afbeeldingen werkt niet (openaec-layout); datum in UTC; ongebruikt commando `generate_report_pdf` schrijft naar elk pad
+- [ ] openaec-reports: submodule-pin staat alleen op een feature-branch (review B11)
 - [ ] BENG 2 blijft lager dan het certificaat (-21 % en -73 %): tapwater (geval 2) en PV nog niet verklaard
 - [ ] Interne winst: verlichting (7.28) en tapwaterverliezen (7.29) ontbreken
 - [ ] Uniec-import: regeltype `VERW-AFG_TYPE_RUIM_*` niet vertaald (betekenis code onbekend), dus regeling onbekend

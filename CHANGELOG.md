@@ -39,6 +39,16 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Uniec3-import: geen fout meer bij accenten in id's; forfaitaire q_v10 en bouwjaar komen mee; melding bij onbekende opwekker, tweede installatie of niet-actieve WTW
 - Revit-export (pyRevit): plafonds en verdiepingsvloeren krijgen de ruimte aan de andere kant, λ stond 3,28 keer te hoog, ramen telden bij elke ruimte langs de wand, wanden met een andere U werden samengevoegd. Meldingen over aannames staan in het scherm en in `info.notes`. Nog niet in Revit gedraaid
 
+**Rapport (desktop)**
+- Geen vastloper meer bij accenten of Griekse letters in een tabelcel; tekst na "<" blijft staan en `<br>` geeft een nieuwe regel
+- Paginanummers in de inhoudsopgave kloppen, ook bij lange teksten
+- Transparante logo's en grafieken komen op wit in plaats van zwart; een hoge voetafbeelding en de rapporttitel vallen niet meer over inhoud en logo
+- Tabellen gebruiken de meegegeven kolombreedten; lege colofonregels vervallen
+- PDF kleiner: portiekwoning 2,41 -> 0,99 MB
+
+**Pakketten**
+- cargo audit 33 -> 3 kwetsbaarheden, npm audit frontend en mcp-server 0. MCP-server compileert weer (SDK 1.32, zod 4)
+
 ### 🔄 Gewijzigd
 
 - **Rc-calculator: jaarlijkse vochtbalans rekent met vochtklassen** (NEN-EN-ISO 13788 bijlage A, O-2026-11-23-01). Binnenklimaat in drie modi: type ruimte (stelt een klasse voor), vochtklasse 1 t/m 5, of eigen binnenklimaat (θi + RV constant, het oude gedrag). Standaard: onbekend gebruik = klasse 3. De dampdruk binnen wordt per maand berekend als pi = pe + 1,10·Δp(θe) (Δp lineair van θe ≤ 0 °C naar 0 bij θe ≥ 20 °C), ook bij de keuze van het kritieke vlak. Tabel en rapport tonen pi en p_c (dampdruk op het condensatievlak), de klasse en de Δp-tabel; de Δp-waarden zijn nog te verifiëren tegen de normtekst. Glaser-diagram gelabeld als indicatief (ontwerpcondities θe = -10 °C). Gevolg: bij de standaardinstelling kan de jaarbalans nu condensatie tonen waar hij eerder altijd droog gaf (pi was het hele jaar 1168 Pa)

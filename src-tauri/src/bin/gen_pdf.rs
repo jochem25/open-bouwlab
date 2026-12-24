@@ -104,6 +104,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
         level: 1,
         content: vec![
             Block::Table {
+                column_widths: None,
                 title: Some("Gebouwgegevens".into()),
                 headers: vec!["Parameter".into(), "Waarde".into()],
                 rows: vec![
@@ -139,6 +140,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
             },
             Block::Spacer { height_mm: 6.0 },
             Block::Table {
+                column_widths: None,
                 title: Some("Klimaatgegevens".into()),
                 headers: vec!["Parameter".into(), "Waarde".into()],
                 rows: vec![
@@ -148,6 +150,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
             },
             Block::Spacer { height_mm: 6.0 },
             Block::Table {
+                column_widths: None,
                 title: Some("Ventilatiesysteem".into()),
                 headers: vec!["Parameter".into(), "Waarde".into()],
                 rows: vec![
@@ -194,6 +197,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
         title: "Vertrekken overzicht".into(),
         level: 1,
         content: vec![Block::Table {
+                column_widths: None,
             title: Some("Samenvatting per vertrek".into()),
             headers: vec![
                 "Vertrek".into(),
@@ -223,6 +227,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
                 },
                 Block::Spacer { height_mm: 2.0 },
                 Block::Table {
+                column_widths: None,
                     title: Some("Transmissieverliezen".into()),
                     headers: vec!["Component".into(), "Waarde".into()],
                     rows: vec![
@@ -236,6 +241,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
                 },
                 Block::Spacer { height_mm: 2.0 },
                 Block::Table {
+                column_widths: None,
                     title: Some("Ventilatie & infiltratie".into()),
                     headers: vec!["Component".into(), "Waarde".into()],
                     rows: vec![
@@ -248,6 +254,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
                 },
                 Block::Spacer { height_mm: 2.0 },
                 Block::Table {
+                column_widths: None,
                     title: Some("Opwarmtoeslag & systeemverliezen".into()),
                     headers: vec!["Component".into(), "Waarde".into()],
                     rows: vec![
@@ -259,6 +266,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
                 },
                 Block::Spacer { height_mm: 2.0 },
                 Block::Table {
+                column_widths: None,
                     title: Some("Totaal".into()),
                     headers: vec!["Component".into(), "Waarde".into()],
                     rows: vec![
@@ -320,6 +328,7 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
         level: 1,
         content: vec![
             Block::Table {
+                column_widths: None,
                 title: Some("Totalen".into()),
                 headers: vec!["Component".into(), "Waarde".into()],
                 rows: vec![

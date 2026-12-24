@@ -4,8 +4,8 @@
 //! hands it to openaec-layout's DocTemplate which produces the actual PDF.
 
 use openaec_layout::{
-    A3, A4, DocTemplate, Flowable, Frame, LayoutContext, Mm, PageBreak, PageTemplate, Paragraph,
-    ParagraphStyle, Pt, Rect, Spacer, shared_font_registry,
+    A3, A4, DocTemplate, Flowable, Frame, LayoutContext, Mm, PageBreak, PageTemplate,
+    ParagraphStyle, Pt, Rect, Spacer, SplitResult, shared_font_registry,
 };
 
 use base64::Engine as _;
@@ -14,6 +14,9 @@ use image::GenericImageView;
 use openaec_layout::Color;
 
 use super::blocks::render_block;
+use super::compact::compact;
+use super::images::on_white;
+use super::text::{TextBlock, paragraph};
 use super::brand::{FooterImageData, HeaderImageData, OhsBrand};
 use super::fonts;
 use super::schema::{Block, Orientation, PaperFormat, ReportData, Section, Style};
@@ -46,7 +49,7 @@ pub fn generate_pdf(data: &ReportData) -> Result<Vec<u8>, String> {
         .and_then(|c| c.subtitle.clone())
         .unwrap_or_else(|| "Warmteverliesberekening".into());
 
-    let mut doc = DocTemplate::new(&data.project, registry);
+    let mut doc = DocTemplate::new(&data.project, registry.clone());
 
     let page_size = match (data.format, data.orientation) {
         (PaperFormat::A4, Orientation::Portrait) => A4,
@@ -66,25 +69,6 @@ pub fn generate_pdf(data: &ReportData) -> Result<Vec<u8>, String> {
     // silently produces nonsense: e.g. `842pt − 48` = 794pt instead of
     // 706pt, leaving the frame ~30mm too tall and content spilling onto
     // the running footer. Convert via `.into()` first.
-    // Margins (mm) — defaults match the original layout (15 / 20 / 28).
-    // Per-project style override clamps to a sensible range so a typo
-    // can't produce a frame that's negative-sized or runs off-page.
-    let style_default = Style::default();
-    let style = data.style.as_ref().unwrap_or(&style_default);
-    let top_mm = style.margin_top_mm.unwrap_or(20.0).clamp(5.0, 80.0);
-    let bottom_mm = style.margin_bottom_mm.unwrap_or(28.0).clamp(5.0, 80.0);
-    let h_mm = style.margin_horizontal_mm.unwrap_or(15.0).clamp(5.0, 80.0);
-
-    let frame_x: Pt = Mm(h_mm).into();
-    let frame_y: Pt = Mm(top_mm).into();
-    let h_margin: Pt = Mm(h_mm * 2.0).into();
-    let v_margin: Pt = Mm(top_mm + bottom_mm).into();
-    let frame_w = Pt(page_size.width.0 - h_margin.0);
-    let frame_h = Pt(page_size.height.0 - v_margin.0);
-    let frame = Frame::new(Rect::new(frame_x, frame_y, frame_w, frame_h));
-
-    let backcover_present = data.backcover.as_ref().map(|b| b.enabled).unwrap_or(false);
-
     // Decode optional footer + header images once so each page-callback
     // invocation can re-use the same bytes + intrinsic pixel dimensions
     // for aspect-correct scaling. Failure (invalid base64 or unsupported
@@ -99,6 +83,31 @@ pub fn generate_pdf(data: &ReportData) -> Result<Vec<u8>, String> {
             }
         },
     );
+
+    // Margins (mm) — defaults match the original layout (15 / 20 / 28).
+    // Per-project style override clamps to a sensible range so a typo
+    // can't produce a frame that's negative-sized or runs off-page.
+    let style_default = Style::default();
+    let style = data.style.as_ref().unwrap_or(&style_default);
+    let top_mm = style.margin_top_mm.unwrap_or(20.0).clamp(5.0, 80.0);
+    let mut bottom_mm = style.margin_bottom_mm.unwrap_or(28.0).clamp(5.0, 80.0);
+    // Een hoge footer-afbeelding duwt de inhoud omhoog in plaats van eroverheen
+    // te vallen.
+    if let Some(img) = &footer_image {
+        bottom_mm = bottom_mm.max(img.reserved_height_mm(page_size.width));
+    }
+    let h_mm = style.margin_horizontal_mm.unwrap_or(15.0).clamp(5.0, 80.0);
+
+    let frame_x: Pt = Mm(h_mm).into();
+    let frame_y: Pt = Mm(top_mm).into();
+    let h_margin: Pt = Mm(h_mm * 2.0).into();
+    let v_margin: Pt = Mm(top_mm + bottom_mm).into();
+    let frame_w = Pt(page_size.width.0 - h_margin.0);
+    let frame_h = Pt(page_size.height.0 - v_margin.0);
+    let frame = Frame::new(Rect::new(frame_x, frame_y, frame_w, frame_h));
+
+    let backcover_present = data.backcover.as_ref().map(|b| b.enabled).unwrap_or(false);
+
     let header_image = data.header.as_ref().and_then(|h| h.image.as_ref()).and_then(
         |img| match decode_footer_image(&img.data) {
             Ok(d) => Some(HeaderImageData {
@@ -154,11 +163,9 @@ pub fn generate_pdf(data: &ReportData) -> Result<Vec<u8>, String> {
     let (flowables_v1, section_heading_indices) =
         build_flowables(data, &brand, Some(&estimated_pages));
 
-    // Build a fresh LayoutContext for simulation (same font registry as
-    // the real render — that's also why we register fonts above).
-    let sim_ctx = LayoutContext {
-        fonts: shared_font_registry(),
-    };
+    // Zelfde fonts als het echte rapport: met een lege registry telt elke
+    // alinea als een regel en lopen de paginanummers achter.
+    let sim_ctx = LayoutContext { fonts: registry.clone() };
     let real_pages = simulate_pages(flowables_v1, frame_w, frame_h, &sim_ctx);
 
     // Map section-heading flowable indices → page numbers
@@ -175,6 +182,7 @@ pub fn generate_pdf(data: &ReportData) -> Result<Vec<u8>, String> {
     let (flowables_v2, _) = build_flowables(data, &brand, Some(&section_pages));
 
     doc.build_to_bytes(flowables_v2)
+        .map(compact)
         .map_err(|e| format!("PDF build failed: {e}"))
 }
 
@@ -251,56 +259,57 @@ fn build_flowables(
     (flowables, section_heading_indices)
 }
 
-/// Simulate the page-layout of the flowable stream to determine which
-/// page each flowable lands on. Uses the same Flowable::wrap() calls as
-/// the real layout engine so the result is page-accurate.
+/// Bepaal op welke pagina elk onderdeel begint.
 ///
-/// Returns a Vec<usize> with one entry per input flowable: the 1-based
-/// page index where that flowable's draw call starts.
-///
-/// Page-break logic mirrors openaec-layout's layout_pages:
-/// - PageBreak flowable → next page
-/// - If wrap-height > remaining space (and cursor_y > 0) → next page
-/// - Tall flowables that overshoot frame_h roll into subsequent pages
+/// Volgt `DocTemplate::layout_pages`, inclusief het splitsen van alinea's en
+/// tabellen; anders loopt de inhoudsopgave uit de pas met het rapport.
+/// Geeft per onderdeel het paginanummer (vanaf 1).
 fn simulate_pages(
     mut flowables: Vec<Box<dyn Flowable>>,
     inner_w: Pt,
     inner_h: Pt,
     ctx: &LayoutContext,
 ) -> Vec<usize> {
-    let mut pages: Vec<usize> = Vec::with_capacity(flowables.len());
-    let mut current_page: usize = 1;
-    let mut cursor_y: f32 = 0.0;
+    let mut starts: Vec<Option<usize>> = vec![None; flowables.len()];
+    let mut page = 1;
+    let mut cursor = 0.0_f32;
+    let mut idx = 0;
 
-    for f in flowables.iter_mut() {
-        if f.is_page_break() {
-            pages.push(current_page);
-            current_page += 1;
-            cursor_y = 0.0;
+    while idx < flowables.len() {
+        if flowables[idx].is_page_break() {
+            starts[idx].get_or_insert(page);
+            page += 1;
+            cursor = 0.0;
+            idx += 1;
             continue;
         }
 
-        let remaining = Pt((inner_h.0 - cursor_y).max(0.0));
-        let size = f.wrap(inner_w, remaining, ctx);
-
-        // Doesn't fit + not at top of page → advance page first
-        if size.height.0 > remaining.0 && cursor_y > 0.0 {
-            current_page += 1;
-            cursor_y = 0.0;
+        let remaining = Pt(inner_h.0 - cursor);
+        let height = flowables[idx].wrap(inner_w, remaining, ctx).height.0;
+        if height <= remaining.0 {
+            starts[idx].get_or_insert(page);
+            cursor += height;
+            idx += 1;
+            continue;
         }
 
-        pages.push(current_page);
-        cursor_y += size.height.0;
-
-        // Tall flowables that span multiple pages — advance the page
-        // counter so subsequent flowables land on the right page.
-        while cursor_y > inner_h.0 {
-            current_page += 1;
-            cursor_y -= inner_h.0;
+        match flowables[idx].split(inner_w, remaining, ctx) {
+            SplitResult::Split(_, rest) => {
+                starts[idx].get_or_insert(page);
+                flowables[idx] = rest;
+            }
+            // Bovenaan een lege pagina wordt ook een te hoog onderdeel getekend
+            _ if cursor == 0.0 => {
+                starts[idx].get_or_insert(page);
+                idx += 1;
+            }
+            _ => {}
         }
+        page += 1;
+        cursor = 0.0;
     }
 
-    pages
+    starts.into_iter().map(|p| p.unwrap_or(page)).collect()
 }
 
 /// Parse a hex color string ("0F766E" or "#0F766E") into an openaec-layout
@@ -323,6 +332,7 @@ fn decode_footer_image(b64: &str) -> Result<FooterImageData, String> {
     let bytes = BASE64_STANDARD
         .decode(b64)
         .map_err(|e| format!("base64 decode: {e}"))?;
+    let bytes = on_white(bytes);
     let img =
         image::load_from_memory(&bytes).map_err(|e| format!("image decode: {e}"))?;
     let (w, h) = img.dimensions();
@@ -441,7 +451,7 @@ fn estimate_block_height(block: &Block) -> f32 {
     }
 }
 
-fn make_section_heading(title: &str, level: u32) -> Paragraph {
+fn make_section_heading(title: &str, level: u32) -> TextBlock {
     let mut style = ParagraphStyle::default();
     style.bold = true;
     let (size, leading) = match level {
@@ -453,5 +463,5 @@ fn make_section_heading(title: &str, level: u32) -> Paragraph {
     style.leading = Pt(leading);
     style.space_before = Pt(4.0);
     style.space_after = Pt(2.0);
-    Paragraph::new(title.to_string(), style)
+    paragraph(title, style)
 }
