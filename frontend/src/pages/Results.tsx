@@ -27,6 +27,8 @@ import type { Project, ProjectResult } from "../types";
 import type { Isso53ProjectResult } from "../types/isso53Result";
 import type { Isso53RoomState } from "../types/projectV2";
 import {
+  hasNaturalSupply,
+  NATURAL_SUPPLY_NOTE,
   isso53DonutSegments,
   isso53DonutSummary,
   isso53StackedBarRooms,
