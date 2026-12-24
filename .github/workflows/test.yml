@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, feat/obl-herstel]
   pull_request:
+  # Testpoort van deploy.yml
+  workflow_call:
 
 # Verouderde runs op dezelfde branch/PR annuleren zodra een nieuwe start.
 concurrency:
