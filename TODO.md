@@ -2,7 +2,11 @@
 
 ## Herstel na review: rekenfouten (2026-12-24, branch `feat/obl-herstel`, O-2026-12-24-05)
 - [x] OBL-1: ISSO 51, ISSO 53, BENG, Rc-calculator, invoer en opslag (zie CHANGELOG)
-- [ ] OBL-2: Revit-exporter, Vabi-import en Uniec-import
+- [x] OBL-2: Revit-exporter, Vabi-import en Uniec-import (zie CHANGELOG)
+- [ ] Revit-exporter in Revit proberen op een echt model en naast de ruimtestaat leggen (alleen met nagebootste API getest)
+- [ ] Revit-exporter: temperatuurfactor onverwarmde ruimte wordt niet afgeleid (engine neemt 0,5, export meldt het)
+- [ ] Vabi-import: ontbrekende ontwerptemperatuur wordt stil 20 graden; openingen en oriëntatie niet gekoppeld; V2-import geeft geen waarschuwingen door
+- [ ] Reviewpunten scripts B17 t/m B20 en conventie eenheden B23 (mm in CLAUDE.md, m in project.schema.json)
 - [ ] OBL-4: rapporten, npm/cargo audit, mcp-server
 - [ ] BENG 2 blijft lager dan het certificaat (-21 % en -73 %): tapwater (geval 2) en PV nog niet verklaard
 - [ ] Interne winst: verlichting (7.28) en tapwaterverliezen (7.29) ontbreken
