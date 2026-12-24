@@ -31,6 +31,7 @@ import type {
 } from "../components/modeller/types";
 import type { UnderlayImage } from "../components/modeller/modellerStore";
 import { useModellerStore } from "../components/modeller/modellerStore";
+import type { BengEnvelope } from "../lib/ifcenergy";
 import type { IfcImportOrigin } from "../types/ifcImport";
 import { detectNormFromProject, stripIfcAnalyse, useProjectStore } from "./projectStore";
 import { useSaveStatusStore } from "./saveStatusStore";
@@ -97,6 +98,9 @@ interface ProjectSnapshot {
   hasConflict?: boolean;
   /** IFC-import-herkomst per tab (optioneel voor legacy snapshots). */
   ifcImport?: IfcImportOrigin | null;
+  /** BENG-invoer per tab (optioneel voor legacy snapshots). */
+  beng?: BengEnvelope;
+  resultStale?: boolean;
   /** Undo-stack (max 50 entries, gehandhaafd per tab). */
   past: ProjectHistoryEntry[];
   /** Redo-stack (gewist bij elke nieuwe edit). */
@@ -172,6 +176,10 @@ function captureSnapshot(): DocumentSnapshot {
     serverUpdatedAt: string | null;
     hasConflict: boolean;
     ifcImport: IfcImportOrigin | null;
+    energy: BengEnvelope["energy"];
+    bengGeometry: BengEnvelope["bengGeometry"];
+    uniecReference: BengEnvelope["uniecReference"];
+    resultStale: boolean;
     _past: ProjectHistoryEntry[];
     _future: ProjectHistoryEntry[];
   };
@@ -204,6 +212,12 @@ function captureSnapshot(): DocumentSnapshot {
       serverUpdatedAt: ps.serverUpdatedAt,
       hasConflict: ps.hasConflict,
       ifcImport: ps.ifcImport ?? null,
+      beng: {
+        energy: ps.energy,
+        bengGeometry: ps.bengGeometry,
+        uniecReference: ps.uniecReference,
+      },
+      resultStale: ps.resultStale,
       past: ps._past ?? [],
       future: ps._future ?? [],
     },
@@ -246,6 +260,10 @@ function loadSnapshot(snap: DocumentSnapshot): void {
     ventilation: snap.project.ventilation ?? { terminals: [], rooms: {} },
     // IFC-import-herkomst per tab herstellen (legacy snapshot: geen herkomst).
     ifcImport: snap.project.ifcImport ?? null,
+    energy: snap.project.beng?.energy ?? null,
+    bengGeometry: snap.project.beng?.bengGeometry ?? null,
+    uniecReference: snap.project.beng?.uniecReference ?? null,
+    resultStale: snap.project.resultStale ?? false,
     // Per-tab server-binding herstellen i.p.v. kaal resetten: de auto-save
     // van deze tab moet naar zíjn serverproject schrijven. Een stale
     // debounce-timer van de vórige tab valt nu in de race-guard van

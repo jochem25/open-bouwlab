@@ -15,6 +15,7 @@ import type {
 } from "../types";
 import type { Isso53ProjectResult } from "../types/isso53Result";
 import type { EnergyInput } from "../types/beng";
+import type { BengEnvelope } from "../lib/ifcenergy";
 import type { IfcImportOrigin } from "../types/ifcImport";
 import type { BengGeometry } from "../types/bengGeometry";
 import type { Uniec3CertifiedResults } from "../types/uniec";
@@ -154,7 +155,7 @@ interface ProjectStore {
   /**
    * NTA 8800 / BENG installatie-invoerblok (`ProjectV2::energy`). Additief op
    * het project en alleen door de BENG-tab gebruikt; `null` = nog niets
-   * ingevuld. Wordt gepersisteerd (localStorage) maar reist nog NIET mee in de
+   * ingevuld. Wordt gepersisteerd (localStorage) maar reist mee in de
    * server-/`.ifcenergy`-envelope (F4c). Bij projectwissel/-reset teruggezet
    * naar `null` zodat installatie-invoer niet naar een ander project lekt.
    */
@@ -163,8 +164,8 @@ interface ProjectStore {
    * NTA 8800 / BENG gevel-georiënteerde geometrie-invoerblok
    * (`ProjectV2::beng_geometry`, F6). Additief op het project en alleen door de
    * BENG-tab gebruikt; `null` = nog niets ingevuld. Zelfde levensloop als
-   * {@link ProjectStore.energy}: gepersisteerd (localStorage), reist nog NIET
-   * mee in de server-/`.ifcenergy`-envelope, en wordt bij projectwissel/-reset
+   * {@link ProjectStore.energy}: gepersisteerd (localStorage), reist mee
+   * in de server-/`.ifcenergy`-envelope, en wordt bij projectwissel/-reset
    * teruggezet naar `null` zodat gevel-invoer niet naar een ander project lekt.
    */
   bengGeometry: BengGeometry | null;
@@ -174,7 +175,7 @@ interface ProjectStore {
    * gebruikt op de BENG-resultatenpagina voor het vergelijkings-paneel (onze
    * `compute_beng` naast de certified Uniec-waarden). `null` = geen import
    * actief. Zelfde levensloop als {@link ProjectStore.energy}: gepersisteerd
-   * (localStorage), reist nog NIET mee in de server-/`.ifcenergy`-envelope, en
+   * (localStorage), reist mee in de server-/`.ifcenergy`-envelope, en
    * wordt bij projectwissel/-reset teruggezet naar `null` zodat de referentie
    * niet naar een ander project lekt.
    */
@@ -191,6 +192,12 @@ interface ProjectStore {
    * consumers discrimineren op `norm`, niet op het result-shape zelf.
    */
   result: ProjectResult | Isso53ProjectResult | null;
+  /**
+   * De rekeninvoer is gewijzigd na de berekening van `result`. Los van
+   * `isDirty` (niet opgeslagen): een geslaagde save maakt een oud resultaat
+   * niet weer geldig.
+   */
+  resultStale: boolean;
   /** Error message from last calculation attempt. */
   error: string | null;
   /** Whether a calculation is in progress. */
@@ -342,6 +349,7 @@ interface ProjectStore {
       ventilation?: VentilationState;
       /** IFC-import-herkomst (+ analyse) uit de envelope. Afwezig -> `null`. */
       ifcImport?: IfcImportOrigin;
+      beng?: BengEnvelope;
     },
   ) => void;
   /**
@@ -400,6 +408,8 @@ interface ProjectStore {
       sharedExtra?: SharedExtra;
       ventilation?: VentilationState;
       ifcImport?: IfcImportOrigin;
+      beng?: BengEnvelope;
+      resultStale?: boolean;
     },
   ) => void;
   /** Update the server timestamp after a successful save. */
@@ -504,6 +514,7 @@ export const useProjectStore = create<ProjectStore>()(
       uniecReference: null,
       ifcImport: null,
       result: null,
+      resultStale: false,
       error: null,
       isCalculating: false,
       isDirty: true,
@@ -804,14 +815,14 @@ export const useProjectStore = create<ProjectStore>()(
                     : {}),
                 }
               : { terminals: [], rooms: {} },
-            // BENG-invoer reist (nog) niet mee in de envelope → altijd leeg bij
-            // een projectwissel; geen lek naar het volgende project.
-            energy: null,
-            bengGeometry: null,
-            uniecReference: null,
+            // Zonder BENG-sidecar leeg: geen lek van het vorige project.
+            energy: opts?.beng?.energy ?? null,
+            bengGeometry: opts?.beng?.bengGeometry ?? null,
+            uniecReference: opts?.beng?.uniecReference ?? null,
             ifcImport: opts?.ifcImport ?? null,
             isDirty: true,
             result: null,
+            resultStale: false,
             error: null,
             activeProjectId: null,
             serverUpdatedAt: null,
@@ -899,13 +910,13 @@ export const useProjectStore = create<ProjectStore>()(
                   : {}),
               }
             : { terminals: [], rooms: {} },
-          // BENG-invoer zit nog niet in de server-envelope → leeg bij load.
-          energy: null,
-          bengGeometry: null,
-          uniecReference: null,
+          energy: opts?.beng?.energy ?? null,
+          bengGeometry: opts?.beng?.bengGeometry ?? null,
+          uniecReference: opts?.beng?.uniecReference ?? null,
           ifcImport: opts?.ifcImport ?? null,
           activeProjectId: id,
           result,
+          resultStale: result !== null && opts?.resultStale === true,
           isDirty: false,
           error: null,
           isCalculating: false,
@@ -919,6 +930,7 @@ export const useProjectStore = create<ProjectStore>()(
       setResult: (result, runEpoch) =>
         set((state) => ({
           result,
+          resultStale: runEpoch !== undefined && runEpoch !== projectInputEpoch,
           // Stale-guard: is de calc-input gewijzigd sinds de run startte
           // (epoch-mismatch), dan blijft de dirty-vlag staan zodat
           // auto-save en de "resultaat verouderd"-hints blijven werken.
@@ -958,6 +970,7 @@ export const useProjectStore = create<ProjectStore>()(
           uniecReference: null,
           ifcImport: null,
           result: null,
+          resultStale: false,
           error: null,
           isCalculating: false,
           isDirty: true,
@@ -1318,6 +1331,7 @@ export function partializeProjectStore(state: ProjectStore) {
     // `analyse` (complete thermal.json, enkele MB) blijft buiten localStorage.
     ifcImport: stripIfcAnalyse(state.ifcImport),
     result: state.result,
+    resultStale: state.resultStale,
     isDirty: state.isDirty,
     activeProjectId: state.activeProjectId,
     serverUpdatedAt: state.serverUpdatedAt,
@@ -1400,6 +1414,7 @@ export function mergePersistedProjectStore(
       (persisted as Partial<ProjectStore>)?.activeProjectId ?? null,
     serverUpdatedAt:
       (persisted as Partial<ProjectStore>)?.serverUpdatedAt ?? null,
+    resultStale: (persisted as Partial<ProjectStore>)?.resultStale ?? false,
     hasConflict: false,
     isCalculating: false,
     error: null,
@@ -1429,11 +1444,42 @@ useProjectStore.subscribe((state, prev) => {
     state.norm !== prev.norm ||
     state.isso53Building !== prev.isso53Building ||
     state.isso53Rooms !== prev.isso53Rooms ||
-    state.ventilation !== prev.ventilation
+    state.ventilation !== prev.ventilation ||
+    state.energy !== prev.energy ||
+    state.bengGeometry !== prev.bengGeometry ||
+    state.uniecReference !== prev.uniecReference
   ) {
     projectInputEpoch += 1;
+    // Alleen markeren als het resultaat zelf bleef staan: bij laden en
+    // tab-wissel komen project en resultaat samen binnen.
+    if (
+      state.result !== null &&
+      state.result === prev.result &&
+      !state.resultStale &&
+      calcInputChanged(state, prev)
+    ) {
+      useProjectStore.setState({ resultStale: true });
+    }
   }
 });
+
+/** Raakt de wijziging de rekeninvoer? Projectgegevens (`info`) tellen niet mee. */
+function calcInputChanged(state: ProjectStore, prev: ProjectStore): boolean {
+  if (
+    state.norm !== prev.norm ||
+    state.sharedExtra !== prev.sharedExtra ||
+    state.isso53Building !== prev.isso53Building ||
+    state.isso53Rooms !== prev.isso53Rooms
+  ) {
+    return true;
+  }
+  const keys = new Set([
+    ...Object.keys(state.project),
+    ...Object.keys(prev.project),
+  ]) as Set<keyof Project>;
+  keys.delete("info");
+  return [...keys].some((k) => state.project[k] !== prev.project[k]);
+}
 
 /** Huidige calc-input epoch — zie {@link ProjectStore.setResult}. */
 export function getProjectInputEpoch(): number {

@@ -48,6 +48,7 @@
   "calculationFailed": "Calculation failed",
   "reportGenerated": "Report generated",
   "reportFailed": "Report generation failed",
+  "resultStale": "The input changed after the last calculation. This result is outdated; recalculate before generating a report.",
   "projectExported": "Project exported",
   "saveStatus": {
     "saved": "Project saved",
@@ -523,6 +524,12 @@
       "uG": "U_g — glazing [W/(m²·K)]",
       "uF": "U_f — frame [W/(m²·K)]",
       "spacer": "Edge spacer",
+      "frameType": "Frame material (for Ψ_g)",
+      "frameTypes": {
+        "wood_pvc": "Wood or PVC",
+        "metal_thermal_break": "Metal with thermal break",
+        "metal_no_break": "Metal without thermal break"
+      },
       "psiG": "Ψ_g [W/(m·K)]",
       "profileCatalog": "Frame system",
       "glazingCatalog": "Glazing build-up"

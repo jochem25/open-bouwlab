@@ -35,7 +35,7 @@ import {
   validateProjectResult,
   type ProjectEnvelope,
 } from "./importExport";
-import { useProjectStore } from "../store/projectStore";
+import { getProjectInputEpoch, useProjectStore } from "../store/projectStore";
 import { useSaveStatusStore } from "../store/saveStatusStore";
 import type { ProjectResponse, ProjectResult } from "../types";
 
@@ -99,6 +99,9 @@ export async function saveExistingServerProject(
   }
   const status = useSaveStatusStore.getState();
   status.setSaving();
+  // Epoch van de verstuurde invoer: wat de gebruiker tijdens de PUT nog
+  // wijzigt staat niet op de server en moet dus "niet opgeslagen" blijven.
+  const sentEpoch = getProjectInputEpoch();
   try {
     const response = await apiUpdateProject(id, {
       name: state.project.info.name || undefined,
@@ -107,7 +110,10 @@ export async function saveExistingServerProject(
     });
     useProjectStore.setState((prev) =>
       prev.activeProjectId === id
-        ? { isDirty: false, serverUpdatedAt: response.updated_at }
+        ? {
+            isDirty: getProjectInputEpoch() === sentEpoch ? false : prev.isDirty,
+            serverUpdatedAt: response.updated_at,
+          }
         : {},
     );
     useSaveStatusStore.getState().setSaved();
@@ -135,8 +141,12 @@ export async function saveNewServerProject(
   const status = useSaveStatusStore.getState();
   status.setSaving();
   try {
+    const sentEpoch = getProjectInputEpoch();
     const response = await apiCreateProject(name, buildServerProjectData());
-    useProjectStore.setState({ activeProjectId: response.id, isDirty: false });
+    useProjectStore.setState((prev) => ({
+      activeProjectId: response.id,
+      isDirty: getProjectInputEpoch() === sentEpoch ? false : prev.isDirty,
+    }));
     useSaveStatusStore.getState().setSaved();
     return response;
   } catch (err) {
@@ -192,6 +202,8 @@ export function applyServerProjectResponse(
       sharedExtra: imported.sharedExtra,
       ventilation: imported.ventilation,
       ifcImport: imported.ifcImport,
+      beng: imported.beng,
+      resultStale: imported.resultStale,
     },
   );
 

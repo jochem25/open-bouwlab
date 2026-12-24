@@ -48,6 +48,7 @@
   "calculationFailed": "Berekening mislukt",
   "reportGenerated": "Rapport gegenereerd",
   "reportFailed": "Rapport genereren mislukt",
+  "resultStale": "De invoer is gewijzigd na de laatste berekening. Deze uitkomst is verouderd; bereken opnieuw voordat je een rapport maakt.",
   "projectExported": "Project geexporteerd",
   "saveStatus": {
     "saved": "Project opgeslagen",
@@ -523,6 +524,12 @@
       "uG": "U_g — glas [W/(m²·K)]",
       "uF": "U_f — profiel [W/(m²·K)]",
       "spacer": "Randafstandhouder",
+      "frameType": "Kozijnmateriaal (voor Ψ_g)",
+      "frameTypes": {
+        "wood_pvc": "Hout of kunststof",
+        "metal_thermal_break": "Metaal, thermisch onderbroken",
+        "metal_no_break": "Metaal, niet onderbroken"
+      },
       "psiG": "Ψ_g [W/(m·K)]",
       "profileCatalog": "Profielsysteem",
       "glazingCatalog": "Glasopbouw"

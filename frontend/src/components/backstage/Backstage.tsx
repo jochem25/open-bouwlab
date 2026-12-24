@@ -13,7 +13,7 @@ import {
 import {
   openProjectFile,
   exportIfcEnergy,
-  extractAndLinkConstructions,
+  applyImportedProject,
 } from "../../lib/importExport";
 import { useProjectStore } from "../../store/projectStore";
 import { useToastStore } from "../../store/toastStore";
@@ -272,19 +272,8 @@ export default function Backstage({
             selected.split(/[\\/]/).pop() ||
             "Lokaal bestand",
         );
-        extractAndLinkConstructions(imported.project);
-        setProject(imported.project, {
-          norm: imported.norm,
-          isso53Building: imported.isso53?.building,
-          isso53Rooms: imported.isso53?.rooms,
-          sharedExtra: imported.sharedExtra,
-          ventilation: imported.ventilation,
-          ifcImport: imported.ifcImport,
-        });
+        applyImportedProject(imported);
         useProjectStore.getState().setCurrentLocalPath(selected);
-        if (imported.result) {
-          useProjectStore.getState().setResult(imported.result);
-        }
         const fileName = selected.split(/[\\/]/).pop() ?? "project.ifcenergy";
         useRecentFilesStore.getState().push({
           name: imported.project.info.name || fileName,
@@ -326,18 +315,7 @@ export default function Backstage({
         }
 
         // Regular project import
-        extractAndLinkConstructions(imported.project);
-        setProject(imported.project, {
-          norm: imported.norm,
-          isso53Building: imported.isso53?.building,
-          isso53Rooms: imported.isso53?.rooms,
-          sharedExtra: imported.sharedExtra,
-          ventilation: imported.ventilation,
-          ifcImport: imported.ifcImport,
-        });
-        if (imported.result) {
-          useProjectStore.getState().setResult(imported.result);
-        }
+        applyImportedProject(imported);
         // Track in recent files (file-input has no absolute path in browser,
         // so we record just the file name + project name).
         useRecentFilesStore.getState().push({
@@ -379,19 +357,8 @@ export default function Backstage({
             );
             return;
           }
-          extractAndLinkConstructions(imported.project);
-          setProject(imported.project, {
-            norm: imported.norm,
-            isso53Building: imported.isso53?.building,
-            isso53Rooms: imported.isso53?.rooms,
-            sharedExtra: imported.sharedExtra,
-            ventilation: imported.ventilation,
-            ifcImport: imported.ifcImport,
-          });
+          applyImportedProject(imported);
           useProjectStore.getState().setCurrentLocalPath(entry.path);
-          if (imported.result) {
-            useProjectStore.getState().setResult(imported.result);
-          }
           useRecentFilesStore.getState().push({
             name: imported.project.info.name || entry.fileName,
             fileName: entry.fileName,
