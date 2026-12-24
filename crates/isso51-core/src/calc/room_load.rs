@@ -432,6 +432,30 @@ pub fn calculate_room(
     })
 }
 
+/// `Φ_T,ib` van een vertrek met de `c_z` van de schilberekening (tabel 2.15),
+/// voor de gebouwsom in formule 3.11.
+pub fn neighbor_loss_shell(
+    room: &Room,
+    all_rooms: &[Room],
+    building: &Building,
+    climate: &DesignConditions,
+) -> f64 {
+    let theta_i = room.design_temperature();
+    let dt = tables::temperature::delta_theta(room.heating_system);
+    let h_t = transmission::calculate_all_h_t(
+        &room.constructions,
+        all_rooms,
+        theta_i,
+        climate.theta_e,
+        climate.theta_b_residential,
+        climate.theta_water,
+        building.security_class.c_z_shell(building.building_type),
+        dt.delta_1 * height_factor(room.height),
+        dt.delta_2,
+    );
+    h_t.h_t_ib * (theta_i - climate.theta_e)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

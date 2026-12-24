@@ -22,6 +22,11 @@
 - [ ] Alcoholgebruik (Bbl art. 4.122 lid 6, 3,8 dm³/s per m²) zit niet in de ventilatiebalans
 - [ ] Rapport: kop kan onderaan een pagina los van zijn tabel staan; centreren van afbeeldingen werkt niet (openaec-layout); datum in UTC; ongebruikt commando `generate_report_pdf` schrijft naar elk pad
 - [ ] openaec-reports: submodule-pin staat alleen op een feature-branch (review B11)
+- [ ] ISSO 51, besluit nodig: met de standaard `vabi_compat` telt het verlies via onverwarmde ruimten (Φ_T,iae) niet mee in het aansluitvermogen; formule 3.10 telt het wel mee (`norm_strict`)
+- [ ] ISSO 51: c_z voor gestapelde bouw op gebouwniveau is 0,67; een tussengelegen appartement mag 0,50 (tabel 2.15), ligging is geen invoer
+- [ ] Revit-export: een deel zonder ruimte erachter onder 25 % van een vlak gaat zonder melding naar de buurruimte (`room_probe.py`)
+- [ ] BENG utiliteit (review 24-12): zonder gebruiksfunctie per zone rekenen zorg en bijeenkomst stil als "overig" (tabel 7.2/7.3); aantal woningen in een woongebouw is geen invoer (formule 7.21-7.24); interne warmtelast is gemiddeld over de zones (formule 7.26/7.27)
+- [ ] BENG: Δθ_hydr = 0 geldt ook bij lokale verwarming (tabel 9.3 voetnoot a), nu alleen bij luchtverwarming
 - [ ] BENG 2 blijft lager dan het certificaat (-21 % en -73 %): tapwater (geval 2) en PV nog niet verklaard
 - [ ] Interne winst: verlichting (7.28) en tapwaterverliezen (7.29) ontbreken
 - [ ] Uniec-import: regeltype `VERW-AFG_TYPE_RUIM_*` niet vertaald (betekenis code onbekend), dus regeling onbekend

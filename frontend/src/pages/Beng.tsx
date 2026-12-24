@@ -61,6 +61,7 @@ import {
   INPUT_CLASS,
   LabeledField,
   NumberField,
+  RequiredNumberField,
   SelectField,
 } from "../components/beng/fields";
 import { BengGeometryEditor } from "../components/beng/BengGeometryEditor";
@@ -791,13 +792,13 @@ export function Beng() {
               {dwtw && (
                 <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <NumberField
+                  <RequiredNumberField
                     label={t("beng.dhw.dwtwEff", "DWTW-rendement η")}
                     unit="0..1"
                     value={dwtw.efficiency}
                     onChange={(v) =>
                       patchDhw({
-                        dwtw: { ...dwtw, efficiency: v ?? 0 },
+                        dwtw: { ...dwtw, efficiency: v },
                       })
                     }
                     hint="Verklaring of forfait: 0,40 verticaal, 0,20 horizontaal"
@@ -950,39 +951,39 @@ export function Beng() {
                 className="space-y-2 rounded-md border border-[var(--oaec-border-subtle)] p-3"
               >
                 <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
-                <NumberField
+                <RequiredNumberField
                   label={t("beng.pv.kwp", "Piekvermogen")}
                   unit="kWp"
                   value={field.peak_power_kwp}
                   onChange={(v) =>
                     setPv(
                       pv.map((p, i) =>
-                        i === idx ? { ...p, peak_power_kwp: v ?? 0 } : p,
+                        i === idx ? { ...p, peak_power_kwp: v } : p,
                       ),
                     )
                   }
                 />
-                <NumberField
+                <RequiredNumberField
                   label={t("beng.pv.azimuth", "Azimut")}
                   unit="°"
                   value={field.azimuth_degrees}
                   onChange={(v) =>
                     setPv(
                       pv.map((p, i) =>
-                        i === idx ? { ...p, azimuth_degrees: v ?? 0 } : p,
+                        i === idx ? { ...p, azimuth_degrees: v } : p,
                       ),
                     )
                   }
                   hint="0=N, 90=O, 180=Z, 270=W"
                 />
-                <NumberField
+                <RequiredNumberField
                   label={t("beng.pv.tilt", "Helling")}
                   unit="°"
                   value={field.tilt_degrees}
                   onChange={(v) =>
                     setPv(
                       pv.map((p, i) =>
-                        i === idx ? { ...p, tilt_degrees: v ?? 0 } : p,
+                        i === idx ? { ...p, tilt_degrees: v } : p,
                       ),
                     )
                   }
@@ -1074,7 +1075,7 @@ export function Beng() {
               />
               <SelectField
                 label={t("beng.bacs.managementClass", "Klasse energiemanagement")}
-                value={automation.energy_management_class ?? automation.bacs_class}
+                value={automation.energy_management_class ?? "D"}
                 options={BACS_CLASSES}
                 onChange={(v) =>
                   updateEnergy({

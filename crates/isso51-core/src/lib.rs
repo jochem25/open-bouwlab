@@ -155,9 +155,22 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
         room_results.push(room_result);
     }
 
+    // Gebouwniveau gebruikt c_z uit tabel 2.15, de vertrekken uit tabel 2.16.
+    let phi_t_iabe_shell = heated_rooms()
+        .map(|room| {
+            calc::room_load::neighbor_loss_shell(
+                room,
+                &project.rooms,
+                &project.building,
+                &project.climate,
+            )
+        })
+        .sum();
+
     // Build summary
     let summary = build_summary(
         &room_results,
+        phi_t_iabe_shell,
         project.climate.theta_e,
         project.ventilation.system_type,
         project.building.aggregation_method,
@@ -233,6 +246,7 @@ fn resolve_unheated_rooms(project: &Project) -> std::borrow::Cow<'_, Project> {
 /// - `connection_capacity = Φ_basis_total + Φ_extra_quadratic`.
 fn build_summary(
     rooms: &[result::RoomResult],
+    phi_t_iabe_shell: f64,
     theta_e: f64,
     ventilation_system_type: model::enums::VentilationSystemType,
     aggregation_method: model::enums::AggregationMethod,
@@ -241,7 +255,6 @@ fn build_summary(
 
     let mut total_envelope_loss = 0.0; // inclusief Φ_T,iae (h_t_unheated × Δθ)
     let mut total_envelope_no_iae = 0.0; // exclusief Φ_T,iae (Vabi-conventie)
-    let mut total_neighbor_loss = 0.0;
     let mut total_ventilation_loss = 0.0;
     let mut total_heating_up = 0.0;
     let mut total_system_losses = 0.0;
@@ -257,8 +270,6 @@ fn build_summary(
 
         total_envelope_loss += phi_t_ie + phi_t_iae + phi_t_ig + phi_t_iw;
         total_envelope_no_iae += phi_t_ie + phi_t_ig + phi_t_iw;
-
-        total_neighbor_loss += r.transmission.h_t_adjacent_buildings * theta_diff;
 
         total_ventilation_loss += r.ventilation.phi_v;
         total_heating_up += r.heating_up.phi_hu;
@@ -312,8 +323,8 @@ fn build_summary(
         | VentilationSystemType::SystemE => total_ventilation_loss.max(0.0),
     };
 
-    // Φ_T,iaBE = som van transmissie naar aangrenzende gebouwen.
-    let phi_t_iabe_building = total_neighbor_loss;
+    // Φ_T,iaBE = transmissie naar aangrenzende gebouwen, c_z uit tabel 2.15.
+    let phi_t_iabe_building = phi_t_iabe_shell;
 
     let phi_hu_building = total_heating_up;
 
@@ -356,7 +367,7 @@ fn build_summary(
 
     BuildingSummary {
         total_envelope_loss,
-        total_neighbor_loss,
+        total_neighbor_loss: phi_t_iabe_shell,
         total_ventilation_loss,
         total_heating_up,
         total_system_losses,

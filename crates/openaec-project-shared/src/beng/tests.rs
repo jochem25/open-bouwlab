@@ -895,7 +895,7 @@ fn met_bacs(mut p: ProjectV2, klasse: Option<crate::energy::BacsClassInput>, bov
     let e = p.energy.as_mut().expect("energy-blok");
     e.automation = klasse.map(|c| crate::energy::AutomationInput {
         bacs_class: c,
-        energy_management_class: None,
+        energy_management_class: Some(c),
     });
     e.system_power_above_290_kw = Some(boven);
     compute_beng(&p).expect("compute_beng ok")

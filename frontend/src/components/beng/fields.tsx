@@ -62,6 +62,18 @@ export function NumberField({
   );
 }
 
+/** Verplicht getal: leegmaken herstelt de vorige waarde, nooit stil 0. */
+export function RequiredNumberField({
+  onChange,
+  ...rest
+}: Omit<Parameters<typeof NumberField>[0], "onChange"> & {
+  onChange: (v: number) => void;
+}) {
+  return (
+    <NumberField {...rest} onChange={(v) => v !== null && onChange(v)} />
+  );
+}
+
 /** Keuzelijst over een string-union (label + serde-waarde). */
 export function SelectField<T extends string>({
   label,

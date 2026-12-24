@@ -3,7 +3,7 @@
 use crate::error::Result;
 use crate::formulas::RHO_CP_AIR;
 use crate::model::{Room, VentilationConfig};
-use crate::model::enums::HeatingSystem;
+use crate::model::enums::{FrostProtectionType, HeatingSystem};
 use crate::tables::ventilation_requirements::{requirement, ventilation_rate_per_person};
 use crate::tables::temperature::resolve_theta_i;
 use crate::tables::temperature_stratification::delta_theta_v;
@@ -173,10 +173,12 @@ fn calculate_f_v(
 
     // Par. 4.7.3: een rendement telt alleen als de unit niet kan dichtvriezen.
     // Anders, of zonder rendement (de norm geeft geen forfait), komt de lucht
-    // op buitentemperatuur binnen en geldt de tak zonder WTW.
+    // op buitentemperatuur binnen en geldt de tak zonder WTW. Voorverwarming
+    // zonder gekozen type telt als vorstbeveiliging met voorverwarming.
     let recovered = config.supply_temperature.or_else(|| {
         config
             .frost_protection
+            .or(config.has_preheating.then_some(FrostProtectionType::CentralPreheating))
             .filter(|frost| frost.heat_recovery_counts())
             .and(config.heat_recovery_efficiency)
             .map(|efficiency| theta_e + efficiency * (theta_i - theta_e))
@@ -271,6 +273,28 @@ mod tests {
             "f_v without WTW should be 1.0, got {}",
             no_wtw.f_v
         );
+    }
+
+    #[test]
+    fn preheating_without_frost_type_keeps_heat_recovery() {
+        let mut config = VentilationConfig {
+            system_type: VentilationSystemType::SystemD,
+            bouwfase: VentilatieBouwfase::Nieuwbouw,
+            has_heat_recovery: true,
+            heat_recovery_efficiency: Some(0.8),
+            frost_protection: None,
+            supply_temperature: None,
+            has_preheating: true,
+            preheating_temperature: None,
+        };
+        let f_v = |c: &VentilationConfig| {
+            calculate_ventilation(&create_test_room(), c, 20.0, -10.0, HeatingSystem::default())
+                .unwrap()
+                .f_v
+        };
+        assert!((f_v(&config) - 0.2).abs() < 1e-9);
+        config.has_preheating = false;
+        assert!((f_v(&config) - 1.0).abs() < 1e-9);
     }
 
     #[test]

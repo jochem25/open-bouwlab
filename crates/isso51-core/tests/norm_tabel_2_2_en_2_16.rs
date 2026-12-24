@@ -37,6 +37,32 @@ fn c_z_volgt_de_ligging_en_het_woningtype() {
     assert!((h_t_ib(&p) - (wand + plafond + vloer)).abs() < 1e-9);
 }
 
+/// Het gebouw rekent met c_z uit tabel 2.15, niet met de som van de vertrekken.
+#[test]
+fn c_z_op_gebouwniveau_volgt_tabel_2_15() {
+    let mut p = portiekwoning();
+    for c in p.rooms.iter_mut().flat_map(|r| &mut r.constructions) {
+        c.vertical_position = isso51_core::model::enums::VerticalPosition::Wall;
+    }
+    for (woningtype, c_z_vertrek, c_z_gebouw) in [
+        (BuildingType::Terraced, 1.0, 0.5),
+        (BuildingType::EndOfTerrace, 1.0, 0.67),
+        (BuildingType::SemiDetached, 1.0, 0.67),
+        (BuildingType::Gallery, 0.67, 0.67),
+    ] {
+        p.building.building_type = woningtype;
+        let r = calculate(&p).unwrap();
+        let vertrekken: f64 = r
+            .rooms
+            .iter()
+            .map(|x| x.transmission.h_t_adjacent_buildings * (x.theta_i - p.climate.theta_e))
+            .sum();
+        assert!(vertrekken > 0.0);
+        let verwacht = vertrekken * c_z_gebouw / c_z_vertrek;
+        assert!((r.summary.phi_t_iabe_building - verwacht).abs() < 1e-6, "{woningtype:?}");
+    }
+}
+
 #[test]
 fn koudebrugtoeslag_volgt_de_projectkeuze() {
     let mut p = portiekwoning();

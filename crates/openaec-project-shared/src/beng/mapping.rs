@@ -48,10 +48,10 @@ pub const DEFAULT_DISTRIBUTION_EFFICIENCY: f64 = 0.95;
 /// tabel 11.23, moderne DC-unit. Zelfde waarde als de TO-juli-keten.
 pub const DEFAULT_SFP_W_PER_M3H: f64 = 0.125;
 
-/// Forfaitaire grensvlak-factor voor stadsverwarming bij afwezige invoer.
-/// `< 1` reflecteert het verlies tussen gebouwgrens en afgifte; de primaire-
-/// energiefactor van het net zelf zit in H.5.
-pub const DEFAULT_DISTRICT_FACTOR: f64 = 0.9;
+/// Opwekkingsrendement bij externe warmtelevering: vaste waarde 1,0 voor
+/// verwarming (NTA 8800 par. 9.6.7.2, p. 356) en tapwater (par. 13.8.4.9.2,
+/// p. 652). De primaire-energiefactor van het net zit in H.5.
+pub const DEFAULT_DISTRICT_FACTOR: f64 = 1.0;
 
 /// **F3-stub** — forfaitaire SCOP voor een lucht/water-warmtepomp verwarming
 /// wanneer geen COP is opgegeven. NTA 8800 kent geen blanco-SCOP; deze waarde
@@ -390,12 +390,13 @@ fn normalize_azimuth_to_pm180(azimuth_0_360: f64) -> f64 {
 // ---------------------------------------------------------------------------
 
 /// Vertaal een [`AutomationInput`] naar [`AutomationConfig`]. Geen invoer = geen
-/// gebouwautomatiseringssysteem.
+/// gebouwautomatiseringssysteem. Een ontbrekende energiemanagementklasse telt
+/// als D: par. 5.5.8.1 (p. 99-100) toetst beide klassen apart.
 #[must_use]
 pub fn map_automation(input: Option<&AutomationInput>) -> AutomationConfig {
     input.map_or(AutomationConfig::None, |a| AutomationConfig::Installed {
         control: map_bacs_class(a.bacs_class),
-        energy_management: map_bacs_class(a.energy_management_class.unwrap_or(a.bacs_class)),
+        energy_management: map_bacs_class(a.energy_management_class.unwrap_or(BacsClassInput::D)),
     })
 }
 
@@ -770,11 +771,17 @@ mod tests {
                 energy_management: BacsClass::B,
             }
         );
-        let oud = map_automation(Some(&AutomationInput {
+        let zonder_klasse = map_automation(Some(&AutomationInput {
             bacs_class: BacsClassInput::A,
             energy_management_class: None,
         }));
-        assert_eq!(oud, AutomationConfig::uniform(BacsClass::A));
+        assert_eq!(
+            zonder_klasse,
+            AutomationConfig::Installed {
+                control: BacsClass::A,
+                energy_management: BacsClass::D,
+            }
+        );
         assert_eq!(map_automation(None), AutomationConfig::None);
     }
 

@@ -255,6 +255,19 @@ impl SecurityClass {
             SecurityClass::C => NeighborFactors::uniform(1.0),
         }
     }
+
+    /// `c_z` voor de schilberekening (gebouwniveau) volgens ISSO 51:2023
+    /// tabel 2.15 (p. 53): 0,50 bij twee aangrenzende woningen, 0,67 bij een.
+    /// Bij gestapelde bouw is het aantal onbekend en geldt de hoogste waarde.
+    /// Boven, onder en niet-woningen zijn gelijk aan de vertrekberekening.
+    pub fn c_z_shell(&self, building_type: BuildingType) -> NeighborFactors {
+        let room = self.c_z(building_type);
+        match (self, building_type) {
+            (SecurityClass::C, _) => room,
+            (_, BuildingType::Terraced) => NeighborFactors { wall: 0.5, ..room },
+            _ => NeighborFactors { wall: 0.67, ..room },
+        }
+    }
 }
 
 /// Material type for thermal bridge correction.

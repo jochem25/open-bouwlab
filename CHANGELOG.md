@@ -9,18 +9,21 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen uitkomst die niet meer bij de invoer hoort, krijgt een melding.
 
 **ISSO 51**
-- Windfactor c_z uit tabel 2.16, toeslag koudebruggen ΔU_TB, afkoeling bij opwarmtoeslag en onverwarmde ruimten volgens de norm; thermal-import neemt de juiste grensvlakken over. Voorbeeld portiekwoning: 5786 -> 5651 W (-2,3 %)
+- Factor c_z voor buurwoningen uit tabel 2.16, toeslag koudebruggen ΔU_TB, afkoeling bij opwarmtoeslag en onverwarmde ruimten volgens de norm; thermal-import neemt de juiste grensvlakken over. Voorbeeld portiekwoning: 5786 -> 5651 W (-2,3 %)
 
 **ISSO 53**
 - Infiltratie en ventilatie tellen niet meer op: de grootste van de twee telt. Kantoorruimte van 20 m² met natuurlijke toevoer: 1990 -> 1536 W
+
+**ISSO 51: buurwoningen op gebouwniveau (uitkomsten wijzigen)**
+- Het gebouwtotaal rekent met c_z uit tabel 2.15 (tussenwoning 0,50, hoek of twee-onder-een-kap 0,67, gestapeld 0,67); de vertrekken houden tabel 2.16. Het buurwoningverlies van het gebouw is daardoor lager dan de som van de vertrekken
 
 **BENG (NTA 8800:2025+C1:2026)**
 - Verwarming: afgifteverlies uit de temperatuurcorrecties van tabel 9.2, 9.3 en 9.4 (formule 9.12a). Nieuwe velden regeling en waterzijdig inregelen. De oude regelfactor telt niet meer mee
 - Ventilatoren: praktijkfactor 0,9 (formule 11.132)
 - Interne warmtewinst: formule 7.21 voor woningen, tabel 7.2 en 7.3 voor utiliteit
 - Douche-WTW: aandeel per gebruiksfunctie (tabel 13.7) en correcties uit formule 13.51; nieuw veld aansluitwijze
-- Gebouwautomatisering: alleen de factor 1,05 uit par. 5.5.8, alleen bij utiliteit; nieuw veld vermogen boven 290 kW
-- Stadswarmte: primaire factor 0,9 en CO2 uit tabel 5.3; TOjuli deelt het raam niet meer dubbel; energielabel heet "indicatief"
+- Gebouwautomatisering: alleen de factor 1,05 uit par. 5.5.8, alleen bij utiliteit; nieuw veld vermogen boven 290 kW. Een niet ingevulde energiemanagementklasse telt als D
+- Stadswarmte: primaire factor 0,9 en CO2 uit tabel 5.3, opwekkingsrendement standaard 1,0 (was 0,9); TOjuli deelt het raam niet meer dubbel; energielabel heet "indicatief"
 - Twee gecertificeerde woningen: BENG 2 16,2 -> 19,5 (certificaat 24,7) en 3,6 -> 7,4 (27,5)
 
 **Rc-calculator**
@@ -29,9 +32,9 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Ventilatie-eis per persoon: logies 12 en zorg overig 6,5 dm³/s (Bbl tabel 4.121)
 
 **Invoer en opslag**
-- Een leeggemaakt veld telt niet meer als 0; alle getalvelden accepteren een komma. Minimum- en maximumgrenzen op deze velden zijn vervallen
+- Een leeggemaakt veld telt niet meer als 0 (in de BENG-invoer blijft de vorige waarde staan); alle getalvelden accepteren een komma. Minimum- en maximumgrenzen op deze velden zijn vervallen
 - Openen verdubbelt de constructiebibliotheek niet meer en hangt wanden niet meer aan een kozijn; `.ifcenergy` bewaart norm, ISSO 53- en BENG-invoer
-- Het rapport wordt geweigerd zolang de uitkomst ouder is dan de invoer
+- Het rapport wordt geweigerd zolang de uitkomst ouder is dan de invoer of dan de rekenregels van deze versie. Bestaande projecten: eenmaal opnieuw berekenen
 - serde_json 1.0.157 (diep geneste JSON)
 
 **Import en Revit-export**
@@ -48,7 +51,7 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 
 **WTW en vorstbeveiliging (uitkomsten wijzigen)**
 - ISSO 51: bij onbekende vorstbeveiliging of toerenverlaging telt 75% van het WTW-rendement mee (bijlage C, p. 85); eerder altijd 100%. Twee praktijkprojecten: +4,7% en +10,9% aansluitvermogen
-- ISSO 53: dan telt het rendement niet mee (par. 4.7.3, p. 51-53). De gekozen vorstbeveiliging bereikt nu ook de ISSO 53-berekening. WTW zonder ingevuld rendement geeft geen aftrek meer
+- ISSO 53: dan telt het rendement niet mee (par. 4.7.3, p. 51-53). De gekozen vorstbeveiliging bereikt nu ook de ISSO 53-berekening; via de API is `frostProtection` een type, geen getal. WTW zonder ingevuld rendement geeft geen aftrek meer
 - Bij voorverwarming, enthalpiewisselaar of een opgegeven toevoertemperatuur verandert er niets. Bestaande projecten met WTW: vorstbeveiliging invullen
 - ISSO 53-rapport vermeldt WTW, vorstbeveiliging en de aanname bij een enthalpiewisselaar
 - Revit-export: vult geen toevoertemperatuur van 17,5 °C en geen voorverwarming meer in als die niet zijn opgegeven
