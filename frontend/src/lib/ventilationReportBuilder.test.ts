@@ -5,6 +5,7 @@ import { useOrganisatieStore } from "../store/organisatieStore";
 import type { ProjectInfo } from "../types/project";
 import {
   VENTILATION_SYSTEMS,
+  type BblFunctionKey,
   type VentilationRoomState,
   type VentilationSystemKey,
   type VentilationTerminal,
@@ -251,11 +252,15 @@ describe("buildVentilationReportData — per-vertrek tabel", () => {
     expect(row[7]).toBe("natuurlijk");
   });
 
-  it("functie met een eis per persoon: ontbrekend, ingevuld en afgeleid", () => {
+  it("functie met een eis per persoon: aanname, ingevuld, afgeleid en ontbrekend", () => {
     const rooms: VentilationReportRoom[] = [
       { id: "r5", name: "Klaslokaal", floor_area: 60 },
     ];
-    const build = (occupancy?: number, m2PerPerson?: number) => {
+    const build = (
+      occupancy?: number,
+      m2PerPerson?: number,
+      ventilationFunction: BblFunctionKey = "onderwijsfunctie",
+    ) => {
       const occupancyDensities = m2PerPerson
         ? { onderwijsfunctie: m2PerPerson }
         : undefined;
@@ -263,7 +268,7 @@ describe("buildVentilationReportData — per-vertrek tabel", () => {
         60,
         "custom",
         {
-          ventilationFunction: "onderwijsfunctie",
+          ventilationFunction,
           requiredSupplyDm3s: 0,
           requiredExhaustDm3s: 0,
           ...(occupancy !== undefined ? { occupancy } : {}),
@@ -280,7 +285,11 @@ describe("buildVentilationReportData — per-vertrek tabel", () => {
       });
     };
 
-    const missing = build();
+    const assumed = build();
+    expect(roomTable(assumed).rows[0]![3]).toBe("8*");
+    expect(JSON.stringify(assumed)).toContain("aanname ISSO 53 tabel 4.11");
+
+    const missing = build(undefined, undefined, "winkelfunctie");
     expect(roomTable(missing).rows[0]!.slice(3)).toEqual([
       "—",
       "toevoer",

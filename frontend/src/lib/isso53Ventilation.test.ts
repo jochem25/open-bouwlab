@@ -6,8 +6,12 @@ import {
 } from "./isso53Ventilation";
 
 describe("isso53BblMinimum — Bbl art. 4.122", () => {
-  it("kantoor 30 m²: zonder personen geen eis, met 4 personen 26 dm³/s", () => {
+  it("kantoor 30 m²: zonder personen de aanname, met 4 personen 26 dm³/s", () => {
     expect(isso53BblMinimum("kantoor", "kantoorruimte", 30, null)).toEqual({
+      dm3s: 13,
+      source: "standard",
+    });
+    expect(isso53BblMinimum("winkel", "verkoopruimte", 30, null)).toEqual({
       dm3s: null,
       source: "missing",
     });

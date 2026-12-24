@@ -563,11 +563,13 @@
       "noVerdict": "cannot be determined",
       "fromDensity_one": "{{count}} person, from m² per person",
       "fromDensity_other": "{{count}} persons, from m² per person",
+      "fromStandard_one": "{{count}} person, assumed (ISSO 53)",
+      "fromStandard_other": "{{count}} persons, assumed (ISSO 53)",
       "incomplete_one": "The number of persons is missing for {{count}} room, so the requirement below is too low.",
       "incomplete_other": "The number of persons is missing for {{count}} rooms, so the requirement below is too low.",
       "inputHint": "Number of persons. Required where the requirement is per person.",
       "cardTitle": "Occupancy per use function",
-      "cardIntro": "These functions have a requirement per person. Enter the number of persons for each room. Where it is missing, the balance uses the m² per person below. That is your own assumption; the Bbl gives no value.",
+      "cardIntro": "These functions have a requirement per person. Enter the number of persons for each room. Where it is missing, the balance uses the m² per person below. A grey number is an assumption from ISSO 53 table 4.11; enter your own value to replace it.",
       "densityUnit": "m² per person ({{rate}} dm³/s per person)"
     },
     "units": {

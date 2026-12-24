@@ -40,8 +40,9 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Revit-export (pyRevit): plafonds en verdiepingsvloeren krijgen de ruimte aan de andere kant, λ stond 3,28 keer te hoog, ramen telden bij elke ruimte langs de wand, wanden met een andere U werden samengevoegd. Meldingen over aannames staan in het scherm en in `info.notes`. Nog niet in Revit gedraaid
 
 **Ventilatie-eis buiten de woning (uitkomsten wijzigen)**
-- De eis geldt per persoon (Bbl art. 4.122 lid 2, tabel 4.121). Zonder aantal personen toont de balans "personen ontbreekt"; eerder rekende hij met 0,9 dm³/s per m². Kantoor van 30 m²: was 27 dm³/s, nu geen getal; met 4 personen 26
-- Nieuw: bezetting in m² per persoon per gebruiksfunctie, als terugval. Leeg bij levering, want het Bbl geeft hier geen waarde
+- De eis geldt per persoon (Bbl art. 4.122 lid 2, tabel 4.121); eerder rekende de balans zonder personen met 0,9 dm³/s per m²
+- Zonder ingevulde personen telt een aanname in m² per persoon uit ISSO 53 tabel 4.11 (kantoor 20, onderwijs 8), per project aan te passen. Kantoor van 30 m²: 27 -> 13 dm³/s; met 4 personen 26
+- Industrie, sport en winkel hebben geen aanname: daar toont de balans "personen ontbreekt"
 - De ondergrens van 7 dm³/s vervalt bij deze functies (winkel met 1 persoon: 7 -> 4) en de overige gebruiksfunctie heeft geen eis meer. Celfunctie toegevoegd
 - ISSO 53-vertrekken: het Bbl-minimum volgt dezelfde regels. De warmteverliesberekening zelf verandert niet
 
@@ -49,6 +50,7 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - ISSO 51: bij onbekende vorstbeveiliging of toerenverlaging telt 75% van het WTW-rendement mee (bijlage C, p. 85); eerder altijd 100%. Twee praktijkprojecten: +4,7% en +10,9% aansluitvermogen
 - ISSO 53: dan telt het rendement niet mee (par. 4.7.3, p. 51-53). De gekozen vorstbeveiliging bereikt nu ook de ISSO 53-berekening. WTW zonder ingevuld rendement geeft geen aftrek meer
 - Bij voorverwarming, enthalpiewisselaar of een opgegeven toevoertemperatuur verandert er niets. Bestaande projecten met WTW: vorstbeveiliging invullen
+- ISSO 53-rapport vermeldt WTW, vorstbeveiliging en de aanname bij een enthalpiewisselaar
 - Revit-export: vult geen toevoertemperatuur van 17,5 °C en geen voorverwarming meer in als die niet zijn opgegeven
 - IFCX bewaart de vorstbeveiliging; het scherm waarschuwt als die onbekend is en het ISSO 51-rapport vermeldt hem
 

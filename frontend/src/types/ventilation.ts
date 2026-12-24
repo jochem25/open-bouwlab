@@ -425,10 +425,28 @@ export const DEFAULT_OCCUPANCY_DM3S_PER_PERSON = 4.0;
 export type OccupancyDensities = Partial<Record<BblFunctionKey, number>>;
 
 /**
- * Herkomst van het aantal personen bij een eis per persoon: ingevuld bij de
- * ruimte, afgeleid uit de projectdichtheid, of onbekend.
+ * Standaardbezetting in m² per persoon: het omgekeerde van de richtwaarden in
+ * ISSO 53 (editie 2017) tabel 4.11, p. 51. Een aanname, geen Bbl-waarde.
+ * Industrie, sport en winkel staan daar op "n.v.t." en hebben dus geen waarde.
  */
-export type OccupancySource = "room" | "density" | "missing";
+export const STANDARD_OCCUPANCY_DENSITIES: OccupancyDensities = {
+  bijeenkomstfunctie: 8,
+  "bijeenkomstfunctie (kinderopvang)": 8,
+  "celfunctie (cel)": 20,
+  celfunctie: 20,
+  kantoorfunctie: 20,
+  onderwijsfunctie: 8,
+  gezondheidszorgfunctie: 20,
+  "gezondheidszorgfunctie (bedgebied)": 8,
+  logiesfunctie: 20,
+};
+
+/**
+ * Herkomst van het aantal personen bij een eis per persoon: ingevuld bij de
+ * ruimte, afgeleid uit de projectdichtheid of uit
+ * {@link STANDARD_OCCUPANCY_DENSITIES}, of onbekend.
+ */
+export type OccupancySource = "room" | "density" | "standard" | "missing";
 
 /** Gebruiksfuncties met een eis per persoon (Bbl art. 4.122 lid 2). */
 export const PERSON_BASED_FUNCTIONS = (
@@ -437,7 +455,8 @@ export const PERSON_BASED_FUNCTIONS = (
 
 /**
  * Aantal personen voor een functie met een eis per persoon. Volgorde: invoer
- * bij de ruimte, dan de projectdichtheid (naar boven afgerond, minimaal 1).
+ * bij de ruimte, dan de projectdichtheid, dan de standaardbezetting. Een
+ * afgeleid aantal wordt naar boven afgerond en is minimaal 1.
  * `undefined` voor functies zonder eis per persoon.
  */
 export function resolveOccupancy(
@@ -450,11 +469,15 @@ export function resolveOccupancy(
   if (occupancy != null && occupancy > 0) {
     return { persons: occupancy, source: "room" };
   }
-  const m2PerPerson = densities?.[fn as BblFunctionKey];
-  if (m2PerPerson !== undefined && m2PerPerson > 0) {
+  const own = densities?.[fn as BblFunctionKey];
+  const hasOwn = own !== undefined && own > 0;
+  const m2PerPerson = hasOwn
+    ? own
+    : STANDARD_OCCUPANCY_DENSITIES[fn as BblFunctionKey];
+  if (m2PerPerson !== undefined) {
     // 1e-9: 30 m² bij 10 m² per persoon mag door afronding geen 4 worden.
     const persons = Math.max(1, Math.ceil(areaM2 / m2PerPerson - 1e-9));
-    return { persons, source: "density" };
+    return { persons, source: hasOwn ? "density" : "standard" };
   }
   return { persons: 0, source: "missing" };
 }

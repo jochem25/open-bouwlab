@@ -352,10 +352,19 @@ describe("bblDemandDm3s — per-persoon utiliteit (Bbl 4.122 lid 2)", () => {
     expect(bblDemandDm3s(2, "winkelfunctie", 1)).toBe(4);
   });
 
-  it("zonder personen is er geen eis, ook niet per m²", () => {
-    expect(bblDemandDm3s(30, "kantoorfunctie")).toBeNull();
-    expect(bblDemandDm3s(30, "kantoorfunctie", 0)).toBeNull();
+  it("zonder personen telt de standaardbezetting uit ISSO 53 tabel 4.11", () => {
+    // 20 m² per persoon → 2 personen × 6,5.
+    expect(bblDemandDm3s(30, "kantoorfunctie")).toBe(13);
+    expect(bblDemandDm3s(30, "kantoorfunctie", 0)).toBe(13);
+    // 8 m² per persoon → 8 personen × 8,5.
+    expect(bblDemandDm3s(60, "onderwijsfunctie")).toBe(68);
     expect(bblDemandDm3s(30, "kantoorfunctie", 4)).toBe(26);
+  });
+
+  it("zonder personen en zonder standaardwaarde is er geen eis", () => {
+    for (const fn of ["winkelfunctie", "sportfunctie", "industriefunctie"]) {
+      expect(bblDemandDm3s(30, fn)).toBeNull();
+    }
   });
 
   it("per m² alleen bij wonen: ruimte 0,7 en gebied 0,9", () => {
@@ -393,6 +402,13 @@ describe("resolveOccupancy", () => {
     });
   });
 
+  it("meldt of een dichtheid van het project of een aanname is", () => {
+    const source = (d?: typeof densities) =>
+      resolveOccupancy(30, "kantoorfunctie", undefined, d)?.source;
+    expect(source(densities)).toBe("density");
+    expect(source()).toBe("standard");
+  });
+
   it("rondt het afgeleide aantal naar boven af, minimaal 1", () => {
     const persons = (area: number) =>
       resolveOccupancy(area, "kantoorfunctie", undefined, densities)?.persons;
@@ -411,16 +427,16 @@ describe("resolveOccupancy", () => {
 });
 
 describe("ruimte zonder aantal personen in de balans", () => {
-  const office = (occupancy?: number) =>
+  const shop = (occupancy?: number) =>
     computeRoomVentilation(30, "custom", {
-      ventilationFunction: "kantoorfunctie",
+      ventilationFunction: "winkelfunctie",
       requiredSupplyDm3s: 0,
       requiredExhaustDm3s: 0,
       ...(occupancy !== undefined ? { occupancy } : {}),
     });
 
   it("blijft een toevoerruimte en geeft geen oordeel in balans", () => {
-    const vr = office();
+    const vr = shop();
     expect(vr.occupancySource).toBe("missing");
     expect(ventilationTypeOf(vr)).toBe("supply");
     const balance = aggregateVentilationBalance({ a: vr }, [], "D");
@@ -430,9 +446,9 @@ describe("ruimte zonder aantal personen in de balans", () => {
   });
 
   it("telt gewoon mee zodra het aantal personen er is", () => {
-    const balance = aggregateVentilationBalance({ a: office(4) }, [], "D");
+    const balance = aggregateVentilationBalance({ a: shop(4) }, [], "D");
     expect(balance.occupancyMissingCount).toBe(0);
-    expect(balance.totalRequiredSupplyDm3s).toBe(26);
+    expect(balance.totalRequiredSupplyDm3s).toBe(16);
   });
 });
 

@@ -9,8 +9,8 @@
 - [ ] Reviewpunten scripts B17 t/m B20 en conventie eenheden B23 (mm in CLAUDE.md, m in project.schema.json)
 - [x] OBL-4: rapporten, npm/cargo audit, mcp-server (zie CHANGELOG)
 - [x] WTW-rendement en vorstbeveiliging, ISSO 51 (N-1) en ISSO 53 (A3-03)
-- [ ] ISSO 53: enthalpiewisselaar telt met vol rendement; par. 4.7.3 (editie 2017) noemt hem niet, afgeleid uit ISSO 51 bijlage C - bevestigen
-- [ ] ISSO 53: correctie voor luchtgelaagdheid ontbreekt bij WTW (A3-12, hooguit ca. 3% op ventilatie); ISSO 53-rapport vermeldt WTW en vorstbeveiliging niet
+- [ ] ISSO 53: enthalpiewisselaar telt met vol rendement; par. 4.7.3 (editie 2017) noemt hem niet, afgeleid uit ISSO 51 bijlage C. Aanname akkoord (24-12), staat in het rapport; nog toetsen aan editie 2024
+- [ ] ISSO 53: correctie voor luchtgelaagdheid ontbreekt bij WTW (A3-12, hooguit ca. 3% op ventilatie)
 - [ ] IFCX bewaart een handmatige toevoertemperatuur en voorverwarming zonder WTW niet
 - [ ] cargo audit, 3 over: lopdf 0.31 (via printpdf 0.7), libsqlite3-sys (rusqlite en sqlx samen ophogen), rsa (staat via sqlx in de lockfile, wordt niet meegebouwd)
 - [x] Rapport: vertrektabel na te rekenen (review B9)
@@ -18,7 +18,7 @@
 - [x] Deploy-pad: Build & Push bouwt pas na groene tests en verzet `latest` niet meer; dat doet alleen de handmatige workflow "Live zetten" (`release.yml`)
 - [ ] Na de merge: "Live zetten" een keer proefdraaien (kan pas als hij op main staat)
 - [x] D-29: ventilatie-eis per persoon buiten de woonfunctie (Bbl tabel 4.121)
-- [ ] Standaardbezetting (m² per persoon) per gebruiksfunctie: waarden kiezen, zijn leeg
+- [x] Standaardbezetting (m² per persoon) per gebruiksfunctie: aanname uit ISSO 53 (2017) tabel 4.11
 - [ ] Alcoholgebruik (Bbl art. 4.122 lid 6, 3,8 dm³/s per m²) zit niet in de ventilatiebalans
 - [ ] Rapport: kop kan onderaan een pagina los van zijn tabel staan; centreren van afbeeldingen werkt niet (openaec-layout); datum in UTC; ongebruikt commando `generate_report_pdf` schrijft naar elk pad
 - [ ] openaec-reports: submodule-pin staat alleen op een feature-branch (review B11)

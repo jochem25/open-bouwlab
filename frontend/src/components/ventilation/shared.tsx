@@ -122,7 +122,7 @@ export function FlowUnitToggle() {
 
 /**
  * Toont "personen ontbreekt" (de eis is dan onbekend) of met hoeveel personen
- * uit de projectdichtheid gerekend is. Niets bij ingevulde personen.
+ * uit m² per persoon gerekend is, en of dat een aanname is. Niets bij ingevulde personen.
  */
 export function OccupancySourceNote({ vr }: { vr: VentilationRoomState }) {
   const { t } = useTranslation();
@@ -136,10 +136,15 @@ export function OccupancySourceNote({ vr }: { vr: VentilationRoomState }) {
       </span>
     );
   }
-  if (vr.occupancySource === "density") {
+  if (vr.occupancySource === "density" || vr.occupancySource === "standard") {
     return (
       <div className="text-[10px] font-normal text-scaffold-gray">
-        {t("ventilation.occupancy.fromDensity", { count: vr.appliedOccupancy })}
+        {t(
+          vr.occupancySource === "standard"
+            ? "ventilation.occupancy.fromStandard"
+            : "ventilation.occupancy.fromDensity",
+          { count: vr.appliedOccupancy },
+        )}
       </div>
     );
   }

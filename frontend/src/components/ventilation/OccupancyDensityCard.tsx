@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   bblRequirementFor,
+  STANDARD_OCCUPANCY_DENSITIES,
   type BblFunctionKey,
   type OccupancyDensities,
 } from "../../types/ventilation";
@@ -30,7 +31,7 @@ export function OccupancyDensityCard({
             <span className="text-on-surface">{fn}</span>
             <NumberInputBare
               value={densities?.[fn] ?? ""}
-              placeholder="–"
+              placeholder={String(STANDARD_OCCUPANCY_DENSITIES[fn] ?? "–")}
               onCommit={(text) => {
                 const value = Number(text);
                 onChange(fn, value > 0 ? value : undefined);

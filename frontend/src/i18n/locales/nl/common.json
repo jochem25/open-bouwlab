@@ -563,11 +563,13 @@
       "noVerdict": "niet te bepalen",
       "fromDensity_one": "{{count}} persoon, uit m² per persoon",
       "fromDensity_other": "{{count}} personen, uit m² per persoon",
+      "fromStandard_one": "{{count}} persoon, aanname ISSO 53",
+      "fromStandard_other": "{{count}} personen, aanname ISSO 53",
       "incomplete_one": "Bij {{count}} vertrek ontbreekt het aantal personen. De eis hieronder is daardoor te laag.",
       "incomplete_other": "Bij {{count}} vertrekken ontbreekt het aantal personen. De eis hieronder is daardoor te laag.",
       "inputHint": "Aantal personen. Verplicht als de eis per persoon geldt.",
       "cardTitle": "Bezetting per gebruiksfunctie",
-      "cardIntro": "Voor deze functies geldt een eis per persoon. Vul bij de vertrekken het aantal personen in. Waar dat ontbreekt, rekent de balans met de m² per persoon hieronder. Dat is een eigen uitgangspunt; het Bbl geeft geen waarde.",
+      "cardIntro": "Voor deze functies geldt een eis per persoon. Vul bij de vertrekken het aantal personen in. Waar dat ontbreekt, rekent de balans met de m² per persoon hieronder. Een grijs getal is een aanname uit ISSO 53 tabel 4.11; vul zelf een waarde in om die te vervangen.",
       "densityUnit": "m² per persoon ({{rate}} dm³/s per persoon)"
     },
     "units": {

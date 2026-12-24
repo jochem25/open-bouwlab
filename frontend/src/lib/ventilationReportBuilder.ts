@@ -23,6 +23,7 @@ import type { ProjectInfo, Room } from "../types/project";
 import {
   DEFAULT_OCCUPANCY_DM3S_PER_PERSON,
   PERSON_BASED_FUNCTIONS,
+  STANDARD_OCCUPANCY_DENSITIES,
   ventilationTypeOf,
   type OccupancyDensities,
   ventilationSystemOf,
@@ -260,20 +261,30 @@ function presentCell(
 
 /** Uitgangspunten-rijen voor de gebruikte dichtheden (m² per persoon). */
 function densityRows(input: VentilationReportInput): string[][] {
-  const used = new Set(
-    Object.values(input.ventilationRooms)
-      .filter((vr) => vr.occupancySource === "density")
-      .map((vr) => vr.ventilationFunction),
+  const sources = new Set(
+    Object.values(input.ventilationRooms).map(
+      (vr) => `${vr.ventilationFunction}|${vr.occupancySource}`,
+    ),
   );
-  return PERSON_BASED_FUNCTIONS.filter((fn) => used.has(fn)).map((fn) => [
-    `Bezetting ${fn} (eigen uitgangspunt)`,
-    `${formatDecimals(input.occupancyDensities?.[fn] ?? 0, 1)} m² per persoon`,
-  ]);
+  return PERSON_BASED_FUNCTIONS.flatMap((fn) => {
+    const own = sources.has(`${fn}|density`);
+    if (!own && !sources.has(`${fn}|standard`)) return [];
+    const m2 = own
+      ? input.occupancyDensities?.[fn]
+      : STANDARD_OCCUPANCY_DENSITIES[fn];
+    return [
+      [
+        `Bezetting ${fn} (${own ? "eigen uitgangspunt" : "aanname ISSO 53 tabel 4.11"})`,
+        `${formatDecimals(m2 ?? 0, 1)} m² per persoon`,
+      ],
+    ];
+  });
 }
 
 /** Aantal personen; een sterretje markeert een afgeleid aantal. */
 function occupancyCell(vr: VentilationRoomState): string {
-  if (vr.occupancySource === "density") return `${vr.appliedOccupancy}*`;
+  if (vr.occupancySource === "density" || vr.occupancySource === "standard")
+    return `${vr.appliedOccupancy}*`;
   return vr.occupancy !== undefined ? String(vr.occupancy) : "—";
 }
 
