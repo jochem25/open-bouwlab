@@ -36,6 +36,7 @@ import {
   isso53MaatgevendVermogen,
   isso53StackedBarRooms,
 } from "./isso53ChartData";
+import { buildHeatRecoveryBlocks } from "./isso53HeatRecoveryReport";
 
 /** Default outdoor temperature when project.climate.theta_e is undefined. */
 const DEFAULT_THETA_E = -10;
@@ -456,6 +457,7 @@ function buildUitgangspuntenSection(
           ],
         ],
       },
+      ...buildHeatRecoveryBlocks(project),
       { type: "spacer", height_mm: 4 },
       {
         type: "table",
