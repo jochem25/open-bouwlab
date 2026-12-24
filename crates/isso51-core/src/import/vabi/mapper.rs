@@ -315,6 +315,7 @@ pub fn map_building_with_warnings(
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         })
     } else {
         Err(Isso51Error::VabiImport(
@@ -1226,6 +1227,7 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
             // brón-kamertemperatuur, niet de eigen ontwerptemp). Daarom None.
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
 
         rooms.push(room);

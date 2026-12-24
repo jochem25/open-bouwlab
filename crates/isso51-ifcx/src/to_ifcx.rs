@@ -100,6 +100,7 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                     .and_then(|v| v.as_str().map(String::from))
                     .unwrap_or_else(|| "per_exterior_area".to_string()),
             ),
+            thermal_bridge_situation: project.building.thermal_bridge_situation,
         },
     );
 
@@ -145,6 +146,7 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                         .and_then(|v| v.as_str().map(String::from))
                         .unwrap_or_else(|| "radiator_lt".to_string()),
                 ),
+                unheated: room.unheated,
             },
         );
 

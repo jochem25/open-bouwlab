@@ -88,6 +88,12 @@ pub struct Room {
     /// have negative heat loss (i.e., minimum Φ = 0).
     #[serde(default = "default_true")]
     pub clamp_positive: bool,
+
+    /// Onverwarmde ruimte. Krijgt geen eigen warmteverlies en telt niet mee in
+    /// de gebouwtotalen; vlakken van verwarmde vertrekken naar deze ruimte
+    /// rekenen met de factor f_k (ISSO 51:2023 par. 2.5.4).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unheated: bool,
 }
 
 impl Room {
@@ -150,6 +156,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         // LivingRoom = verblijfsruimte → 22 °C (ISSO 51:2023 Tabel 2.11).
         assert_eq!(room.design_temperature(), 22.0);
@@ -174,6 +181,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         assert_eq!(room.design_temperature(), 18.0);
     }
@@ -197,6 +205,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         assert!((room.effective_ventilation_rate() - 25.38).abs() < 0.01);
     }
@@ -220,6 +229,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         // BBL: 0.9 × 28 = 25.2 dm³/s
         assert!((room.effective_ventilation_rate() - 25.2).abs() < 0.01);
@@ -260,6 +270,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         assert!((room.effective_ventilation_rate() - 14.0).abs() < 0.01);
         assert!((room.bbl_minimum_ventilation_rate() - 14.0).abs() < 0.01);

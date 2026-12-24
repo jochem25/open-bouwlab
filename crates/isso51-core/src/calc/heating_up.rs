@@ -6,29 +6,77 @@
 //! berekent dit als `Φ_hu = P × A_g` (vloeroppervlak), met `P` [W/m²] uit
 //! Tabel 2.10 — niet meer via het 2017-model `f_RH × ΣA_metselwerk`.
 //!
-//! Scope (Ronde 5): **nieuwbouw**. Afkoeling = 2 K (woning ná 2015), resp.
-//! 1 K bij `Ū ≤ 0,50`. Bestaande-bouw afkoeling (Afb. 2.7-grafiek) en de
-//! kamerthermostaat-y-methode (§4.3.3) zijn gemarkeerde follow-ups.
+//! Afkoeling volgens Afb. 2.6 en 2.7 (p.44), zie [`cooling_k`]. De
+//! kamerthermostaat-y-methode (§4.3.3) is een gemarkeerde follow-up.
 
 use crate::error::{Isso51Error, Result};
 use crate::model::building::Building;
-use crate::model::enums::{HeatingControlType, ThermalMass};
+use crate::model::enums::{
+    BoundaryType, BuildingType, HeatingControlType, ThermalMass, VerticalPosition,
+};
+use crate::model::room::Room;
 use crate::tables::heating_up as table;
 
-/// Afkoeling [K] na 8 uur nachtverlaging voor een nieuwbouwwoning, gegeven Ū.
+/// Afkoeling [K] na 8 uur nachtverlaging (ISSO 51:2023 Afb. 2.6 en 2.7, p.44).
 ///
-/// ISSO 51:2023 Afb. 2.6 + p.44:
-/// - nieuwbouw (woning ná 2015) → **2 K**;
-/// - `Ū ≤ 0,50 W/(m²·K)` → **1 K** (overschrijft; zeer goed geïsoleerd).
+/// - niet na 2015 gebouwd → **3 K** (Afb. 2.6, rechtertak);
+/// - `Ū ≤ 0,50 W/(m²·K)` → **1 K** (onderschrift Afb. 2.7);
+/// - anders Afb. 2.7 naar woningtype, zonder / met WTW:
+///   tussenwoning 2 / 1,5 K, vrijstaand, hoek en twee-onder-een-kap 3 / 2 K.
+///
+/// Bij gestapelde bouw hangt de waarde af van de plek in het gebouw: met een
+/// woning boven en onder ten hoogste 2 / 1,5 K, anders ten hoogste 3 / 2 K. Of
+/// een woning opzij is ingesloten (1,5 / 1 K) of tussen buren op de begane
+/// grond ligt (2 / 1,5 K) staat niet in het model; dan geldt de hoogste waarde.
 ///
 /// # Arguments
+/// * `building` - Woningtype en bouwperiode.
+/// * `between_neighbors` - Woningen boven en onder, zie [`is_between_neighbors`].
+/// * `has_heat_recovery` - Ventilatie met warmteterugwinning.
 /// * `u_bar` - Oppervlakte-gewogen gemiddelde U-waarde Ū [W/(m²·K)].
-pub fn newbuild_cooling_k(u_bar: f64) -> f64 {
-    if u_bar <= 0.50 {
-        1.0
-    } else {
-        2.0
+pub fn cooling_k(
+    building: &Building,
+    between_neighbors: bool,
+    has_heat_recovery: bool,
+    u_bar: f64,
+) -> f64 {
+    if !building.built_after_2015 {
+        return 3.0;
     }
+    if u_bar <= 0.50 {
+        return 1.0;
+    }
+    let sheltered = match building.building_type {
+        BuildingType::Terraced => true,
+        BuildingType::Porch | BuildingType::Gallery | BuildingType::Stacked => between_neighbors,
+        BuildingType::Detached | BuildingType::SemiDetached | BuildingType::EndOfTerrace => false,
+    };
+    match (sheltered, has_heat_recovery) {
+        (true, false) => 2.0,
+        (true, true) => 1.5,
+        (false, false) => 3.0,
+        (false, true) => 2.0,
+    }
+}
+
+/// Ligt de woning tussen een boven- en een onderbuur? Waar als er plafonds en
+/// vloeren naar aangrenzende panden zijn, en geen dak of vloer aan buitenlucht,
+/// grond of water.
+pub fn is_between_neighbors(rooms: &[Room]) -> bool {
+    let borders = |position: VerticalPosition, boundaries: &[BoundaryType]| {
+        rooms
+            .iter()
+            .flat_map(|r| &r.constructions)
+            .any(|c| c.vertical_position == position && boundaries.contains(&c.boundary_type))
+    };
+    let outside = [
+        BoundaryType::Exterior,
+        BoundaryType::Ground,
+        BoundaryType::Water,
+    ];
+    [VerticalPosition::Ceiling, VerticalPosition::Floor]
+        .into_iter()
+        .all(|p| borders(p, &[BoundaryType::AdjacentBuilding]) && !borders(p, &outside))
 }
 
 /// Bepaal de gebouwzwaarte voor Tabel 2.10 uit `building.c_eff`.
@@ -46,7 +94,7 @@ pub fn building_thermal_mass(building: &Building) -> ThermalMass {
 /// Bereken de opwarmtoeslag `Φ_hu` voor één vertrek volgens ISSO 51:2023.
 ///
 /// Implementeert `Φ_hu,i = P × A_g` (Formule 4.15) met `P` uit Tabel 2.10,
-/// inclusief de regeltype-takken uit §4.3 (nieuwbouw-scope):
+/// inclusief de regeltype-takken uit §4.3:
 /// - `PerZone` (§4.3.1) → `P × A_g`;
 /// - `SelfLearning` (§4.3.2) → `0`;
 /// - vloerverwarming in alle vertrekken (`all_floor_heating == true`) → `0`
@@ -54,13 +102,13 @@ pub fn building_thermal_mass(building: &Building) -> ThermalMass {
 ///   `building.all_floor_heating` is hiervoor gedeprecateerd en genegeerd;
 /// - `RoomThermostat` (§4.3.3, bestaande bouw, buiten scope) → **harde error**.
 ///
-/// De afkoeling (2 K / 1 K) en zwaarte worden door de aanroeper bepaald
+/// De afkoeling en zwaarte worden door de aanroeper bepaald
 /// (gebouwbreed constant) en hier alleen toegepast op `floor_area`.
 ///
 /// # Arguments
 /// * `building` - Gebouw-config (regeltype, opwarmtijd, nachtverlaging).
 /// * `floor_area` - `A_g` voor dit vertrek/verblijfsgebied [m²].
-/// * `cooling_k` - Afkoeling [K] (uit [`newbuild_cooling_k`]).
+/// * `cooling_k` - Afkoeling [K] (uit [`cooling_k`]).
 /// * `mass` - Gebouwzwaarte (uit [`building_thermal_mass`]).
 /// * `all_floor_heating` - Of ELK vertrek vloerverwarming heeft (gebouwbreed
 ///   afgeleid uit `room.heating_system`). Zo ja → `Φ_hu = 0` (p.70). Vervangt
@@ -70,16 +118,10 @@ pub fn building_thermal_mass(building: &Building) -> ThermalMass {
 /// `Ok((Φ_hu [W], P [W/m²]))` — `0` als de tak geen toeslag geeft.
 ///
 /// # Errors
-/// [`Isso51Error::InvalidInput`] in twee gevallen — beide bewust een expliciete
+/// [`Isso51Error::InvalidInput`] bij `heating_control_type == RoomThermostat`:
+/// de y-procentmethode (§4.3.3) is niet geïmplementeerd. Bewust een expliciete
 /// error i.p.v. een gegokte fallback, zodat een third-party client geen
-/// stilzwijgend niet-norm-conforme waarde krijgt:
-/// 1. `built_after_2015 == false`: de bestaande-bouw afkoeling (Afb. 2.7) is
-///    niet geïmplementeerd; de nieuwbouw-P-waarden (2 K/1 K) zouden anders
-///    onterecht worden toegepast. Wordt **niet** geraakt als Φ_hu sowieso 0 is
-///    (geen nachtverlaging) — de guard staat ná de night-setback-short-circuit.
-/// 2. `heating_control_type == RoomThermostat`: de y-procentmethode (§4.3.3) is
-///    een bestaande-bouw-methode buiten de nieuwbouw-scope en is niet
-///    geïmplementeerd.
+/// stilzwijgend niet-norm-conforme waarde krijgt.
 pub fn calculate_heating_up(
     building: &Building,
     floor_area: f64,
@@ -87,25 +129,9 @@ pub fn calculate_heating_up(
     mass: ThermalMass,
     all_floor_heating: bool,
 ) -> Result<(f64, f64)> {
-    // Geen nachtverlaging → geen opwarmtoeslag (p.69). MOET vóór de
-    // bestaande-bouw-guard: een project zonder nachtverlaging heeft Φ_hu = 0
-    // ongeacht bouwjaar, dus daar hoort géén error (Vabi-fixtures hebben
-    // night_setback=false en zouden anders breken).
+    // Geen nachtverlaging → geen opwarmtoeslag (p.69).
     if !building.has_night_setback || building.warmup_time < 0.01 {
         return Ok((0.0, 0.0));
-    }
-
-    // Bestaande bouw (woning vóór 2015) valt buiten de nieuwbouw-scope: de
-    // afkoeling komt dan uit de Afb. 2.7-grafiek (nog niet geïmplementeerd),
-    // niet uit de vaste 2 K/1 K. Harde error i.p.v. stilzwijgend een
-    // nieuwbouw-P toepassen. Zie newbuild_cooling_k + Ronde 5-scope.
-    if !building.built_after_2015 {
-        return Err(Isso51Error::InvalidInput(
-            "Bestaande-bouw afkoeling (ISSO 51 Afb. 2.7) is niet geïmplementeerd in de \
-             nieuwbouw-scope. Zet built_after_2015=true (regeling per verblijfsgebied/zelflerend) \
-             of wacht op de bestaande-bouw follow-up (§4.3.3 + Afb 2.7)."
-                .to_string(),
-        ));
     }
 
     // Vloerverwarming in alle vertrekken → traag systeem, nachtverlaging niet
@@ -167,6 +193,7 @@ mod tests {
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         }
     }
 
@@ -192,23 +219,43 @@ mod tests {
         assert!((phi_hu - 260.0).abs() < 1e-9, "Φ_hu = {phi_hu}");
     }
 
+    /// Afb. 2.6/2.7 (p.44): woningtype, WTW, bouwperiode en de 1 K-grens.
     #[test]
-    fn test_u_bar_clamp_to_1k() {
-        // Ū ≤ 0,5 → afkoeling 1 K (overschrijft de 2 K nieuwbouw-default).
-        assert_eq!(newbuild_cooling_k(0.50), 1.0);
-        assert_eq!(newbuild_cooling_k(0.30), 1.0);
-        // Ū > 0,5 → 2 K.
-        assert_eq!(newbuild_cooling_k(0.51), 2.0);
-        assert_eq!(newbuild_cooling_k(1.20), 2.0);
-
-        // 1K/ZL+L+M/2h → P = 7. A_g = 20 → Φ_hu = 140.
+    fn test_cooling_follows_figures_2_6_and_2_7() {
         let mut b = newbuild_building();
-        b.c_eff = Some(50.0);
-        let mass = building_thermal_mass(&b);
-        let cooling = newbuild_cooling_k(0.40);
-        let (phi_hu, p) = calculate_heating_up(&b, 20.0, cooling, mass, false).unwrap();
-        assert_eq!(p, 7.0);
-        assert!((phi_hu - 140.0).abs() < 1e-9, "Φ_hu = {phi_hu}");
+        for (building_type, zonder_wtw, met_wtw) in [
+            (BuildingType::Detached, 3.0, 2.0),
+            (BuildingType::SemiDetached, 3.0, 2.0),
+            (BuildingType::EndOfTerrace, 3.0, 2.0),
+            (BuildingType::Terraced, 2.0, 1.5),
+            (BuildingType::Porch, 3.0, 2.0),
+            (BuildingType::Gallery, 3.0, 2.0),
+            (BuildingType::Stacked, 3.0, 2.0),
+        ] {
+            b.building_type = building_type;
+            b.built_after_2015 = true;
+            assert_eq!(cooling_k(&b, false, false, 0.51), zonder_wtw, "{building_type:?}");
+            assert_eq!(cooling_k(&b, false, true, 0.51), met_wtw, "{building_type:?} WTW");
+            assert_eq!(cooling_k(&b, false, false, 0.50), 1.0, "{building_type:?} Ū 0,50");
+            b.built_after_2015 = false;
+            assert_eq!(cooling_k(&b, false, true, 0.30), 3.0, "{building_type:?} bestaand");
+        }
+        // Gestapeld met een woning boven en onder.
+        b.built_after_2015 = true;
+        b.building_type = BuildingType::Porch;
+        assert_eq!(cooling_k(&b, true, false, 0.51), 2.0);
+        assert_eq!(cooling_k(&b, true, true, 0.51), 1.5);
+    }
+
+    /// Goed geïsoleerd: 1K/Z/2h = P = 11 W/m².
+    #[test]
+    fn test_one_kelvin_gives_p_11() {
+        let b = newbuild_building();
+        let (phi_hu, p) =
+            calculate_heating_up(&b, 20.0, cooling_k(&b, false, false, 0.40), ThermalMass::Heavy, false)
+                .unwrap();
+        assert_eq!(p, 11.0);
+        assert!((phi_hu - 220.0).abs() < 1e-9);
     }
 
     #[test]
@@ -260,24 +307,16 @@ mod tests {
         );
     }
 
+    /// Bestaande bouw met nachtverlaging: 3K/Z/2h = P = 33 W/m² (Afb. 2.6).
     #[test]
-    fn test_existing_building_with_setback_errors() {
-        // Bestaande bouw (vóór 2015) + nachtverlaging aan → expliciete error:
-        // de Afb. 2.7-afkoeling is niet geïmplementeerd, dus geen stilzwijgende
-        // nieuwbouw-P. (FIX A — stille-fout-gate.)
+    fn test_existing_building_with_setback_uses_3k() {
         let mut b = newbuild_building();
         b.built_after_2015 = false;
-        let err = calculate_heating_up(&b, 20.0, 2.0, ThermalMass::Heavy, false).unwrap_err();
-        assert!(
-            matches!(err, Isso51Error::InvalidInput(_)),
-            "verwacht InvalidInput, kreeg {err:?}"
-        );
-        let msg = err.to_string();
-        assert!(msg.contains("Afb. 2.7"), "error mist Afb. 2.7-context: {msg}");
-        assert!(
-            msg.contains("built_after_2015"),
-            "error mist veld-hint built_after_2015: {msg}"
-        );
+        let (phi_hu, p) =
+            calculate_heating_up(&b, 20.0, cooling_k(&b, false, false, 0.40), ThermalMass::Heavy, false)
+                .unwrap();
+        assert_eq!(p, 33.0);
+        assert!((phi_hu - 660.0).abs() < 1e-9);
     }
 
     #[test]

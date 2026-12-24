@@ -60,9 +60,8 @@ BUILDING_TYPES = [
 ]
 
 SECURITY_CLASSES = [
-    ("A (cz = 0)", "a"),
-    ("B (cz = 0.5)", "b"),
-    ("C (cz = 1.0)", "c"),
+    ("Woningen (ISSO 51 tabel 2.16)", "b"),
+    ("Niet-woningen (cz = 1.0)", "c"),
 ]
 
 VENT_SYSTEMS = [

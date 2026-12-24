@@ -12,6 +12,9 @@ import { EditableCell } from "./EditableCell";
 import { EditableSelect } from "./EditableSelect";
 import { Isso53RoomFunctionCell } from "./Isso53RoomFunctionCell";
 
+const UNHEATED = "unheated";
+const FUNCTION_OPTIONS = { ...ROOM_FUNCTION_LABELS, [UNHEATED]: "Onverwarmde ruimte" };
+
 interface RoomHeaderRowProps {
   room: Room;
   onUpdate: (partial: Partial<Room>) => void;
@@ -41,9 +44,10 @@ export function RoomHeaderCells({
 
   const handleFunctionChange = useCallback(
     (v: string) => {
-      const fn = v as RoomFunction;
+      const unheated = v === UNHEATED;
       onUpdate({
-        function: fn,
+        function: unheated ? "storage" : (v as RoomFunction),
+        unheated,
         custom_temperature: null,
       });
     },
@@ -122,9 +126,9 @@ export function RoomHeaderCells({
           <Isso53RoomFunctionCell roomId={room.id} />
         ) : (
           <EditableSelect
-            value={room.function}
+            value={room.unheated ? UNHEATED : room.function}
             onChange={handleFunctionChange}
-            options={ROOM_FUNCTION_LABELS}
+            options={FUNCTION_OPTIONS}
           />
         )}
       </td>

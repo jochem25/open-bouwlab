@@ -103,7 +103,7 @@
         },
         "built_after_2015": {
           "default": true,
-          "description": "Of de woning ná 2015 is gebouwd (nieuwbouw). Stuurt de afkoeling- bepaling: nieuwbouw → 2 K (resp. 1 K bij Ū≤0,5). Default = `true` (nieuwbouw-scope; bestaande bouw met Afb. 2.7-grafiek is nog niet geïmplementeerd — zie TODO in `calc/heating_up.rs`).",
+          "description": "Of de woning ná 2015 is gebouwd (nieuwbouw). Stuurt de afkoeling- bepaling (Afb. 2.6): nieuwbouw → Afb. 2.7, anders 3 K. Default = `true`.",
           "type": "boolean"
         },
         "c_eff": {
@@ -186,7 +186,18 @@
               "$ref": "#/definitions/SecurityClass"
             }
           ],
-          "description": "Security class for heat loss to neighbors."
+          "description": "Rekenwijze voor het warmteverlies naar aangrenzende panden (`c_z`, ISSO 51:2023 par. 2.8)."
+        },
+        "thermal_bridge_situation": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ThermalBridgeSituation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Situatie voor de forfaitaire koudebrugtoeslag (ISSO 51:2023 tabel 2.2). Geldt voor elk element met `use_forfaitaire_thermal_bridge` zonder eigen `custom_delta_u_tb`. `None` = overige situaties (0,10 W/(m²·K))."
         },
         "total_floor_area": {
           "description": "Total usable floor area (gebruiksoppervlak) A_g in m².",
@@ -937,6 +948,10 @@
             "null"
           ]
         },
+        "unheated": {
+          "description": "Onverwarmde ruimte. Krijgt geen eigen warmteverlies en telt niet mee in de gebouwtotalen; vlakken van verwarmde vertrekken naar deze ruimte rekenen met de factor f_k (ISSO 51:2023 par. 2.5.4).",
+          "type": "boolean"
+        },
         "ventilation_rate": {
           "description": "Ventilation volume flow rate q_v in dm³/s. If None, automatically calculated from BBL minimum requirements based on room function and floor area.",
           "format": "double",
@@ -1031,24 +1046,24 @@
       ]
     },
     "SecurityClass": {
-      "description": "Security class for heat loss to neighbors. ISSO 51 Table 2.16.",
+      "description": "Rekenwijze voor het warmteverlies naar aangrenzende panden (`c_z`).\n\nISSO 51:2023 par. 2.8 kent geen zekerheidsklassen meer (dat was de editie 2017): `c_z` volgt uit de ligging. De waarden `a` en `b` blijven leesbaar voor bestaande projecten en rekenen allebei volgens par. 2.8.1; `c` staat voor aangrenzende niet-woningen (par. 2.8.2). Zie [`SecurityClass::c_z`].",
       "oneOf": [
         {
-          "description": "Class A: no heat loss to neighbors assumed (c_z = 0)",
+          "description": "Aangrenzende woningen, c_z volgens par. 2.8.1 (voorheen vast 0)",
           "enum": [
             "a"
           ],
           "type": "string"
         },
         {
-          "description": "Class B: moderate risk (c_z = 0.5)",
+          "description": "Aangrenzende woningen, c_z volgens par. 2.8.1 (voorheen vast 0,5)",
           "enum": [
             "b"
           ],
           "type": "string"
         },
         {
-          "description": "Class C: high risk, neighbors may not heat (c_z = 1.0)",
+          "description": "Aangrenzende niet-woningen, c_z = 1 (par. 2.8.2)",
           "enum": [
             "c"
           ],
@@ -1084,6 +1099,46 @@
           "description": "Warm-edge schuim spacer (beste prestatie)",
           "enum": [
             "warm_edge_foam"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ThermalBridgeSituation": {
+      "description": "Situatie voor de forfaitaire koudebrugtoeslag ΔU_TB (ISSO 51:2023 tabel 2.2).",
+      "oneOf": [
+        {
+          "description": "Toeslag al verrekend in de U-waarde volgens NTA 8800: 0",
+          "enum": [
+            "included_in_u"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Nieuw gebouw, goed geïsoleerd met speciale voorzieningen: 0,02",
+          "enum": [
+            "new_with_provisions"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Nieuw gebouw: 0,05",
+          "enum": [
+            "new_building"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Isolatie aan de binnenzijde, doorbroken door plafonds: 0,15",
+          "enum": [
+            "internal_insulation"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Overige situaties: 0,10",
+          "enum": [
+            "other"
           ],
           "type": "string"
         }

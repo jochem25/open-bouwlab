@@ -20,6 +20,7 @@ import {
   ROOM_FUNCTION_LABELS,
   ROOM_FUNCTION_TEMPERATURES,
   SECURITY_CLASS_LABELS,
+  THERMAL_BRIDGE_LABELS,
   VENTILATION_SYSTEM_LABELS,
   VERTICAL_POSITION_LABELS,
 } from "./constants";
@@ -278,7 +279,11 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
         headers: ["Parameter", "Waarde"],
         rows: [
           ["Gebouwtype", BUILDING_TYPE_LABELS[building.building_type] ?? building.building_type],
-          ["Beveiligingsklasse", SECURITY_CLASS_LABELS[building.security_class] ?? building.security_class],
+          ["Aangrenzende panden", SECURITY_CLASS_LABELS[building.security_class] ?? building.security_class],
+          [
+            "Koudebrugtoeslag (W/m²K)",
+            THERMAL_BRIDGE_LABELS[building.thermal_bridge_situation ?? "other"] ?? "",
+          ],
           ["q_v10-waarde", `${building.qv10} dm³/s`],
           ["Totaal vloeroppervlak", `${building.total_floor_area} m²`],
           ["Aantal bouwlagen", String(building.num_floors ?? 1)],

@@ -4,7 +4,7 @@
 //! De 2023-norm vervangt het oude `f_RH × ΣA_metselwerk`-model (NEN-EN 12831 /
 //! ISSO 51:2017) door `Φ_hu = P × A_g`, met `P` [W/m² vloeroppervlak] uit
 //! Tabel 2.10. `P` wordt geïndexeerd op drie ingangen:
-//! 1. **afkoeling** [K] na 8 uur nachtverlaging (nieuwbouw: 2 K, resp. 1 K bij Ū≤0,5);
+//! 1. **afkoeling** [K] na 8 uur nachtverlaging (Afb. 2.6/2.7, zie `calc::heating_up::cooling_k`);
 //! 2. **gebouwzwaarte** (`c_eff ≤ 70 Wh/K` → ZL+L+M, anders Z);
 //! 3. **opwarmtijd** [h] (richtwaarde 2 h, instelbaar).
 //!

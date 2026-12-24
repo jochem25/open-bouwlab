@@ -207,6 +207,7 @@ fn space_to_room(
         air_source_room_id: None,
         internal_air_temperature: None,
         clamp_positive: true,
+        unheated: room_data.unheated,
     })
 }
 
@@ -278,6 +279,7 @@ fn map_building(data: &Isso51Building) -> Building {
         c_eff: None,
         built_after_2015: true,
         all_floor_heating: false,
+        thermal_bridge_situation: data.thermal_bridge_situation,
     }
 }
 

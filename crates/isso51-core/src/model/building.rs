@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::climate::DesignConditions;
 use super::enums::{
     AggregationMethod, BuildingType, ConstructionVariant, DwellingClass, HeatingControlType,
-    InfiltrationMethod, SecurityClass,
+    InfiltrationMethod, SecurityClass, ThermalBridgeSituation,
 };
 use super::room::Room;
 use super::ventilation::VentilationConfig;
@@ -77,7 +77,8 @@ pub struct Building {
     /// Total usable floor area (gebruiksoppervlak) A_g in m².
     pub total_floor_area: f64,
 
-    /// Security class for heat loss to neighbors.
+    /// Rekenwijze voor het warmteverlies naar aangrenzende panden (`c_z`,
+    /// ISSO 51:2023 par. 2.8).
     pub security_class: SecurityClass,
 
     /// Whether night setback / operational reduction is used.
@@ -158,9 +159,7 @@ pub struct Building {
     pub c_eff: Option<f64>,
 
     /// Of de woning ná 2015 is gebouwd (nieuwbouw). Stuurt de afkoeling-
-    /// bepaling: nieuwbouw → 2 K (resp. 1 K bij Ū≤0,5). Default = `true`
-    /// (nieuwbouw-scope; bestaande bouw met Afb. 2.7-grafiek is nog niet
-    /// geïmplementeerd — zie TODO in `calc/heating_up.rs`).
+    /// bepaling (Afb. 2.6): nieuwbouw → Afb. 2.7, anders 3 K. Default = `true`.
     #[serde(default = "default_true")]
     pub built_after_2015: bool,
 
@@ -176,6 +175,12 @@ pub struct Building {
     /// bestaande project-JSONs en constructor-sites; opruimen is een aparte stap.
     #[serde(default)]
     pub all_floor_heating: bool,
+
+    /// Situatie voor de forfaitaire koudebrugtoeslag (ISSO 51:2023 tabel 2.2).
+    /// Geldt voor elk element met `use_forfaitaire_thermal_bridge` zonder eigen
+    /// `custom_delta_u_tb`. `None` = overige situaties (0,10 W/(m²·K)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal_bridge_situation: Option<ThermalBridgeSituation>,
 }
 
 fn default_warmup_time() -> f64 {

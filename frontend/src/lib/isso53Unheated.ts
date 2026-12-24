@@ -48,7 +48,8 @@ export function isUnheatedTarget(rooms: Room[], roomId: string): boolean {
  * Gecombineerde set ONVERWARMDE room-ids:
  *   {@link collectUnheatedTargetIds}(rooms)  (impliciete doelen via
  *   `unheated_space`-constructies)  ∪  alle room-ids met
- *   `isso53Rooms[id].isUnheated === true`  (expliciet gemarkeerde vertrekken).
+ *   `isso53Rooms[id].isUnheated === true` of `room.unheated` (expliciet
+ *   gemarkeerde vertrekken).
  *
  * Wanden van buren náár een room in deze set worden in mapper én chart als
  * grensvlak naar een onverwarmde ruimte behandeld (f_k-reductie), ongeacht of
@@ -61,6 +62,9 @@ export function resolveUnheatedRoomIds(
   isso53Rooms: Record<string, Isso53RoomState>,
 ): Set<string> {
   const ids = collectUnheatedTargetIds(rooms);
+  for (const room of rooms) {
+    if (room.unheated) ids.add(room.id);
+  }
   for (const [roomId, sidecar] of Object.entries(isso53Rooms)) {
     if (sidecar.isUnheated) {
       ids.add(roomId);

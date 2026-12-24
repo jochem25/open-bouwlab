@@ -55,7 +55,7 @@ fn height_factor(height_m: f64) -> f64 {
 /// * `climate` - Design conditions (temperatures)
 /// * `vent_config` - Ventilation system configuration
 /// * `hu_cooling_k` - Afkoeling [K] voor de opwarmtoeslag (gebouwbreed; 2 K
-///   nieuwbouw resp. 1 K bij Ū≤0,5). Zie [`heating_up::newbuild_cooling_k`].
+///   Afb. 2.6/2.7). Zie [`heating_up::cooling_k`].
 /// * `hu_mass` - Gebouwzwaarte voor Tabel 2.10 (gebouwbreed). Zie
 ///   [`heating_up::building_thermal_mass`].
 /// * `use_high_delta_v` - Whether Ū > 0.5 (true) or Ū ≤ 0.5 (false) for Δθ_v selection
@@ -82,7 +82,7 @@ pub fn calculate_room(
     let theta_e = climate.theta_e;
     let theta_b = climate.theta_b_residential;
     let theta_water = climate.theta_water;
-    let c_z = building.security_class.factor();
+    let c_z = building.security_class.c_z(building.building_type);
 
     // Get Δθ corrections from the heating system table
     let dt = tables::temperature::delta_theta(room.heating_system);
@@ -535,6 +535,7 @@ mod tests {
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         }
     }
 
@@ -569,6 +570,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         }
     }
 

@@ -31,6 +31,7 @@ import {
   INFILTRATION_METHOD_LABELS,
   isFloorHeating,
   SECURITY_CLASS_LABELS,
+  THERMAL_BRIDGE_LABELS,
 } from "../lib/constants";
 import type {
   AggregationMethod,
@@ -227,11 +228,23 @@ export function WarmteverliesInstellingen() {
               <>
                 <Select
                   id="security_class"
-                  label="Zekerheidsklasse"
-                  value={building.security_class}
-                  options={toOptions(SECURITY_CLASS_LABELS)}
+                  label="Aangrenzende panden"
+                  value={building.security_class === "a" ? "b" : building.security_class}
+                  options={toOptions(SECURITY_CLASS_LABELS).filter((o) => o.value !== "a")}
                   onChange={(e) =>
                     updateBuilding({ security_class: e.target.value as Building["security_class"] })
+                  }
+                />
+                <Select
+                  id="thermal_bridge_situation"
+                  label="Koudebrugtoeslag"
+                  value={building.thermal_bridge_situation ?? "other"}
+                  options={toOptions(THERMAL_BRIDGE_LABELS)}
+                  onChange={(e) =>
+                    updateBuilding({
+                      thermal_bridge_situation: e.target
+                        .value as Building["thermal_bridge_situation"],
+                    })
                   }
                 />
                 <Input

@@ -183,27 +183,76 @@ pub enum FrostProtectionType {
     ElectricPreheating,
 }
 
-/// Security class for heat loss to neighbors.
-/// ISSO 51 Table 2.16.
+/// Rekenwijze voor het warmteverlies naar aangrenzende panden (`c_z`).
+///
+/// ISSO 51:2023 par. 2.8 kent geen zekerheidsklassen meer (dat was de editie
+/// 2017): `c_z` volgt uit de ligging. De waarden `a` en `b` blijven leesbaar
+/// voor bestaande projecten en rekenen allebei volgens par. 2.8.1; `c` staat
+/// voor aangrenzende niet-woningen (par. 2.8.2). Zie [`SecurityClass::c_z`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SecurityClass {
-    /// Class A: no heat loss to neighbors assumed (c_z = 0)
+    /// Aangrenzende woningen, c_z volgens par. 2.8.1 (voorheen vast 0)
     A,
-    /// Class B: moderate risk (c_z = 0.5)
+    /// Aangrenzende woningen, c_z volgens par. 2.8.1 (voorheen vast 0,5)
     B,
-    /// Class C: high risk, neighbors may not heat (c_z = 1.0)
+    /// Aangrenzende niet-woningen, c_z = 1 (par. 2.8.2)
     C,
 }
 
+/// Correctiefactor `c_z` per ligging van het buurpand.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NeighborFactors {
+    /// Naastgelegen pand (wanden)
+    pub wall: f64,
+    /// Bovengelegen pand (plafonds)
+    pub ceiling: f64,
+    /// Ondergelegen pand (vloeren)
+    pub floor: f64,
+}
+
+impl NeighborFactors {
+    /// Dezelfde factor voor alle liggingen.
+    pub fn uniform(c_z: f64) -> Self {
+        Self {
+            wall: c_z,
+            ceiling: c_z,
+            floor: c_z,
+        }
+    }
+
+    /// Factor voor een scheidingsvlak met deze positie.
+    pub fn for_position(&self, position: VerticalPosition) -> f64 {
+        match position {
+            VerticalPosition::Wall => self.wall,
+            VerticalPosition::Ceiling => self.ceiling,
+            VerticalPosition::Floor => self.floor,
+        }
+    }
+}
+
 impl SecurityClass {
-    /// Returns the security factor c_z.
-    /// ISSO 51 Table 2.16.
-    pub fn factor(&self) -> f64 {
+    /// `c_z` voor de vertrekberekening volgens ISSO 51:2023 par. 2.8.
+    ///
+    /// - naastgelegen woning (tabel 2.16): 1,0 bij rijwoningen en
+    ///   twee-onder-een-kap, 0,67 bij gestapelde bouw. Een vertrek zonder
+    ///   buurwand heeft geen vlak en dus vanzelf geen verlies;
+    /// - bovengelegen woning: 0,5; ondergelegen woning: 0 (par. 2.8.1);
+    /// - niet-woningen: 1 voor elke ligging (par. 2.8.2).
+    pub fn c_z(&self, building_type: BuildingType) -> NeighborFactors {
         match self {
-            SecurityClass::A => 0.0,
-            SecurityClass::B => 0.5,
-            SecurityClass::C => 1.0,
+            SecurityClass::A | SecurityClass::B => NeighborFactors {
+                wall: match building_type {
+                    BuildingType::Porch | BuildingType::Gallery | BuildingType::Stacked => 0.67,
+                    BuildingType::Detached
+                    | BuildingType::SemiDetached
+                    | BuildingType::Terraced
+                    | BuildingType::EndOfTerrace => 1.0,
+                },
+                ceiling: 0.5,
+                floor: 0.0,
+            },
+            SecurityClass::C => NeighborFactors::uniform(1.0),
         }
     }
 }
@@ -279,6 +328,36 @@ pub enum BuildingType {
     Gallery,
     /// Stacked housing (gestapeld)
     Stacked,
+}
+
+/// Situatie voor de forfaitaire koudebrugtoeslag ΔU_TB (ISSO 51:2023 tabel 2.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ThermalBridgeSituation {
+    /// Toeslag al verrekend in de U-waarde volgens NTA 8800: 0
+    IncludedInU,
+    /// Nieuw gebouw, goed geïsoleerd met speciale voorzieningen: 0,02
+    NewWithProvisions,
+    /// Nieuw gebouw: 0,05
+    NewBuilding,
+    /// Isolatie aan de binnenzijde, doorbroken door plafonds: 0,15
+    InternalInsulation,
+    /// Overige situaties: 0,10
+    #[default]
+    Other,
+}
+
+impl ThermalBridgeSituation {
+    /// ΔU_TB in W/(m²·K).
+    pub fn delta_u_tb(&self) -> f64 {
+        match self {
+            ThermalBridgeSituation::IncludedInU => 0.0,
+            ThermalBridgeSituation::NewWithProvisions => 0.02,
+            ThermalBridgeSituation::NewBuilding => 0.05,
+            ThermalBridgeSituation::InternalInsulation => 0.15,
+            ThermalBridgeSituation::Other => 0.10,
+        }
+    }
 }
 
 /// Position of a construction element relative to adjacent buildings.
@@ -445,9 +524,16 @@ mod tests {
 
     #[test]
     fn test_security_class_factors() {
-        assert_eq!(SecurityClass::A.factor(), 0.0);
-        assert_eq!(SecurityClass::B.factor(), 0.5);
-        assert_eq!(SecurityClass::C.factor(), 1.0);
+        for class in [SecurityClass::A, SecurityClass::B] {
+            let row = class.c_z(BuildingType::Terraced);
+            assert_eq!((row.wall, row.ceiling, row.floor), (1.0, 0.5, 0.0));
+            let stacked = class.c_z(BuildingType::Gallery);
+            assert_eq!((stacked.wall, stacked.ceiling, stacked.floor), (0.67, 0.5, 0.0));
+        }
+        assert_eq!(
+            SecurityClass::C.c_z(BuildingType::Stacked),
+            NeighborFactors::uniform(1.0)
+        );
     }
 
     #[test]

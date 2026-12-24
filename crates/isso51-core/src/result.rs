@@ -57,6 +57,58 @@ pub struct RoomResult {
     pub extra_heat_loss: f64,
 }
 
+impl RoomResult {
+    /// Resultaat voor een onverwarmde ruimte: alle verliezen nul.
+    pub(crate) fn unheated(room: &crate::model::Room) -> Self {
+        Self {
+            room_id: room.id.clone(),
+            room_name: room.name.clone(),
+            theta_i: room.design_temperature(),
+            transmission: TransmissionResult {
+                h_t_exterior: 0.0,
+                h_t_adjacent_rooms: 0.0,
+                h_t_unheated: 0.0,
+                h_t_adjacent_buildings: 0.0,
+                h_t_ground: 0.0,
+                h_t_water: 0.0,
+                phi_t: 0.0,
+                norm_refs: vec![],
+            },
+            infiltration: InfiltrationResult {
+                h_i: 0.0,
+                z_i: 0.0,
+                phi_i: 0.0,
+                norm_refs: vec![],
+            },
+            ventilation: VentilationResult {
+                h_v: 0.0,
+                f_v: 0.0,
+                q_v: 0.0,
+                q_v_minimum: 0.0,
+                phi_v: 0.0,
+                phi_vent: 0.0,
+                norm_refs: vec![],
+            },
+            heating_up: HeatingUpResult {
+                phi_hu: 0.0,
+                p: 0.0,
+                a_g: 0.0,
+                norm_refs: vec![],
+            },
+            system_losses: SystemLossResult {
+                phi_floor_loss: 0.0,
+                phi_wall_loss: 0.0,
+                phi_ceiling_loss: 0.0,
+                phi_system_total: 0.0,
+                norm_refs: vec![],
+            },
+            total_heat_loss: 0.0,
+            basis_heat_loss: 0.0,
+            extra_heat_loss: 0.0,
+        }
+    }
+}
+
 /// Breakdown of transmission heat losses for a room.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct TransmissionResult {

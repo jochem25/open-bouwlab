@@ -62,11 +62,23 @@ export const VENTILATION_SYSTEM_LABELS: Record<string, string> = {
   system_e: "Systeem E (combinatie)",
 };
 
-/** Security class labels. */
+/**
+ * Aangrenzende panden: c_z volgens ISSO 51:2023 par. 2.8. Klasse a en b (editie
+ * 2017) rekenen gelijk; a blijft alleen bestaan voor eerder opgeslagen projecten.
+ */
 export const SECURITY_CLASS_LABELS: Record<string, string> = {
-  a: "Klasse A (c_z = 0)",
-  b: "Klasse B (c_z = 0,5)",
-  c: "Klasse C (c_z = 1,0)",
+  a: "Woningen (tabel 2.16)",
+  b: "Woningen (tabel 2.16)",
+  c: "Niet-woningen (c_z = 1)",
+};
+
+/** Forfaitaire koudebrugtoeslag, ISSO 51:2023 tabel 2.2 [W/(m²·K)]. */
+export const THERMAL_BRIDGE_LABELS: Record<string, string> = {
+  other: "Overige situaties (0,10)",
+  new_building: "Nieuw gebouw (0,05)",
+  new_with_provisions: "Nieuw, met speciale voorzieningen (0,02)",
+  internal_insulation: "Binnenisolatie, doorbroken door vloeren (0,15)",
+  included_in_u: "Al verrekend in de U-waarde (0)",
 };
 
 /** Boundary type labels (NL). */
