@@ -114,6 +114,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn geen_ontwerp_u_tussen_twee_verwarmde_ruimten() {
+        for (kind, verwacht) in [("heated", 0), ("unheated", 1), ("outside", 1)] {
+            let mut d = doc();
+            d["rooms"][1]["type"] = json!(kind);
+            let (status, r) = call(d.to_string()).await;
+            assert_eq!(status, StatusCode::OK, "{r}");
+            let values = r["construction_catalog"][0]["design_u_values"].as_array();
+            assert_eq!(values.map_or(0, Vec::len), verwacht, "{kind}: {r}");
+        }
+    }
+
+    #[tokio::test]
     async fn schemafout_is_422_met_pad_en_kapotte_json_400() {
         let mut fout = doc();
         fout["constructions"][0]["orientation"] = json!("scheef");

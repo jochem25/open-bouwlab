@@ -2,7 +2,7 @@
 
 ## IFC-keten na review D (2026-12-24, branch `feat/obl-ifc`, O-2026-12-24-06)
 - [x] Stap 1-6: matcher, enum-parsers, projectwaarden, BENG-vloer, ruimtefunctie, U/g/kozijnfractie
-- [ ] Uitrolvolgorde: eerst ifc-ruimtebalans (projectwaarden, `project_context`), dan deze repo
+- [ ] Uitrolvolgorde: eerst ifc-ruimtebalans (projectwaarden, `project_context`, `maaiveld_tov_peil_m`), dan deze repo
 - [ ] Contractwijziging `schemas/v1/thermal-import.schema.json`: na merge de main-commit in de pin van ifc-ruimtebalans zetten
 - [ ] IFCX-roundtrip verliest nog velden (review H-2, D-17)
 - [ ] Wizard: ruimte van onverwarmd naar verwarmd omzetten laat de functie op berging (15 °C) staan
@@ -11,6 +11,10 @@
 - [x] Ventilatie uit IFC, stap 14: ventilatie-import v1 in ifc-ruimtebalans (bron van het schema)
 - [ ] Ventilatie uit IFC, stap 16: `/import/ventilatie` en de proxy (`uitvoer=ventilatie` wordt nu geweigerd); daarna 18-20. Stap 15 en 17 lopen elders
 - [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
+- [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
+- [ ] ISSO 53 bij IFC-import (G-8): gebruiksfunctie, personen en debiet per ruimte uit ventilatie-import v1 overnemen. De ISSO 53-kern en normkeuze bestaan; afstemmen met `feat/obl-herstel`
+- [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
+- [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)
 - [ ] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge
 
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)

@@ -43,6 +43,10 @@ export interface ThermalRoom {
   function?: string | null;
   /** Herkomst van `function` (bv. pset of IfcSpace-eigenschap). Additief. */
   function_source?: string | null;
+  /** Ontwerpbinnentemperatuur uit het model [graden C]; de Rust-import zet hem op `custom_temperature`. */
+  design_temperature_c?: number | null;
+  /** Herkomst van `design_temperature_c`. */
+  design_temperature_source?: string | null;
 }
 
 export interface ThermalConstructionLayer {

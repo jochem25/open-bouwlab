@@ -11,6 +11,8 @@ const GEKOPPELD: ReadonlyArray<readonly [string, string]> = [
   ["metaal_aluminium_profiel", "metaal-aluminium"],
   ["hout_vuren_generiek", "hout-naaldhout"],
   ["hout_vuren_ntb", "hout-naaldhout"],
+  ["hout_hardhout_profiel_iroko", "hout-tropisch-hardhout"],
+  ["hout_hardhout_profiel_frake_onbehandeld", "hout-tropisch-hardhout"],
   ["hout_clt_generiek", "hout-clt-vuren-nta-8800-forfaitair"],
   ["Holz", "hout-naaldhout"],
   ["n7_isolatie_PIR", "isolatie-kunststof-pir"],
@@ -43,6 +45,10 @@ const OPEN: ReadonlyArray<readonly [string, NoMatchReason]> = [
   ["steenachtig_baksteen_generiek", "onbekend_kenmerk"],
   ["beton_cellenbeton_ntb", "onbekend_kenmerk"],
   ["isolatie_bestaatniet_ntb", "onbekend_kenmerk"],
+  ["kunststof_ntb_plaat_wit", "te_bepalen"],
+  ["hout_bi_54mm_dubbel_helder_WBDBO00", "onbekend_kenmerk"],
+  ["kunststof_eva-schuim_plaat", "onbekend_kenmerk"],
+  ["samengesteld_element_plafond_systeemplafond_600x600_wit", "onbekend_kenmerk"],
   ["Isolatie", "te_bepalen"],
   ["Isolatie 120 mm", "te_bepalen"],
   ["Thermische isolatie", "te_bepalen"],
@@ -57,6 +63,16 @@ const OPEN: ReadonlyArray<readonly [string, NoMatchReason]> = [
 describe("matchIfcMaterial: NAA.K.T. en open namen", () => {
   it.each(GEKOPPELD)("%s -> %s", (naam, id) => {
     expect(matchIfcMaterial(naam).material?.id ?? null).toBe(id);
+  });
+
+  it.each([
+    ["kunststof_epoxyhars_bedekking_gietvloer", "kunststof-polypropyleen-pp"],
+    ["hout_wenge_profiel", "hout-tropisch-hardhout"],
+    ["metaal_messing_plaat", "metaal-staal"],
+  ])("%s valt terug op de hoofdgroep, als aanname", (naam, id) => {
+    const m = matchIfcMaterial(naam);
+    expect(m.material?.id).toBe(id);
+    expect(m.confidence).toBe("heuristic");
   });
 
   it.each(OPEN)("%s blijft open (%s)", (naam, reason) => {

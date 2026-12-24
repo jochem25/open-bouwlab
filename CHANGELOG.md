@@ -13,6 +13,10 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 - **thermal-import**: optioneel `g_value` en `frame_fraction` op openingen, `function` en `function_source` op ruimten. Versie blijft 1.2
 - **Strenge controle bij `/import/thermal`**: het document wordt getoetst aan het schema, inclusief verwijzingen tussen ruimten, vlakken en openingen. Fout = 422 met het JSON-pad (was 400 of een stille standaardwaarde: een onbekende buurruimte rekende als buitenlucht). Onbekende velden staan in de waarschuwingen. Het antwoord van de analyse-service krijgt dezelfde controle (502). Zie `docs/2026-12-24-schemacontrole-import.md`
 - **Ontwerp-U uit het IFC naast de berekende U**: nieuw optioneel `design_u_value` en `design_u_source` op constructies. Wijkt de berekende U meer dan 10 % af, dan volgt een melding in de IFC-import, de importwizard en de checklist. De berekening blijft met de berekende U rekenen
+- **Geen ontwerp-U-toets tussen twee verwarmde ruimten**: de melding geldt alleen voor vlakken naar buiten, grond, water of een onverwarmde ruimte
+- **Ontwerptemperatuur uit het IFC**: nieuw optioneel `design_temperature_c` en `design_temperature_source` op ruimten. De waarde gaat voor de temperatuur die bij de ruimtefunctie hoort
+- **Maaiveld ten opzichte van peil** in de projectwaarden van de IFC-analyse, in plaats van een hoogte in het IFC. **Vereist een analyse-service die `maaiveld_tov_peil_m` kent**; een oudere geeft een fout
+- **NAA.K.T.-namen met een onbekend kenmerk**: hout, kunststof, metaal en glas vallen terug op een materiaal van de hoofdgroep, zichtbaar als aanname in de checklist. Isolatie, beton en steenachtig blijven open, net als een naam die zichzelf tegenspreekt (`hout_.._dubbel_helder` is een ruit). `hout_hardhout`, `hout_iroko` en `hout_frake` zijn gekoppeld aan tropisch hardhout
 - **Herleidbaar naar het model**: optioneel `ifc_global_id` op constructies en openingen; `/import/thermal` geeft per rekenelement de IFC-GlobalIds terug (`element_sources`) en het project bewaart ze
 
 ### 🔄 Gewijzigd

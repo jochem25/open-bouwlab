@@ -11,7 +11,8 @@ export type VloerKeuze = "" | "grond" | "buitenlucht";
 
 /** Formulierwaarden: tekst zoals ingevoerd, zodat het formulier te herstellen is. */
 export interface IfcProjectForm {
-  maaiveld_m: string;
+  /** Hoogte ten opzichte van peil; onder peil is negatief. */
+  maaiveld_tov_peil_m: string;
   vloer_op_maaiveld: VloerKeuze;
   true_north_deg: string;
   rc_vloer: string;
@@ -25,7 +26,7 @@ export interface IfcProjectForm {
 }
 
 export const EMPTY_PROJECT_FORM: IfcProjectForm = {
-  maaiveld_m: "",
+  maaiveld_tov_peil_m: "",
   vloer_op_maaiveld: "",
   true_north_deg: "",
   rc_vloer: "",
@@ -45,7 +46,7 @@ interface Rekenzone {
 }
 
 export interface IfcProjectContext {
-  maaiveld_m?: number;
+  maaiveld_tov_peil_m?: number;
   vloer_op_maaiveld?: "grond" | "buitenlucht";
   true_north_deg?: number;
   rekenzones?: Rekenzone[];
@@ -104,8 +105,8 @@ export function parseProjectForm(form: IfcProjectForm): ParsedProjectForm {
   };
 
   const context: IfcProjectContext = {};
-  const maaiveld = num(form.maaiveld_m, "Maaiveld", -500, 9000);
-  if (maaiveld !== undefined) context.maaiveld_m = maaiveld;
+  const maaiveld = num(form.maaiveld_tov_peil_m, "Maaiveld", -500, 500);
+  if (maaiveld !== undefined) context.maaiveld_tov_peil_m = maaiveld;
   if (form.vloer_op_maaiveld) context.vloer_op_maaiveld = form.vloer_op_maaiveld;
   const north = num(form.true_north_deg, "Noordrichting", -360, 360);
   if (north !== undefined) context.true_north_deg = north;

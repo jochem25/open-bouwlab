@@ -75,6 +75,9 @@ struct ErrorBody {
 struct ProjectContext {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     maaiveld_m: Option<f64>,
+    /// Maaiveld ten opzichte van peil; de engine weigert hem naast `maaiveld_m`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    maaiveld_tov_peil_m: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     vloer_op_maaiveld: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -884,13 +887,13 @@ mod tests {
         let base = spawn_sidecar(app).await;
         let (status, v) = call_project(
             &base,
-            r#"{"maaiveld_m": -0.5, "kozijnen": [{"patroon": ".", "u_w": 1.2}], "rekenzones": []}"#,
+            r#"{"maaiveld_tov_peil_m": -0.5, "kozijnen": [{"patroon": ".", "u_w": 1.2}], "rekenzones": []}"#,
         )
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(
             v["project"],
-            json!({"maaiveld_m": -0.5, "kozijnen": [{"patroon": ".", "u_w": 1.2}]})
+            json!({"maaiveld_tov_peil_m": -0.5, "kozijnen": [{"patroon": ".", "u_w": 1.2}]})
         );
 
         // Een oudere sidecar zwijgt over de projectwaarden: geen stille uitkomst.

@@ -13,7 +13,7 @@ const FIELD =
   "w-full rounded-md border-[1.5px] border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-3 py-2 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-50";
 
 const NUMBERS: { key: keyof IfcProjectForm; label: string }[] = [
-  { key: "maaiveld_m", label: "Maaiveld (hoogte in het IFC, m)" },
+  { key: "maaiveld_tov_peil_m", label: "Maaiveld t.o.v. peil (m, eronder is min)" },
   { key: "true_north_deg", label: "Noorden (graden rechtsom vanaf model-Y)" },
   { key: "rc_vloer", label: "Rc vloer (m²K/W)" },
   { key: "rc_gevel", label: "Rc gevel (m²K/W)" },

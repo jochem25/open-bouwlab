@@ -78,6 +78,10 @@ pub struct ThermalRoom {
     /// Ruimtefunctie-term uit het model (Bbl/pset, bijv. "toiletruimte").
     #[serde(default)]
     pub function: Option<String>,
+    /// Ontwerpbinnentemperatuur uit het model [graden C]; gaat voor de
+    /// temperatuur die bij de functie hoort.
+    #[serde(default)]
+    pub design_temperature_c: Option<f64>,
 }
 
 /// Ruimtefunctie-term uit het model naar [`RoomFunction`], of `None` als de
@@ -927,9 +931,12 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     mirrored: orientation != construction.orientation,
                     source_id: construction.id.clone(),
                     ifc_global_id: construction.ifc_global_id.clone(),
-                    design_u: construction.design_u_value.map(|u| {
-                        (u, construction.design_u_source.clone().unwrap_or_default())
-                    }),
+                    // Tussen twee verwarmde ruimten geen toets op de ontwerp-U:
+                    // die geldt voor de schil.
+                    design_u: construction
+                        .design_u_value
+                        .filter(|_| boundary_type != BoundaryType::AdjacentRoom)
+                        .map(|u| (u, construction.design_u_source.clone().unwrap_or_default())),
                 });
 
                 // Map openings as separate ConstructionElements (not grouped).
@@ -1270,7 +1277,10 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             id: thermal_room.id.clone(),
             name: thermal_room.name.clone(),
             function,
-            custom_temperature: None,
+            custom_temperature: match thermal_room.room_type {
+                ThermalRoomType::Heated => thermal_room.design_temperature_c,
+                _ => None,
+            },
             floor_area,
             height,
             constructions: elements,
@@ -1878,6 +1888,7 @@ mod tests {
                 volume_m3: None,
                 boundary_polygon: None,
                 function: None,
+                design_temperature_c: None,
             },
             ThermalRoom {
                 id: "oc-b".to_string(),
@@ -1890,6 +1901,7 @@ mod tests {
                 volume_m3: None,
                 boundary_polygon: None,
                 function: None,
+                design_temperature_c: None,
             },
             ThermalRoom {
                 id: "oc-out".to_string(),
@@ -1902,6 +1914,7 @@ mod tests {
                 volume_m3: None,
                 boundary_polygon: None,
                 function: None,
+                design_temperature_c: None,
             },
         ];
 
@@ -2044,6 +2057,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -2056,6 +2070,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -2151,6 +2166,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -2163,6 +2179,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -2431,6 +2448,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -2443,6 +2461,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-unheated".to_string(),
@@ -2455,6 +2474,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -2568,6 +2588,7 @@ mod tests {
             volume_m3: None,
             boundary_polygon: None,
             function: None,
+            design_temperature_c: None,
         }];
         rooms.extend(peer_rooms);
         ThermalImport {
@@ -2596,6 +2617,7 @@ mod tests {
             volume_m3: None,
             boundary_polygon: None,
             function: None,
+            design_temperature_c: None,
         }
     }
 
@@ -2886,6 +2908,7 @@ mod tests {
             volume_m3: None,
             boundary_polygon: None,
             function: None,
+            design_temperature_c: None,
         }
     }
 
@@ -2952,6 +2975,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3063,6 +3087,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3202,6 +3227,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3271,6 +3297,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3341,6 +3368,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3398,6 +3426,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3453,6 +3482,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![wall_with_layers("c1", "r1", "r-out", 10.0, layers)],
@@ -3877,6 +3907,7 @@ mod tests {
                     volume_m3: None,
                     boundary_polygon: None,
                     function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![ThermalConstruction {

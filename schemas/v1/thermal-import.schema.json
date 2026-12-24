@@ -74,6 +74,16 @@
           "type": ["string", "null"],
           "description": "Optional: where `function` came from (pset/property)."
         },
+        "design_temperature_c": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "maximum": 50,
+          "description": "Optional: indoor design temperature from the model in degrees Celsius. Takes precedence over the default of `function` for heated rooms."
+        },
+        "design_temperature_source": {
+          "type": ["string", "null"],
+          "description": "Optional: where `design_temperature_c` came from (pset/property)."
+        },
         "zone": {
           "type": "string",
           "description": "Optional: zone name (Revit export); becomes a zone in the project."

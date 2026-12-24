@@ -159,14 +159,14 @@ describe("ProjectContextForm", () => {
     const html = renderToString(
       <UploadPanel busy={false} progress={null} error={null} onFile={() => {}}>
         <ProjectContextForm
-          value={{ ...EMPTY_PROJECT_FORM, maaiveld_m: "4,56" }}
+          value={{ ...EMPTY_PROJECT_FORM, maaiveld_tov_peil_m: "-1,74" }}
           errors={["Rc dak: fout"]}
           busy={false}
           onChange={() => {}}
         />
       </UploadPanel>,
     );
-    expect(html).toContain('value="4,56"');
+    expect(html).toContain('value="-1,74"');
     expect(html).toContain("Rc dak: fout");
     expect(html).toMatch(/<details[^>]*open/);
   });

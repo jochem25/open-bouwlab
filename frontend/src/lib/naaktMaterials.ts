@@ -40,8 +40,11 @@ export const NAAKT_TO_MATERIAL: Readonly<Record<string, string>> = {
   "hout/beuken": "hout-loofhout",
   "hout/clt": "hout-clt-vuren-nta-8800-forfaitair",
   "hout/eiken": "hout-loofhout",
+  "hout/frake": "hout-tropisch-hardhout",
   "hout/grenen": "hout-naaldhout",
   "hout/hardboard": "hout-hardboard-hdf",
+  "hout/hardhout": "hout-tropisch-hardhout",
+  "hout/iroko": "hout-tropisch-hardhout",
   "hout/mdf": "hout-mdf",
   "hout/merbau": "hout-tropisch-hardhout",
   "hout/multiplex": "hout-hardhout-multiplex",
@@ -92,6 +95,22 @@ export const NAAKT_TO_MATERIAL: Readonly<Record<string, string>> = {
   "virtueel/lucht": "spouw-spouw-niet-gevent-rd-0-17",
 };
 
+/**
+ * Terugval op de hoofdgroep bij een onbekend kenmerk. Alleen groepen waarin de
+ * lambda's zo dicht bij elkaar liggen (of zo hoog zijn) dat het kenmerk de U
+ * nauwelijks verandert; gekozen is de hoge kant. Isolatie, beton en steenachtig
+ * staan er bewust niet in: daar scheelt het kenmerk een factor tien.
+ */
+const HOOFDGROEP_TO_MATERIAL: Readonly<Record<string, string>> = {
+  glas: "glas-glas-float",
+  hout: "hout-tropisch-hardhout",
+  kunststof: "kunststof-polypropyleen-pp",
+  metaal: "metaal-staal",
+};
+
+/** De rest van de naam spreekt de hoofdgroep tegen (`hout_bi_54mm_dubbel_helder` is een ruit). */
+const SPREEKT_TEGEN = /helder|glas|dubbel|triple|schuim|foam|isolatie|wol(?:_|$)|vezel/;
+
 /** Codeprefix uit oudere templates: `n7_`, `f2_`, `NLRS_h3_`, `XX_f6_`. */
 const CODE_PREFIX = /^(?:[a-z]{2,4}_)?[a-z]\d{1,2}_/;
 
@@ -99,6 +118,8 @@ export type NaaktLookup =
   /** Geen NAA.K.T.-vorm. */
   | { kind: "geen_naakt" }
   | { kind: "gekoppeld"; materialId: string }
+  /** Kenmerk onbekend; materiaal aangenomen op de hoofdgroep. */
+  | { kind: "hoofdgroep"; materialId: string }
   /** Kenmerk is `ntb`, `generiek` of leeg. */
   | { kind: "te_bepalen" }
   /** Kenmerk ingevuld, maar geen eenduidig databasemateriaal. */
@@ -116,5 +137,9 @@ export function lookupNaakt(ifcName: string): NaaktLookup {
   const materialId = NAAKT_TO_MATERIAL[`${naam}/${kenmerk}`];
   if (materialId) return { kind: "gekoppeld", materialId };
   // Oude prefixnamen volgen v2.5 niet strikt: die mogen nog op trefwoord.
-  return withoutPrefix === lower ? { kind: "onbekend_kenmerk" } : { kind: "geen_naakt" };
+  if (withoutPrefix !== lower) return { kind: "geen_naakt" };
+  const groepId = HOOFDGROEP_TO_MATERIAL[naam];
+  return groepId && !SPREEKT_TEGEN.test(segments.slice(1).join("_"))
+    ? { kind: "hoofdgroep", materialId: groepId }
+    : { kind: "onbekend_kenmerk" };
 }

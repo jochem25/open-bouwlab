@@ -54,3 +54,19 @@ fn functie_uit_het_model_bepaalt_de_temperatuur() {
     // De verwarmde meterkast telt mee in het vloeroppervlak, de garage niet.
     assert_eq!(result.project.building.total_floor_area, 47.0);
 }
+
+/// G-13: de ontwerptemperatuur uit het model gaat voor die van de functie.
+#[test]
+fn ontwerptemperatuur_uit_het_model_gaat_voor_de_functie() {
+    let result = map_thermal_import(import(json!([
+        {"id": "a", "name": "techniek", "type": "heated", "area_m2": 2.0, "height_m": 2.5,
+         "function": "technische ruimte", "design_temperature_c": 10.0},
+        {"id": "b", "name": "gang", "type": "heated", "area_m2": 8.0, "height_m": 2.5,
+         "function": "verkeersruimte"},
+        {"id": "c", "name": "garage", "type": "unheated", "area_m2": 20.0, "height_m": 2.5,
+         "design_temperature_c": 5.0}
+    ])));
+    let temps: Vec<Option<f64>> =
+        result.project.rooms.iter().map(|r| r.custom_temperature).collect();
+    assert_eq!(temps, [Some(10.0), None, None]);
+}

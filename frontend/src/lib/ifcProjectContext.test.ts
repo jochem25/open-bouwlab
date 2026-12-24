@@ -12,7 +12,7 @@ describe("parseProjectForm", () => {
   it("vult het contract van de engine, met komma of punt", () => {
     const { context, errors } = parseProjectForm(
       form({
-        maaiveld_m: "4,56",
+        maaiveld_tov_peil_m: "-1,74",
         vloer_op_maaiveld: "grond",
         true_north_deg: "-12.5",
         rc_vloer: "6,3",
@@ -25,7 +25,7 @@ describe("parseProjectForm", () => {
     );
     expect(errors).toEqual([]);
     expect(context).toEqual({
-      maaiveld_m: 4.56,
+      maaiveld_tov_peil_m: -1.74,
       vloer_op_maaiveld: "grond",
       true_north_deg: -12.5,
       constructies: [
@@ -45,12 +45,12 @@ describe("parseProjectForm", () => {
   });
 
   it("maaiveld 0 is een waarde, geen leeg veld", () => {
-    expect(parseProjectForm(form({ maaiveld_m: "0" })).context).toEqual({ maaiveld_m: 0 });
+    expect(parseProjectForm(form({ maaiveld_tov_peil_m: "0" })).context).toEqual({ maaiveld_tov_peil_m: 0 });
   });
 
   it("meldt elke onbruikbare waarde", () => {
     const { errors } = parseProjectForm(
-      form({ maaiveld_m: "abc", rc_dak: "0", ggl_raam: "1,2", rekenzones: "zonder ruimten\nA = *\nB = *" }),
+      form({ maaiveld_tov_peil_m: "abc", rc_dak: "0", ggl_raam: "1,2", rekenzones: "zonder ruimten\nA = *\nB = *" }),
     );
     expect(errors).toHaveLength(5);
     expect(errors.join(" ")).toMatch(/Maaiveld.*Rc dak.*ggl ramen.*zonder ruimten.*hooguit een zone/);

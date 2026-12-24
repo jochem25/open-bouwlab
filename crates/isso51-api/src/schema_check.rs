@@ -201,6 +201,27 @@ mod tests {
     }
 
     #[test]
+    fn velden_uit_het_model_zijn_bekend_en_begrensd() {
+        let mut doc = fixture();
+        doc["rooms"][0]["design_temperature_c"] = json!(20.0);
+        doc["rooms"][0]["design_temperature_source"] = json!("KBA_Ruimte.x");
+        doc["constructions"][0]["design_u_value"] = json!(0.2);
+        doc["constructions"][0]["design_u_source"] = json!("KBA_Bouwfysica.u_w_m2k");
+        doc["constructions"][0]["ifc_global_id"] = json!("0000000000000000000001");
+        parse_thermal(&doc).unwrap();
+        assert_eq!(unknown_thermal_fields(&doc), Vec::<String>::new());
+        // 293 is kelvin; nul en negatief zijn geen waarde.
+        let e = fout(|d| d["rooms"][0]["design_temperature_c"] = json!(293.15));
+        assert!(e.contains("rooms[0].design_temperature_c"), "{e}");
+        let e = fout(|d| d["constructions"][0]["design_u_value"] = json!(-0.2));
+        assert!(e.contains("constructions[0].design_u_value"), "{e}");
+        let e = fout(|d| d["constructions"][0]["design_u_value"] = json!("0,2"));
+        assert!(e.contains("constructions[0].design_u_value"), "{e}");
+        let e = fout(|d| d["constructions"][0]["ifc_global_id"] = json!(12));
+        assert!(e.contains("constructions[0].ifc_global_id"), "{e}");
+    }
+
+    #[test]
     fn lange_lijst_wordt_geteld() {
         let e = fout(|d| {
             d["open_connections"] = json!(vec![Value::Null; 8]);

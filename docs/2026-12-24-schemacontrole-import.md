@@ -22,9 +22,15 @@
 | Rekenwaarde | altijd de U uit de lagen of de handmatige U; de ontwerp-U rekent nooit mee |
 | Toets | afwijking t.o.v. de ontwerp-U groter dan 10 % geeft een melding |
 | Waar | IFC-import (tabel Constructies), samenvatting van de importwizard, checklist na overname |
+| Tussen twee verwarmde ruimten | geen toets; de waarde wordt daar niet overgenomen (besluit 24-12) |
 | Open materiaal | geen toets: die opbouw blokkeert de berekening al |
 
 De checklist rekent met de actuele U en verdwijnt dus als de opbouw is aangepast.
+
+## Ontwerptemperatuur
+
+`design_temperature_c` op Room (groter dan 0 tot en met 50) wordt bij een verwarmde ruimte
+`custom_temperature`. Zonder waarde geldt de temperatuur van de ruimtefunctie.
 
 ## Herleidbaarheid
 
