@@ -9,7 +9,8 @@
 - [ ] Reviewpunten scripts B17 t/m B20 en conventie eenheden B23 (mm in CLAUDE.md, m in project.schema.json)
 - [x] OBL-4: rapporten, npm/cargo audit, mcp-server (zie CHANGELOG)
 - [ ] cargo audit, 3 over: lopdf 0.31 (via printpdf 0.7), libsqlite3-sys (rusqlite en sqlx samen ophogen), rsa (staat via sqlx in de lockfile, wordt niet meegebouwd)
-- [ ] Rapport: optelling in de vertrektabel is niet na te rekenen (infiltratie staat er los bij, kwadratische sommatie niet genoemd) - besluit over de opzet nodig (review B9)
+- [x] Rapport: vertrektabel na te rekenen (review B9)
+- [ ] test.yml: branch feat/obl-herstel weer uit de push-trigger halen bij de merge
 - [ ] Rapport: kop kan onderaan een pagina los van zijn tabel staan; centreren van afbeeldingen werkt niet (openaec-layout); datum in UTC; ongebruikt commando `generate_report_pdf` schrijft naar elk pad
 - [ ] openaec-reports: submodule-pin staat alleen op een feature-branch (review B11)
 - [ ] BENG 2 blijft lager dan het certificaat (-21 % en -73 %): tapwater (geval 2) en PV nog niet verklaard

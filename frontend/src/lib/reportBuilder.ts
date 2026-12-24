@@ -341,6 +341,14 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
   };
 }
 
+/** Uitleg onder de vertrektabel; gelijk aan `ROOM_SUM_NOTE` in gen_pdf.rs. */
+const ROOM_SUM_NOTE = [
+  "Φ_totaal = Φ_basis + Φ_extra (Φ_basis en Φ_extra staan per vertrek onder Totaal).",
+  "Φ_basis = Φ_T - Φ_buren + Φ_i.",
+  "Φ_extra = √(Φ_vent² + Φ_buren² + Φ_hu²): deze verliezen treden niet altijd gelijktijdig op en worden daarom kwadratisch opgeteld (ISSO 51, formule 4.22).",
+  "Φ_buren is het deel van Φ_T naar aangrenzende gebouwen; een negatieve waarde telt in Φ_extra als 0. Φ_vent is het ventilatieverlies dat meetelt, bij natuurlijke toevoer na aftrek van Φ_i. Φ_sys telt niet mee in Φ_totaal. Een negatief totaal kan op 0 zijn gezet.",
+].join("<br>");
+
 /** Sectie "Vertrekken" — parent met overzicht-tabel + sub-chapters per vertrek.
  *
  * Output: array sections. Eerste is het parent-hoofdstuk "Vertrekken"
@@ -362,6 +370,7 @@ function buildVertrekkenChapter(
   if (!toggles.vertrekkenOverzicht && !toggles.perVertrek) {
     return [];
   }
+  const thetaE = project.climate.theta_e ?? DEFAULT_THETA_E;
   const parentContent: Record<string, unknown>[] = [];
   if (toggles.vertrekkenOverzicht) {
     parentContent.push({
@@ -371,23 +380,30 @@ function buildVertrekkenChapter(
         "Vertrek",
         "θ_i [°C]",
         "Φ_T [W]",
+        "Φ_buren [W]",
         "Φ_i [W]",
-        "Φ_v [W]",
+        "Φ_vent [W]",
         "Φ_hu [W]",
-        "Φ_sys [W]",
         "Φ_totaal [W]",
+        "Φ_sys [W]",
       ],
+      column_widths: [34, 16, 16, 19, 15, 19, 17, 21, 17],
       rows: result.rooms.map((r) => [
         r.room_name,
         fmt2(r.theta_i),
         fmtW(r.transmission.phi_t),
+        fmtW(r.transmission.h_t_adjacent_buildings * (r.theta_i - thetaE)),
         fmtW(r.infiltration.phi_i),
-        fmtW(r.ventilation.phi_v),
+        fmtW(r.ventilation.phi_vent),
         fmtW(r.heating_up.phi_hu),
-        fmtW(r.system_losses.phi_system_total),
         fmtW(r.total_heat_loss),
+        fmtW(r.system_losses.phi_system_total),
       ]),
     });
+    parentContent.push(
+      { type: "spacer", height_mm: 2 },
+      { type: "paragraph", text: ROOM_SUM_NOTE },
+    );
   }
   const parent: Record<string, unknown> = {
     title: "Vertrekken",

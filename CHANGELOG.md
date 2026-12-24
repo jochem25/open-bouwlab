@@ -43,6 +43,7 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Geen vastloper meer bij accenten of Griekse letters in een tabelcel; tekst na "<" blijft staan en `<br>` geeft een nieuwe regel
 - Paginanummers in de inhoudsopgave kloppen, ook bij lange teksten
 - Transparante logo's en grafieken komen op wit in plaats van zwart; een hoge voetafbeelding en de rapporttitel vallen niet meer over inhoud en logo
+- Vertrektabel (ISSO 51) is na te rekenen: kolommen voor buren, infiltratie en meetellende ventilatie, met uitleg over de sommatie
 - Tabellen gebruiken de meegegeven kolombreedten; lege colofonregels vervallen
 - PDF kleiner: portiekwoning 2,41 -> 0,99 MB
 

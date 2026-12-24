@@ -13,6 +13,12 @@ use isso51_desktop_lib::reports::{generator, schema};
 use isso51_core::model::Project;
 use isso51_core::result::ProjectResult;
 
+/// Uitleg onder de vertrektabel; gelijk aan `ROOM_SUM_NOTE` in reportBuilder.ts.
+const ROOM_SUM_NOTE: &str = "Φ_totaal = Φ_basis + Φ_extra (Φ_basis en Φ_extra staan per vertrek onder Totaal).<br>\
+    Φ_basis = Φ_T - Φ_buren + Φ_i.<br>\
+    Φ_extra = √(Φ_vent² + Φ_buren² + Φ_hu²): deze verliezen treden niet altijd gelijktijdig op en worden daarom kwadratisch opgeteld (ISSO 51, formule 4.22).<br>\
+    Φ_buren is het deel van Φ_T naar aangrenzende gebouwen; een negatieve waarde telt in Φ_extra als 0. Φ_vent is het ventilatieverlies dat meetelt, bij natuurlijke toevoer na aftrek van Φ_i. Φ_sys telt niet mee in Φ_totaal. Een negatief totaal kan op 0 zijn gezet.";
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
@@ -178,7 +184,8 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
     let mut overview_rows: Vec<Vec<String>> = Vec::new();
     for room_result in &result.rooms {
         let phi_t = room_result.transmission.phi_t;
-        let phi_v = room_result.ventilation.phi_v + room_result.infiltration.phi_i;
+        let phi_neighbours = room_result.transmission.h_t_adjacent_buildings
+            * (room_result.theta_i - project.climate.theta_e);
         let phi_hu = room_result.heating_up.phi_hu;
         let phi_sys = room_result.system_losses.phi_system_total;
         let phi_total = room_result.total_heat_loss;
@@ -187,29 +194,34 @@ fn build_report_data(project: &Project, result: &ProjectResult) -> schema::Repor
             room_result.room_name.clone(),
             format!("{:.2}", room_result.theta_i),
             format!("{:.0}", phi_t),
-            format!("{:.0}", phi_v),
+            format!("{:.0}", phi_neighbours),
+            // + 0.0 maakt van -0 een 0
+            format!("{:.0}", room_result.infiltration.phi_i.round() + 0.0),
+            format!("{:.0}", room_result.ventilation.phi_vent),
             format!("{:.0}", phi_hu),
-            format!("{:.0}", phi_sys),
             format!("{:.0}", phi_total),
+            format!("{:.0}", phi_sys),
         ]);
     }
     sections.push(Section {
         title: "Vertrekken overzicht".into(),
         level: 1,
         content: vec![Block::Table {
-                column_widths: None,
+            column_widths: Some(vec![34.0, 16.0, 16.0, 19.0, 15.0, 19.0, 17.0, 21.0, 17.0]),
             title: Some("Samenvatting per vertrek".into()),
             headers: vec![
                 "Vertrek".into(),
                 "θ_i (°C)".into(),
                 "Φ_T (W)".into(),
-                "Φ_v (W)".into(),
+                "Φ_buren (W)".into(),
+                "Φ_i (W)".into(),
+                "Φ_vent (W)".into(),
                 "Φ_hu (W)".into(),
-                "Φ_sys (W)".into(),
                 "Φ_totaal (W)".into(),
+                "Φ_sys (W)".into(),
             ],
             rows: overview_rows,
-        }],
+        }, Block::Spacer { height_mm: 2.0 }, Block::Paragraph { text: ROOM_SUM_NOTE.into() }],
     });
 
     // ───── 3. Per-vertrek details (level 2) ────────────────────────────
