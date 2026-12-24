@@ -29,6 +29,8 @@ import {
   type ResolvedDonutSegment,
 } from "./reportCharts";
 import {
+  hasNaturalSupply,
+  NATURAL_SUPPLY_NOTE,
   isso53DonutSegments,
   isso53DonutSummary,
   isso53MaatgevendVermogen,
@@ -621,6 +623,9 @@ function buildVertrekkenChapter(
           fmtW(r.totalHeatLoss),
         ]),
       },
+      ...(hasNaturalSupply(project.ventilation.system_type)
+        ? [{ type: "paragraph", text: NATURAL_SUPPLY_NOTE }]
+        : []),
     ],
   };
   return [parent, ...buildRoomDetailSections(project, result, isso53Rooms)];

@@ -90,6 +90,15 @@ function isso53RoomToChartRoom(room: Isso53RoomResult): RoomResult {
  * ISSO 53-result. Categorieën: transmissie / ventilatie / infiltratie /
  * opwarmtoeslag / systeem.
  */
+/** Natuurlijke toevoer (systeem A en C): Φ_HL telt max(Φ_V, Φ_I), formule 4.41. */
+export function hasNaturalSupply(systemType: string): boolean {
+  return systemType === "system_a" || systemType === "system_c";
+}
+
+export const NATURAL_SUPPLY_NOTE =
+  "Natuurlijke toevoer: in Φ_HL telt per vertrek de grootste van Φ_V en Φ_I mee, " +
+  "niet de som (ISSO 53 formule 4.41).";
+
 export function isso53StackedBarRooms(
   result: Isso53ProjectResult,
 ): RoomResult[] {

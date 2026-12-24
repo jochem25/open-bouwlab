@@ -831,6 +831,9 @@ function Isso53Results({
               ))}
             </tbody>
           </Table>
+          {hasNaturalSupply(project.ventilation.system_type) && (
+            <p className="mt-2 text-xs text-on-surface-muted">{NATURAL_SUPPLY_NOTE}</p>
+          )}
         </Card>
 
         {/* Per-vertrek detail — transmissie + ventilatie/infiltratie

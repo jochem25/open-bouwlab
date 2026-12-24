@@ -140,6 +140,16 @@ pub enum VentilationSystemType {
     SystemE,
 }
 
+impl VentilationSystemType {
+    /// Natuurlijke toevoer van ventilatielucht (systeem A en C). Dan geldt
+    /// max(Φ_i, Φ_vent) (formule 4.41, 3.19), anders de som (4.42, 3.18).
+    /// Systeem E is gemengd per zone; het model kent geen systeem per vertrek,
+    /// dus daar geldt de som (hoogste waarde).
+    pub fn has_natural_supply(self) -> bool {
+        matches!(self, Self::SystemA | Self::SystemC)
+    }
+}
+
 /// Gebouwtype-positie voor infiltratie (ISSO 53 tabel 4.8).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]

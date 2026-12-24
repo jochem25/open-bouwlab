@@ -3,7 +3,7 @@
 use crate::error::Result;
 use crate::formulas::RHO_CP_AIR;
 use crate::model::{Room, VentilationConfig};
-use crate::model::enums::{HeatingSystem, VentilatieBouwfase};
+use crate::model::enums::HeatingSystem;
 use crate::tables::ventilation_requirements::{requirement, ventilation_rate_per_person};
 use crate::tables::temperature::resolve_theta_i;
 use crate::tables::temperature_stratification::delta_theta_v;
@@ -50,7 +50,7 @@ pub fn calculate_ventilation(
     heating_system: HeatingSystem,
 ) -> Result<VentilationResult> {
     // Calculate ventilation flow rate q_v in m³/s
-    let q_v = calculate_ventilation_flow_rate(room, config.bouwfase)?;
+    let q_v = calculate_ventilation_flow_rate(room, config)?;
 
     // Δθ_v-kolomkeuze: oppervlakte-gewogen R_c van de uitwendige
     // scheidingsconstructies (tabel 2.3 voetnoot 4).
@@ -103,10 +103,10 @@ pub fn calculate_phi_vent(
 
 /// Calculate ventilation flow rate q_v in m³/s based on room occupancy and requirements.
 ///
-/// `bouwfase` (tabel 4.10) bepaalt het ventilatiedebiet per persoon:
+/// `config.bouwfase` (tabel 4.10) bepaalt het ventilatiedebiet per persoon:
 /// `Nieuwbouw` (strenger) vs `Bestaand` (soepeler). Vóór D2 stond dit
 /// hardcoded op `Nieuwbouw`, wat bestaande-bouw-projecten ~+89% Φ_V gaf.
-fn calculate_ventilation_flow_rate(room: &Room, bouwfase: VentilatieBouwfase) -> Result<f64> {
+fn calculate_ventilation_flow_rate(room: &Room, config: &VentilationConfig) -> Result<f64> {
     // Fase 3 (uitvoering): een vastgestelde toevoer-q_v overrulet alles.
     // Wordt direct als q_v gebruikt; negeert de has_mechanical_supply-gate,
     // de requirement-lookup én de personen-/bezetting-afleiding.
@@ -118,8 +118,10 @@ fn calculate_ventilation_flow_rate(room: &Room, bouwfase: VentilatieBouwfase) ->
     // In ISSO 53 telt alleen de toevoer van verse buitenlucht mee voor het
     // ventilatiewarmteverlies. Een ruimte zonder mechanische toevoer
     // (`Some(false)`) levert dus q_v = 0. `None` (oudere fixtures zonder veld)
-    // → geen gate, bestaande berekening ongewijzigd.
-    if room.has_mechanical_supply == Some(false) {
+    // → geen gate, bestaande berekening ongewijzigd. Bij natuurlijke toevoer
+    // (systeem A/C) komt de buitenlucht door roosters: daar is geen mechanische
+    // toevoer de normale situatie en vervalt het ventilatieverlies niet.
+    if room.has_mechanical_supply == Some(false) && !config.system_type.has_natural_supply() {
         return Ok(0.0);
     }
 
@@ -144,7 +146,7 @@ fn calculate_ventilation_flow_rate(room: &Room, bouwfase: VentilatieBouwfase) ->
     };
 
     // Get ventilation rate per person in dm³/s (bouwfase-afhankelijk, D2).
-    let dm3_s_per_person = ventilation_rate_per_person(req, bouwfase)
+    let dm3_s_per_person = ventilation_rate_per_person(req, config.bouwfase)
         .unwrap_or(DEFAULT_VENTILATION_RATE_DM3_S_PP);
 
     // Convert to m³/s: q_v = (people × dm³/s per person) / 1000
@@ -211,7 +213,7 @@ fn calculate_f_v(
 mod tests {
     use super::*;
     use crate::model::{
-        GebruiksFunctie, RuimteType, VentilationSystemType, ConstructionElement,
+        GebruiksFunctie, RuimteType, VentilatieBouwfase, VentilationSystemType, ConstructionElement,
         BoundaryType, MaterialType, VerticalPosition, Bezetting
     };
 
