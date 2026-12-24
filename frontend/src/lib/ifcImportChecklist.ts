@@ -18,6 +18,7 @@ import {
 } from "./constants";
 import { orphanKind } from "./ifcImportFilter";
 import { matchIfcMaterial } from "./ifcMaterialMatcher";
+import { isUnresolvedLayer } from "./unresolvedMaterials";
 import { getMaterialById } from "./materialsDatabase";
 import { modelTermFor, resolveRoomFunction } from "./roomFunctionFromModel";
 import { roomFunctionFromName } from "./roomFunctionFromName";
@@ -58,8 +59,12 @@ export function computeMaterialSuggestions(report: unknown): IfcMaterialSuggesti
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
     if (typeof r["naam"] !== "string" || r["naam"].trim() === "") continue;
+    // De engine voorspelt met een eigen kopie van de matcher. Laat onze matcher
+    // de naam open, dan is die voorspelling geen bruikbaar voorstel.
     const expected =
-      typeof r["verwacht_materiaal_id"] === "string" && r["verwacht_materiaal_id"] !== ""
+      typeof r["verwacht_materiaal_id"] === "string" &&
+      r["verwacht_materiaal_id"] !== "" &&
+      matchIfcMaterial(r["naam"]).material
         ? r["verwacht_materiaal_id"]
         : undefined;
     const proposal =
@@ -98,9 +103,7 @@ function unknownMaterialLayers(
 ): { name: string; area: number; constructions: number }[] {
   const byMaterial = new Map<string, { area: number; ids: Set<string> }>();
   for (const pc of projectConstructions) {
-    const unknown = pc.layers.filter(
-      (l) => !getMaterialById(l.materialId) && !(l.lambdaOverride !== undefined && l.lambdaOverride > 0),
-    );
+    const unknown = pc.layers.filter(isUnresolvedLayer);
     if (unknown.length === 0) continue;
     let area = 0;
     for (const room of rooms) {
@@ -284,7 +287,7 @@ export function buildIfcImportChecklist(
       severity: "ontbreekt",
       aantal: unknown.length,
       link: "/constructies",
-      tekst: `λ onbekend, laag telt als R = 0 — U te hoog: ${list}.`,
+      tekst: `λ onbekend, laag telt als R = 0: berekening geblokkeerd tot er een materiaal of λ is gekozen: ${list}.`,
       onbekendeMaterialen: unknown.map((u) => ({
         ...u,
         suggestion: origin.material_suggestions?.find((s) => suggestionKey(s.name) === u.name),

@@ -3,14 +3,20 @@
  *
  * Matching strategy (layered):
  * 1. Exact: normalized name matches material.id or material.name
- * 2. Keyword overlap: tokenize IFC name, match against material keywords[]
- * 3. Category heuristic: pattern → category mapping
- * 4. Fallback: confidence "none"
+ * 2. NAA.K.T.: `naam_kenmerk_toepassing` via een vaste tabel (`naaktMaterials.ts`)
+ * 3. Keyword overlap: tokenize IFC name, match against material keywords[]
+ * 4. Heuristic: patroon → een vast material-id
+ * 5. Geen koppeling: confidence "none" met een `reason`
+ *
+ * Een naam die alleen zegt dat het isolatie is (of "ntb") krijgt geen
+ * materiaal. Liever een open punt dan een verkeerde lambda.
  */
 import {
+  getMaterialById,
   MATERIALS_DATABASE,
   type Material,
 } from "./materialsDatabase";
+import { lookupNaakt } from "./naaktMaterials";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -18,47 +24,94 @@ import {
 
 export type MatchConfidence = "exact" | "keyword" | "heuristic" | "none";
 
+/**
+ * Waarom er geen koppeling is:
+ *  - "te_bepalen": de naam laat het materiaal open (`ntb`, `generiek`, "Isolatie");
+ *  - "onbekend_kenmerk": NAA.K.T.-naam zonder eenduidig databasemateriaal;
+ *  - "onbekend": geen trefwoord herkend.
+ */
+export type NoMatchReason = "te_bepalen" | "onbekend_kenmerk" | "onbekend";
+
+export const NO_MATCH_TEXT: Record<NoMatchReason, string> = {
+  te_bepalen: "materiaal nog te bepalen",
+  onbekend_kenmerk: "geen eenduidig materiaal in de database",
+  onbekend: "geen match",
+};
+
 export interface MaterialMatch {
   material: Material | null;
   confidence: MatchConfidence;
+  /** Alleen gezet zonder koppeling. */
+  reason?: NoMatchReason;
   /** Matched IFC material name (for display). */
   ifcName: string;
 }
 
 // ---------------------------------------------------------------------------
-// Category heuristic patterns (NL + EN)
+// Heuristic patterns (NL + EN) → vast material-id
 // ---------------------------------------------------------------------------
 
-const CATEGORY_PATTERNS: [RegExp, string[]][] = [
-  // Masonry
-  [/brick|baksteen|metselwerk|klinker|kalkzandsteen|kzs/i, ["metselwerk"]],
-  // Concrete
-  [/concrete|beton|cement|cementdekvloer|breedplaat|kanaalplaat/i, ["beton"]],
-  // PIR/PUR insulation
-  [/pir|pur|polyiso|polyurethaan|polyurethane/i, ["isolatie_kunststof"]],
-  // EPS/XPS insulation
-  [/eps|xps|polystyreen|polystyrene|styrofoam/i, ["isolatie_kunststof"]],
-  // Mineral wool
-  [/mineral.?wool|steenwol|glaswol|rockwool|stone.?wool|glass.?wool|minerale?.?wol/i, ["isolatie_mineraal"]],
-  // Natural insulation
-  [/cellulose|hennep|hemp|kurk|cork|vlas|flax|schapenwol|sheep/i, ["isolatie_natuurlijk"]],
-  // Wood
-  [/hout|wood|timber|naaldhout|loofhout|osb|multiplex|plywood/i, ["hout"]],
-  // Gypsum boards
-  [/gips|gypsum|plasterboard|gyproc|fermacell/i, ["plaatmateriaal"]],
-  // Foils/membranes
-  [/folie|film|membrane|membraan|damprem|vapor.?barrier|pe.?folie|bitumen/i, ["folie"]],
-  // Plaster/finish
-  [/stuc|plaster|pleister|sierpleister|render/i, ["afwerking"]],
-  // Metal
-  [/staal|steel|aluminium|aluminum|metaal|metal|zink|zinc|koper|copper/i, ["metaal"]],
-  // Cavity
-  [/spouw|cavity|air.?gap|luchtlaag/i, ["spouw"]],
-  // Glass
-  [/glas|glass/i, ["glas"]],
-  // Floor finishes
-  [/parket|parquet|laminaat|laminate|tegels|tiles|pvc.?vloer/i, ["vloer"]],
+/**
+ * Elk patroon wijst naar een bewust gekozen materiaal, niet naar "het eerste
+ * uit de categorie". Woorden waarvoor de database uiteenlopende lambda's heeft
+ * (metselwerk, metaal) staan er niet in: die blijven open.
+ */
+const HEURISTICS: [RegExp, string][] = [
+  [/spouw|cavity|air.?gap|luchtlaag/i, "spouw-spouw-niet-gevent-rd-0-17"],
+  [/kalkzandsteen|\bkzs\b/i, "metselwerk-kalkzandsteen"],
+  [/breedplaat/i, "beton-breedplaatvloer"],
+  [/kanaalplaat/i, "beton-kanaalplaatvloer"],
+  [/cementdekvloer/i, "beton-cementdekvloer"],
+  [/concrete|beton/i, "beton-beton-gewapend"],
+  [/polyiso/i, "isolatie-kunststof-pir"],
+  [/polyurethaan|polyurethane/i, "isolatie-kunststof-pur"],
+  [/styrofoam/i, "isolatie-kunststof-xps"],
+  [/polystyreen|polystyrene/i, "isolatie-kunststof-eps"],
+  [/steenwol|stone.?wool|rockwool/i, "isolatie-mineraal-steenwol-hoge-dichtheid"],
+  [/glaswol|glass.?wool/i, "isolatie-mineraal-glaswol"],
+  [/mineral.?wool|minerale?.?wol/i, "isolatie-mineraal-minerale-wol-dekens"],
+  [/cellulose/i, "isolatie-natuurlijk-cellulose-inblaas"],
+  [/hennep|hemp/i, "isolatie-natuurlijk-hennep"],
+  [/kurk|\bcork\b/i, "isolatie-natuurlijk-kurk-platen"],
+  [/\bvlas\b|\bflax\b/i, "isolatie-natuurlijk-vlas"],
+  [/schapenwol|sheep/i, "isolatie-natuurlijk-schapenwol"],
+  [/multiplex|plywood/i, "hout-hardhout-multiplex"],
+  [/loofhout/i, "hout-loofhout"],
+  [/hout|wood|timber/i, "hout-naaldhout"],
+  [/gyproc|plasterboard|gypsum|gips/i, "plaatmateriaal-gipskartonplaat"],
+  [/bitumen/i, "folie-overig-bitumen-app"],
+  [/folie|\bfilm\b|membrane|membraan|damprem|vapou?r.?barrier/i, "folie-dampremmend-pe-folie-0-15mm"],
+  [/stuc|plaster|pleister/i, "afwerking-stucwerk-gips"],
+  [/\brender\b/i, "afwerking-stucwerk-kalk-cement"],
+  [/staal|steel/i, "metaal-staal"],
+  [/aluminium|aluminum/i, "metaal-aluminium"],
+  [/\bzink|\bzinc/i, "metaal-zink"],
+  [/koper|copper/i, "metaal-koper"],
+  [/glas|glass/i, "glas-glas-float"],
+  [/parket|parquet/i, "vloer-parket-massief"],
+  [/laminaat|laminate/i, "vloer-laminaat"],
+  [/tegels|tiles/i, "afwerking-tegelwerk-keramisch"],
 ];
+
+/** Zegt de naam dat het isolatie is? "Isolatiesteen" en "isolatiebeton" zijn dat niet. */
+const MENTIONS_INSULATION = /isolatie(?!steen|beton|glas)|insulation/;
+
+/** Isolerende materialen buiten de drie isolatiecategorieen. */
+const INSULATING_IDS: ReadonlySet<string> = new Set([
+  "plaatmateriaal-cellulair-glas-foamglas",
+  "hout-zachtboard",
+  "hout-houtwolcement",
+]);
+
+/** Woorden zonder materiaalinformatie; tellen niet mee in de score. */
+const NEUTRAL_TOKENS: ReadonlySet<string> = new Set([
+  "ntb", "generiek", "isolatie", "isolatiemateriaal", "insulation", "thermisch", "thermische",
+  "thermal", "mm",
+]);
+
+/** Zuivere aluminiumfolie is alleen bedoeld als de naam ook folie zegt. */
+const ALU_FOIL_ID = "folie-overig-aluminium-pure-folie";
+const MENTIONS_FOIL = /folie|foil/;
 
 // ---------------------------------------------------------------------------
 // Token aliases (vreemde/afgekorte namen -> database-trefwoorden)
@@ -110,8 +163,20 @@ function tokenize(s: string): string[] {
  */
 export function matchIfcMaterial(ifcName: string): MaterialMatch {
   const normalizedName = normalize(ifcName);
-  const tokens = tokenize(ifcName).flatMap((t) => TOKEN_ALIASES[t] ?? [t]);
+  const tokens = tokenize(ifcName)
+    .filter((t) => !NEUTRAL_TOKENS.has(t))
+    .flatMap((t) => TOKEN_ALIASES[t] ?? [t]);
   const mentionsCellularGlass = MENTIONS_CELLULAR_GLASS.test(normalizedName);
+  const mentionsInsulation = MENTIONS_INSULATION.test(normalizedName);
+  const none = (reason: NoMatchReason): MaterialMatch => ({
+    material: null,
+    confidence: "none",
+    reason,
+    ifcName,
+  });
+  /** Een naam met "isolatie" mag alleen op een isolatiemateriaal uitkomen. */
+  const isPlausible = (m: Material): boolean =>
+    !mentionsInsulation || m.category.startsWith("isolatie_") || INSULATING_IDS.has(m.id);
 
   // Strategy 1: Exact match on id or name
   for (const m of MATERIALS_DATABASE) {
@@ -120,7 +185,15 @@ export function matchIfcMaterial(ifcName: string): MaterialMatch {
     }
   }
 
-  // Strategy 2: Keyword overlap scoring.
+  // Strategy 2: NAA.K.T.-naam. Een herkende vorm valt nooit door naar de score.
+  const naakt = lookupNaakt(ifcName);
+  if (naakt.kind === "gekoppeld") {
+    const material = getMaterialById(naakt.materialId);
+    return material ? { material, confidence: "keyword", ifcName } : none("onbekend_kenmerk");
+  }
+  if (naakt.kind !== "geen_naakt") return none(naakt.kind);
+
+  // Strategy 3: Keyword overlap scoring.
   //
   // A token that is EXACTLY equal to a database keyword (or name-token) is a far
   // stronger signal than a mere substring hit, so it is weighted 3×. This makes
@@ -134,6 +207,8 @@ export function matchIfcMaterial(ifcName: string): MaterialMatch {
   for (const m of MATERIALS_DATABASE) {
     // "glas"/"glas_helder" is beglazing, geen Foamglas-isolatie.
     if (m.id === CELLULAR_GLASS_ID && !mentionsCellularGlass) continue;
+    if (m.id === ALU_FOIL_ID && !MENTIONS_FOIL.test(normalizedName)) continue;
+    if (!isPlausible(m)) continue;
     const haystack = [normalize(m.name), ...m.keywords.map(normalize)];
     // name + each keyword split into individual words for exact token comparison.
     const haystackTokens = new Set(
@@ -155,6 +230,9 @@ export function matchIfcMaterial(ifcName: string): MaterialMatch {
         }
       }
       score += tokenScore;
+      // Gelijke stand: "glaswol" is het materiaal Glaswol, niet de dekens die
+      // glaswol als trefwoord hebben.
+      if (token === haystack[0]) score += 1;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -168,21 +246,17 @@ export function matchIfcMaterial(ifcName: string): MaterialMatch {
     return { material: bestMatch, confidence: "keyword", ifcName };
   }
 
-  // Strategy 3: Category heuristic
-  for (const [pattern, categories] of CATEGORY_PATTERNS) {
-    if (pattern.test(ifcName)) {
-      // Find first material in that category
-      const candidate = MATERIALS_DATABASE.find(
-        (m) => categories.includes(m.category),
-      );
-      if (candidate) {
-        return { material: candidate, confidence: "heuristic", ifcName };
-      }
+  // Strategy 4: Heuristic
+  for (const [pattern, id] of HEURISTICS) {
+    if (!pattern.test(ifcName)) continue;
+    const material = getMaterialById(id);
+    if (material && isPlausible(material)) {
+      return { material, confidence: "heuristic", ifcName };
     }
   }
 
-  // Strategy 4: No match
-  return { material: null, confidence: "none", ifcName };
+  // Strategy 5: No match
+  return none(mentionsInsulation ? "te_bepalen" : "onbekend");
 }
 
 /**

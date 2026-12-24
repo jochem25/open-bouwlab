@@ -5,6 +5,7 @@ import { getProjectInputEpoch, useProjectStore } from "../store/projectStore";
 import { useModellerStore } from "../components/modeller/modellerStore";
 import { prepareProjectForCalculation } from "../lib/frameOverride";
 import { buildV2PayloadIsso53 } from "../lib/projectV2Migration";
+import { findUnresolvedMaterials, unresolvedMaterialsError } from "../lib/unresolvedMaterials";
 
 /**
  * Gedeelde, norm-aware calc-dispatch voor alle "Berekenen"-ingangen.
@@ -39,6 +40,10 @@ export function useRunCalculation(): () => Promise<boolean> {
     const runEpoch = getProjectInputEpoch();
     setCalculating(true);
     try {
+      const blocked = unresolvedMaterialsError(
+        findUnresolvedMaterials(project.rooms, projectConstructions),
+      );
+      if (blocked) throw new Error(blocked);
       if (norm === "isso53") {
         const payload = buildV2PayloadIsso53(
           project,

@@ -487,7 +487,9 @@ function catalogEntryToProjectConstruction(
   // coming from the Revit exporter is carried through as `lambdaOverride`
   // so the Rc-calculator can compute R-values even for unmatched materials.
   const layers: CatalogueLayer[] = entry.layers.map((l) => {
-    const match = matchIfcMaterial(l.material);
+    const named = matchIfcMaterial(l.material);
+    // Een luchtlaag zonder herkenbare naam is nog steeds een spouw.
+    const match = !named.material && l.type === "air_gap" ? matchIfcMaterial("spouw") : named;
     const materialId = match.material
       ? match.material.id
       : l.material.trim().toLowerCase() || "onbekend";
