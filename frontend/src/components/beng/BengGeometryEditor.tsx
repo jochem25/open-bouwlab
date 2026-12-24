@@ -409,7 +409,6 @@ function OpaqueDefRow({
       />
       <NumberField
         label={thermalKind === "rc" ? "Rc" : "U"}
-        step={0.05}
         value={thermalValue}
         onChange={(v) =>
           onChange({
@@ -455,13 +454,11 @@ function WindowDefRow({
       <NumberField
         label="U"
         unit="W/m²K"
-        step={0.05}
         value={def.u_w_per_m2k}
         onChange={(v) => onChange({ ...def, u_w_per_m2k: v ?? 0 })}
       />
       <NumberField
         label="ggl"
-        step={0.05}
         value={def.ggl}
         placeholder="—"
         onChange={(v) => onChange({ ...def, ggl: v })}
@@ -470,7 +467,6 @@ function WindowDefRow({
       <NumberField
         label={t("beng.geometry.areaPerUnit", "Opp/stuk")}
         unit="m²"
-        step={0.01}
         value={def.area_m2}
         onChange={(v) => onChange({ ...def, area_m2: v ?? 0 })}
       />
@@ -518,7 +514,6 @@ function ZoneCard({
           <NumberField
             label="A_g"
             unit="m²"
-            step={0.1}
             value={zone.a_g_m2}
             onChange={(v) => onChange({ ...zone, a_g_m2: v ?? 0 })}
             hint={t("beng.geometry.agHint", "Gebruiksoppervlak (noemer BENG)")}
@@ -680,14 +675,12 @@ function BoundaryCard({
         <NumberField
           label={t("beng.geometry.brutoOpp", "Bruto buiten-opp")}
           unit="m²"
-          step={0.01}
           value={gevel.bruto_buiten_opp_m2}
           onChange={(v) => onChange({ ...gevel, bruto_buiten_opp_m2: v ?? 0 })}
         />
         <NumberField
           label={t("beng.geometry.helling", "Helling")}
           unit="°"
-          step={1}
           value={gevel.helling_deg}
           placeholder="—"
           onChange={(v) => onChange({ ...gevel, helling_deg: v })}
@@ -697,7 +690,6 @@ function BoundaryCard({
           <NumberField
             label={t("beng.geometry.omtrek", "Omtrek P")}
             unit="m"
-            step={0.01}
             value={gevel.omtrek_p_m}
             onChange={(v) => onChange({ ...gevel, omtrek_p_m: v })}
             hint={t("beng.geometry.omtrekHint", "P/A-methode vloer-op-grond")}
@@ -863,7 +855,6 @@ function WindowPlacementRow({
         />
         <NumberField
           label={t("beng.geometry.aantal", "Aantal")}
-          step={1}
           value={raam.aantal ?? 1}
           onChange={(v) =>
             onChange({ ...raam, aantal: v == null ? 1 : Math.max(1, Math.round(v)) })
@@ -881,7 +872,6 @@ function WindowPlacementRow({
           obstructionKind(raam.belemmering) === "other") && (
           <NumberField
             label={t("beng.geometry.overstek_h_o", "Overstek h_o")}
-            step={0.01}
             value={obstructionHo(raam.belemmering)}
             onChange={(v) =>
               onChange({
@@ -930,7 +920,6 @@ function WindowPlacementRow({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <NumberField
             label={t("beng.geometry.fc", "Reductiefactor F_c")}
-            step={0.05}
             value={zonwering.f_c}
             onChange={(v) =>
               onChange({ ...raam, zonwering: { ...zonwering, f_c: v ?? 0 } })

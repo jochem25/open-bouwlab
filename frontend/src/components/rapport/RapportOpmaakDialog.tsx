@@ -11,6 +11,7 @@ import { useProjectStore } from "../../store/projectStore";
 import { useToastStore } from "../../store/toastStore";
 import type { CoverImage, ReportStyle } from "../../types";
 import "./RapportOpmaakDialog.css";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2 MB
 
@@ -258,45 +259,36 @@ export default function RapportOpmaakDialog({
           <div className="rapport-opmaak-margins-grid">
             <label className="rapport-opmaak-margin-field">
               <span>Boven</span>
-              <input
-                type="number"
-                min={5}
-                max={80}
-                step={1}
+              <NumberInputBare
+                live
                 value={style.margin_top_mm ?? STYLE_DEFAULTS.margin_top_mm}
-                onChange={(e) =>
-                  updateStyle({ margin_top_mm: Number(e.target.value) })
+                onCommit={(text) =>
+                  updateStyle({ margin_top_mm: Number(text) })
                 }
               />
               <small>mm</small>
             </label>
             <label className="rapport-opmaak-margin-field">
               <span>Onder</span>
-              <input
-                type="number"
-                min={5}
-                max={80}
-                step={1}
+              <NumberInputBare
+                live
                 value={style.margin_bottom_mm ?? STYLE_DEFAULTS.margin_bottom_mm}
-                onChange={(e) =>
-                  updateStyle({ margin_bottom_mm: Number(e.target.value) })
+                onCommit={(text) =>
+                  updateStyle({ margin_bottom_mm: Number(text) })
                 }
               />
               <small>mm</small>
             </label>
             <label className="rapport-opmaak-margin-field">
               <span>Links / rechts</span>
-              <input
-                type="number"
-                min={5}
-                max={80}
-                step={1}
+              <NumberInputBare
+                live
                 value={
                   style.margin_horizontal_mm ??
                   STYLE_DEFAULTS.margin_horizontal_mm
                 }
-                onChange={(e) =>
-                  updateStyle({ margin_horizontal_mm: Number(e.target.value) })
+                onCommit={(text) =>
+                  updateStyle({ margin_horizontal_mm: Number(text) })
                 }
               />
               <small>mm</small>

@@ -4,6 +4,7 @@ import {
   ROOM_FUNCTION_LABELS,
   ROOM_FUNCTION_TEMPERATURES,
 } from "../../lib/constants";
+import { positiveOrNull } from "../../lib/decimalInput";
 import { formatArea, formatDecimals } from "../../lib/formatNumber";
 import { useProjectStore } from "../../store/projectStore";
 import type { Room, RoomFunction } from "../../types";
@@ -131,6 +132,7 @@ export function RoomHeaderCells({
         <EditableCell
           value={thetaI}
           onChange={handleThetaChange}
+          onClear={() => onUpdate({ custom_temperature: null })}
           type="number"
           unit={"°C"}
           displayFormatter={formatDecimals}
@@ -139,7 +141,10 @@ export function RoomHeaderCells({
       <td className="border-r border-[var(--oaec-border-subtle)] px-2 py-1 text-right">
         <EditableCell
           value={room.floor_area}
-          onChange={(v) => onUpdate({ floor_area: Number(v) || 0 })}
+          onChange={(v) => {
+            const floorArea = positiveOrNull(v);
+            if (floorArea !== null) onUpdate({ floor_area: floorArea });
+          }}
           type="number"
           unit="m²"
           displayFormatter={formatArea}
@@ -148,7 +153,11 @@ export function RoomHeaderCells({
       <td className="border-r border-[var(--oaec-border-subtle)] px-2 py-1 text-right">
         <EditableCell
           value={room.height ?? 2.6}
-          onChange={(v) => onUpdate({ height: Number(v) || 2.6 })}
+          onChange={(v) => {
+            const height = positiveOrNull(v);
+            if (height !== null) onUpdate({ height });
+          }}
+          onClear={() => onUpdate({ height: 2.6 })}
           type="number"
           unit="m"
           displayFormatter={formatDecimals}

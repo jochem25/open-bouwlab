@@ -22,6 +22,7 @@ import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/layout/PageHeader";
 import { FlowUnitToggle } from "../components/ventilation/shared";
 import { useVentilationUiStore } from "../components/ventilation/ventilationUiStore";
+import { isPartialDecimal, normalizeDecimal } from "../lib/decimalInput";
 import { formatDecimals } from "../lib/formatNumber";
 import {
   DOOR_GAP_DELTA_P_OFFICE_PA,
@@ -39,6 +40,7 @@ import {
   flowFromDisplay,
   flowToDisplay,
 } from "../types/ventilation";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 /** Δp-preset: woonfunctie (1 Pa) of kantoor (2 Pa) — NEN 1087 §5.1.3.2.7. */
 type DeltaPPreset = "residential" | "office";
@@ -141,24 +143,24 @@ export function DoorGapCalculator({ initial }: { initial?: DoorGapInitial } = {}
                 </span>
               </span>
               <input
-                type="number"
-                min={0}
-                step="any"
+                type="text"
+                inputMode="decimal"
                 value={flowText}
                 onFocus={() => setFlowFocused(true)}
                 onChange={(e) => {
                   const raw = e.target.value;
+                  if (!isPartialDecimal(raw)) return;
                   setFlowText(raw);
                   // Live meerekenen op de exacte invoer, maar de tekst niet
                   // aanraken (geen decimaal-verlies tijdens typen).
-                  const n = parseFloat(raw);
+                  const n = parseFloat(normalizeDecimal(raw));
                   if (Number.isFinite(n) && n >= 0) {
                     setFlowDm3s(flowFromDisplay(n, flowUnit));
                   }
                 }}
                 onBlur={() => {
                   setFlowFocused(false);
-                  const n = parseFloat(flowText);
+                  const n = parseFloat(normalizeDecimal(flowText));
                   setFlowDm3s(
                     Number.isFinite(n) && n >= 0
                       ? flowFromDisplay(n, flowUnit)
@@ -180,13 +182,11 @@ export function DoorGapCalculator({ initial }: { initial?: DoorGapInitial } = {}
                 {t("doorGap.doorWidth")}{" "}
                 <span className="font-normal text-on-surface-muted">[mm]</span>
               </span>
-              <input
-                type="number"
-                min={1}
-                step={10}
+              <NumberInputBare
+                live
                 value={doorWidthMm}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
+                onCommit={(text) => {
+                  const n = parseFloat(text);
                   setDoorWidthMm(Number.isFinite(n) && n > 0 ? n : 0);
                 }}
                 className={inputClass}
@@ -227,13 +227,11 @@ export function DoorGapCalculator({ initial }: { initial?: DoorGapInitial } = {}
               <span className="font-medium text-on-surface">
                 {t("doorGap.doorCount")}
               </span>
-              <input
-                type="number"
-                min={1}
-                step={1}
+              <NumberInputBare
+                live
                 value={safeDoorCount}
-                onChange={(e) => {
-                  const n = parseInt(e.target.value, 10);
+                onCommit={(text) => {
+                  const n = parseInt(text, 10);
                   setDoorCount(Number.isFinite(n) && n >= 1 ? n : 1);
                 }}
                 className={inputClass}

@@ -40,6 +40,7 @@ import {
   m3hLabel,
 } from "../ventilation/shared";
 import { formatArea } from "../../lib/formatNumber";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -257,14 +258,12 @@ function RoomRow({
           onClick={(e) => e.stopPropagation()}
         >
           pers.
-          <input
-            type="number"
-            min={0}
-            step={1}
+          <NumberInputBare
+            live
             value={vr.occupancy ?? ""}
             placeholder="–"
-            onChange={(e) => {
-              const v = e.target.value;
+            onCommit={(text) => {
+              const v = text;
               if (v === "") {
                 onChangeOccupancy(undefined);
                 return;

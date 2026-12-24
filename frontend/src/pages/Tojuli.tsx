@@ -17,6 +17,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/layout/PageHeader";
 import { simplifiedCooling } from "../lib/backend";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 /** Mirrors `SimplifiedCoolingRequest` in src-tauri/commands.rs. */
 interface SimplifiedCoolingRequest {
@@ -95,7 +96,6 @@ interface NumberFieldProps {
   label: string;
   unit: string;
   value: number;
-  step?: number;
   onChange: (v: number) => void;
   error?: string;
   hint?: string;
@@ -105,7 +105,6 @@ function NumberField({
   label,
   unit,
   value,
-  step,
   onChange,
   error,
   hint,
@@ -116,12 +115,11 @@ function NumberField({
         {label}{" "}
         <span className="text-on-surface-muted font-normal">[{unit}]</span>
       </span>
-      <input
-        type="number"
-        step={step ?? "any"}
+      <NumberInputBare
+        live
         value={Number.isFinite(value) ? value : ""}
-        onChange={(e) => {
-          const n = parseFloat(e.target.value);
+        onCommit={(text) => {
+          const n = parseFloat(text);
           onChange(Number.isFinite(n) ? n : 0);
         }}
         className={`rounded-md border bg-[var(--oaec-bg-input)] px-3 py-1.5 text-on-surface focus:outline-none focus:ring-1 ${
@@ -223,7 +221,6 @@ export function Tojuli() {
             <NumberField
               label={t("tojuli.fields.dwelling_count")}
               unit="—"
-              step={1}
               value={input.dwelling_count}
               onChange={(v) => setField("dwelling_count", Math.round(v))}
               error={errors.dwelling_count}
@@ -231,7 +228,6 @@ export function Tojuli() {
             <NumberField
               label={t("tojuli.fields.persons_per_dwelling")}
               unit="—"
-              step={0.1}
               value={input.persons_per_dwelling}
               onChange={(v) => setField("persons_per_dwelling", v)}
               error={errors.persons_per_dwelling}
@@ -275,7 +271,6 @@ export function Tojuli() {
             <NumberField
               label={t("tojuli.fields.peak_hour")}
               unit="h"
-              step={1}
               value={input.peak_hour}
               onChange={(v) => setField("peak_hour", Math.round(v))}
               error={errors.peak_hour}
@@ -284,7 +279,6 @@ export function Tojuli() {
             <NumberField
               label={t("tojuli.fields.construction_year")}
               unit="—"
-              step={1}
               value={input.construction_year}
               onChange={(v) => setField("construction_year", Math.round(v))}
               error={errors.construction_year}

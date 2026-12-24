@@ -6,6 +6,7 @@
  * De markup is byte-identiek aan de oorspronkelijke lokale definities.
  */
 import type { ReactNode } from "react";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 /** Basis-styling voor tekst/number/select-invoer (spiegelt TojuliFull). */
 export const INPUT_CLASS =
@@ -35,7 +36,6 @@ export function NumberField({
   label,
   unit,
   value,
-  step,
   placeholder,
   onChange,
   hint,
@@ -43,20 +43,18 @@ export function NumberField({
   label: string;
   unit?: string;
   value: number | null | undefined;
-  step?: number | string;
   placeholder?: string;
   onChange: (v: number | null) => void;
   hint?: string;
 }) {
   return (
     <LabeledField label={unit ? `${label} [${unit}]` : label} hint={hint}>
-      <input
-        type="number"
-        step={step ?? "any"}
+      <NumberInputBare
+        live
         value={value ?? ""}
         placeholder={placeholder}
-        onChange={(e) =>
-          onChange(e.target.value === "" ? null : Number(e.target.value))
+        onCommit={(text) =>
+          onChange(text === "" ? null : Number(text))
         }
         className={INPUT_CLASS}
       />

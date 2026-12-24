@@ -57,6 +57,7 @@ import {
 } from "../components/ventilation/zoneGrouping";
 import { formatArea } from "../lib/formatNumber";
 import type { Room } from "../types";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 export function VentilationBalance() {
   const {
@@ -474,14 +475,12 @@ function RoomTableRow({
 
       {/* Personen */}
       <td className="px-2 py-1.5 text-right">
-        <input
-          type="number"
-          min={0}
-          step={1}
+        <NumberInputBare
+          live
           value={vr.occupancy ?? ""}
           placeholder="–"
-          onChange={(e) => {
-            const v = e.target.value;
+          onCommit={(text) => {
+            const v = text;
             if (v === "") {
               onChangeOccupancy(undefined);
               return;

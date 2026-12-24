@@ -669,7 +669,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.heating.cop", "SCOP")}
                   unit="—"
-                  step={0.1}
                   value={heating.cop}
                   onChange={(v) => patchHeating({ cop: v })}
                   hint="Warmtepomp: 3,0–5,5"
@@ -687,7 +686,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.heating.districtFactor", "Grensvlak-factor")}
                   unit="0..1"
-                  step={0.01}
                   value={heating.district_factor}
                   onChange={(v) => patchHeating({ district_factor: v })}
                 />
@@ -730,7 +728,6 @@ export function Beng() {
                       : t("beng.dhw.efficiency", "η_W;gen")
                   }
                   unit="—"
-                  step={0.05}
                   value={dhw.efficiency}
                   onChange={(v) => patchDhw({ efficiency: v })}
                   hint="Leeg = crate-forfait per type"
@@ -755,7 +752,6 @@ export function Beng() {
                   <NumberField
                     label={t("beng.dhw.dwtwEff", "DWTW-rendement η")}
                     unit="0..1"
-                    step={0.05}
                     value={dwtw.efficiency}
                     onChange={(v) =>
                       patchDhw({
@@ -802,7 +798,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.vent.wtw", "WTW-rendement η_hr")}
                   unit="0..1"
-                  step={0.05}
                   value={ventilation.wtw_efficiency}
                   onChange={(v) => patchVent({ wtw_efficiency: v })}
                   hint="Typisch 0,75–0,95"
@@ -811,7 +806,6 @@ export function Beng() {
               <NumberField
                 label={t("beng.vent.sfp", "SFP")}
                 unit="W/(m³/h)"
-                step={0.01}
                 value={ventilation.sfp_w_per_m3h}
                 onChange={(v) => patchVent({ sfp_w_per_m3h: v })}
                 placeholder="Auto (tab 11.23)"
@@ -820,7 +814,6 @@ export function Beng() {
               <NumberField
                 label={t("beng.vent.supply", "Mech. toevoer")}
                 unit="m³/h"
-                step={1}
                 value={ventilation.mechanical_supply_m3_per_h}
                 onChange={(v) => patchVent({ mechanical_supply_m3_per_h: v })}
                 placeholder="Auto"
@@ -828,7 +821,6 @@ export function Beng() {
               <NumberField
                 label={t("beng.vent.exhaust", "Mech. afvoer")}
                 unit="m³/h"
-                step={1}
                 value={ventilation.mechanical_exhaust_m3_per_h}
                 onChange={(v) => patchVent({ mechanical_exhaust_m3_per_h: v })}
                 placeholder="Auto"
@@ -864,7 +856,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.cooling.seer", "SEER")}
                   unit="—"
-                  step={0.1}
                   value={cooling.seer}
                   onChange={(v) => patchCooling({ seer: v })}
                   hint="Compressie: 3,0–6,0"
@@ -874,7 +865,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.cooling.cop", "COP")}
                   unit="—"
-                  step={0.1}
                   value={cooling.cop}
                   onChange={(v) => patchCooling({ cop: v })}
                   hint="Absorptie: 0,6–1,3"
@@ -884,7 +874,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.cooling.freeFraction", "Benuttingsfractie")}
                   unit="0..1"
-                  step={0.05}
                   value={cooling.free_cooling_fraction}
                   onChange={(v) => patchCooling({ free_cooling_fraction: v })}
                 />
@@ -916,7 +905,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.pv.kwp", "Piekvermogen")}
                   unit="kWp"
-                  step={0.1}
                   value={field.peak_power_kwp}
                   onChange={(v) =>
                     setPv(
@@ -929,7 +917,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.pv.azimuth", "Azimut")}
                   unit="°"
-                  step={1}
                   value={field.azimuth_degrees}
                   onChange={(v) =>
                     setPv(
@@ -943,7 +930,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.pv.tilt", "Helling")}
                   unit="°"
-                  step={1}
                   value={field.tilt_degrees}
                   onChange={(v) =>
                     setPv(

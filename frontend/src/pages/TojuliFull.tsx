@@ -29,6 +29,7 @@ import {
 } from "../lib/productCatalog";
 import type { VentilationSystemType } from "../types";
 import type { ProjectV2 } from "../types/projectV2";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 // ---------------------------------------------------------------------------
 // Ventilatie — m³/h-debieten (NTA 8800 §11.2). Zichtbaarheid van de
@@ -151,23 +152,21 @@ interface NumberFieldProps {
   label: string;
   unit: string;
   value: number;
-  step?: number | string;
   onChange: (v: number) => void;
   hint?: string;
 }
 
-function NumberField({ label, unit, value, step, onChange, hint }: NumberFieldProps) {
+function NumberField({ label, unit, value, onChange, hint }: NumberFieldProps) {
   return (
     <label className="flex flex-col gap-1 text-sm">
       <span className="font-medium text-on-surface">
         {label}{" "}
         <span className="text-on-surface-muted font-normal">[{unit}]</span>
       </span>
-      <input
-        type="number"
-        step={step ?? "any"}
+      <NumberInputBare
+        live
         value={Number.isFinite(value) ? value : ""}
-        onChange={(e) => onChange(numVal(e.target.value))}
+        onCommit={(text) => onChange(numVal(text))}
         className="rounded-md border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-3 py-1.5 text-on-surface focus:outline-none focus:ring-1 focus:border-primary focus:ring-primary"
       />
       {hint && <span className="text-xs text-on-surface-muted">{hint}</span>}
@@ -180,7 +179,6 @@ interface FlowFieldProps {
   unit: string;
   /** Lege string = niet ingevuld → backend rekent zelf. */
   value: number | string;
-  step?: number | string;
   placeholder?: string;
   onChange: (raw: string) => void;
   hint?: string;
@@ -195,7 +193,6 @@ function FlowField({
   label,
   unit,
   value,
-  step,
   placeholder,
   onChange,
   hint,
@@ -206,13 +203,11 @@ function FlowField({
         {label}{" "}
         <span className="text-on-surface-muted font-normal">[{unit}]</span>
       </span>
-      <input
-        type="number"
-        step={step ?? "any"}
-        min={0}
+      <NumberInputBare
+        live
         value={value}
         placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
+        onCommit={(text) => onChange(text)}
         className="rounded-md border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-3 py-1.5 text-on-surface focus:outline-none focus:ring-1 focus:border-primary focus:ring-primary"
       />
       {hint && <span className="text-xs text-on-surface-muted">{hint}</span>}
@@ -471,7 +466,6 @@ export function TojuliFull() {
               <NumberField
                 label={t("tojuliFull.fields.scop", "SCOP koeling")}
                 unit="—"
-                step={0.1}
                 value={inputs.system.scop_cooling ?? 3.5}
                 onChange={(v) => setSystem({ type: "compression_cooling", scop_cooling: v })}
                 hint="Compressie: 3,0–5,0"
@@ -481,7 +475,6 @@ export function TojuliFull() {
               <NumberField
                 label={t("tojuliFull.fields.cop", "COP")}
                 unit="—"
-                step={0.1}
                 value={inputs.system.cop ?? 0.8}
                 onChange={(v) => setSystem({ type: "absorption_cooling", cop: v })}
                 hint="Absorptie: 0,6–1,3"
@@ -491,7 +484,6 @@ export function TojuliFull() {
               <NumberField
                 label={t("tojuliFull.fields.factor", "Benuttingsfractie")}
                 unit="0..1"
-                step={0.05}
                 value={inputs.system.factor ?? 0.3}
                 onChange={(v) => setSystem({ type: "free_cooling", factor: v })}
                 hint="Ventilatieve koeling: 0,1–0,4"
@@ -516,14 +508,12 @@ export function TojuliFull() {
             <NumberField
               label="η_dist;C"
               unit="0..1"
-              step={0.01}
               value={inputs.distribution.efficiency}
               onChange={(v) => setField("distribution", { efficiency: v })}
             />
             <NumberField
               label="η_em;C"
               unit="0..1"
-              step={0.01}
               value={inputs.emission.efficiency}
               onChange={(v) =>
                 setField("emission", { ...inputs.emission, efficiency: v })
@@ -532,7 +522,6 @@ export function TojuliFull() {
             <NumberField
               label="f_reg"
               unit="0..1"
-              step={0.01}
               value={inputs.emission.regulation_factor}
               onChange={(v) =>
                 setField("emission", { ...inputs.emission, regulation_factor: v })
@@ -546,7 +535,6 @@ export function TojuliFull() {
             <FlowField
               label={t("tojuliFull.fields.infiltration", "Basisinfiltratie")}
               unit="m³/h"
-              step={1}
               placeholder="Auto (NTA 8800)"
               value={infiltrationFlow}
               onChange={(raw) => writeFlowExtra("infiltration_m3_per_h", raw)}
@@ -559,7 +547,6 @@ export function TojuliFull() {
               <FlowField
                 label={t("tojuliFull.fields.mechSupply", "Mechanische toevoer")}
                 unit="m³/h"
-                step={1}
                 placeholder="Auto (NTA 8800)"
                 value={supplyFlow}
                 onChange={(raw) =>
@@ -575,7 +562,6 @@ export function TojuliFull() {
               <FlowField
                 label={t("tojuliFull.fields.mechExhaust", "Mechanische afvoer")}
                 unit="m³/h"
-                step={1}
                 placeholder="Auto (NTA 8800)"
                 value={exhaustFlow}
                 onChange={(raw) =>
@@ -601,7 +587,6 @@ export function TojuliFull() {
             <NumberField
               label={t("tojuliFull.fields.shading", "Schaduwfactor F_sh")}
               unit="0..1"
-              step={0.05}
               value={inputs.shading_factor}
               onChange={(v) => setField("shading_factor", v)}
               hint="1.0 = geen schaduw"
@@ -609,14 +594,12 @@ export function TojuliFull() {
             <NumberField
               label={t("tojuliFull.fields.heating_sp", "Verwarmings-setpoint")}
               unit="°C"
-              step={0.5}
               value={inputs.heating_setpoint_c}
               onChange={(v) => setField("heating_setpoint_c", v)}
             />
             <NumberField
               label={t("tojuliFull.fields.cooling_sp", "Koel-setpoint")}
               unit="°C"
-              step={0.5}
               value={inputs.cooling_setpoint_c}
               onChange={(v) => setField("cooling_setpoint_c", v)}
             />
