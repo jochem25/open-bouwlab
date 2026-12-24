@@ -1455,7 +1455,7 @@ fn compute_tojuli_summary(
 /// fractie (julikoudebehoefte ≈ 0 → TOjuli ≈ 0).
 ///
 /// `A_T;or` (Stap A) omvat de geprojecteerde geveloppervlakte per oriëntatie
-/// (opake wand + openingen); oriëntaties met `A_T;or ≤ 3 m²` filtert
+/// (bruto, dus inclusief openingen); oriëntaties met `A_T;or ≤ 3 m²` filtert
 /// [`tojuli_zone`] uit (Stap A, p. 116).
 fn build_tojuli_orientation_inputs(
     geometry: &SharedGeometry,
@@ -1496,8 +1496,11 @@ fn build_tojuli_orientation_inputs(
                 h_gr_total += construction.area_m2 * construction.u_value;
             }
             BoundaryKind::Exterior => {
-                let h_element = construction.area_m2 * construction.u_value + opening_h;
-                let a_element = construction.area_m2 + opening_area;
+                // `area_m2` is bruto: de openingen zitten erin. Opaak deel =
+                // bruto − openingen, geprojecteerde gevel A_T = bruto.
+                let opaque_area = (construction.area_m2 - opening_area).max(0.0);
+                let h_element = opaque_area * construction.u_value + opening_h;
+                let a_element = construction.area_m2;
                 match tojuli_orientation_bucket(construction) {
                     // Oriëntatiegebonden: verticale gevel óf hellend dakvlak met
                     // azimuth (helling > 5°). §5.7.2 Stap 2/5.

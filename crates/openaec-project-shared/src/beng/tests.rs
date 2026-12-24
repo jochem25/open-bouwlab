@@ -707,10 +707,10 @@ fn per_orientation_pitched_roof_is_orientation_bound() {
     let inputs = build_tojuli_orientation_inputs(&geom(vec![roof, wall_n]), &fake_tj(300.0, 20.0));
 
     let z = find(&inputs, Orientation::Zuid).expect("zuid aanwezig door het dakvlak");
-    // A_T;Zuid = dak 30 + raam 4 = 34 m²; geen horizontaal element → H_C;D;Zuid
-    // = 30·0,16 + 4·1,4 = 10,4 W/K (geen pro-rata-bijdrage).
-    assert!((z.a_t_m2 - 34.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
-    assert!((z.h_c_d_juli_w_per_k - 10.4).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
+    // A_T;Zuid = bruto dak 30 m² (raam 4 m² zit erin); geen horizontaal element →
+    // H_C;D;Zuid = 26·0,16 + 4·1,4 = 9,76 W/K (geen pro-rata-bijdrage).
+    assert!((z.a_t_m2 - 30.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
+    assert!((z.h_c_d_juli_w_per_k - 9.76).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
     // Zuid krijgt zonwinst (raam op het dakvlak) → teller > 0.
     assert!(z.q_c_nd_juli_kwh > 0.0);
 }
@@ -727,11 +727,11 @@ fn per_orientation_flat_roof_with_azimuth_is_prorata() {
     // Alleen de Zuid-gevel levert een oriëntatie-bucket; het platte dak niet.
     assert_eq!(inputs.len(), 1, "alleen Zuid verwacht, kreeg {inputs:?}");
     let z = find(&inputs, Orientation::Zuid).expect("zuid");
-    // A_T;Zuid = gevel 20 + raam 10 = 30 (platte dak zit NIET in A_T).
-    assert!((z.a_t_m2 - 30.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
-    // H_C;D;Zuid = gevel 20·0,3 + raam 10·1,4 = 20 W/K + pro-rata van het platte
-    // dak (frac=1 → 40·0,16 = 6,4) = 26,4 W/K.
-    assert!((z.h_c_d_juli_w_per_k - 26.4).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
+    // A_T;Zuid = bruto gevel 20 (raam 10 zit erin, platte dak NIET in A_T).
+    assert!((z.a_t_m2 - 20.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
+    // H_C;D;Zuid = gevel 10·0,3 + raam 10·1,4 = 17 W/K + pro-rata van het platte
+    // dak (frac=1 → 40·0,16 = 6,4) = 23,4 W/K.
+    assert!((z.h_c_d_juli_w_per_k - 23.4).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
 }
 
 #[test]
