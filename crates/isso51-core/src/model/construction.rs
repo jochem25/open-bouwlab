@@ -196,6 +196,7 @@ pub struct UwBreakdown {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GroundParameters {
     /// Equivalent U-value for the ground element U_e,k in W/(m²·K).
+    /// 0 = not given: the core derives U_e,k and f_ig itself (`calc::ground`).
     pub u_equivalent: f64,
 
     /// Ground water correction factor G_w (dimensionless).

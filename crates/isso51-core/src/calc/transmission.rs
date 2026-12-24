@@ -10,6 +10,7 @@
 //! - H_T,iw: to open water (non-norm category — woonboot use case, §11 of
 //!   the adjacent room temperature spec)
 
+use crate::calc::ground::h_t_ground_element;
 use crate::model::construction::ConstructionElement;
 use crate::model::enums::{BoundaryType, VerticalPosition};
 use crate::model::room::Room;
@@ -170,23 +171,6 @@ pub fn h_t_adjacent_building_element(
     element.area * element.u_value * f_b
 }
 
-/// Calculate the specific heat loss H_T,ig to the ground.
-/// [`ISSO_51_2023_FORMULE4_18`](crate::formulas::ISSO_51_2023_FORMULE4_18):
-/// H_T,ig = 1.45 × G_w × Σ(A_k × f_g2 × U_e,k)
-///
-/// # Arguments
-/// * `element` - The construction element in contact with the ground
-///
-/// # Returns
-/// Contribution to H_T,ig in W/K for this element.
-pub fn h_t_ground_element(element: &ConstructionElement) -> f64 {
-    if let Some(ref gp) = element.ground_params {
-        1.45 * gp.ground_water_factor * element.area * gp.fg2 * gp.u_equivalent
-    } else {
-        0.0
-    }
-}
-
 /// Calculate the specific heat loss H_T,iw to open water (non-norm category).
 ///
 /// This is **not** an ISSO 51 / NEN-EN 12831 formula. It models a
@@ -345,7 +329,7 @@ pub fn calculate_all_h_t(
                 );
             }
             BoundaryType::Ground => {
-                h_t_ig += h_t_ground_element(element);
+                h_t_ig += h_t_ground_element(element, theta_i, theta_e, delta_2);
             }
             BoundaryType::Water => {
                 h_t_iw += h_t_water_element(element, theta_i, theta_water, theta_e);

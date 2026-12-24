@@ -13,6 +13,8 @@
 - [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
 - [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep- en toepassing-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
 - [ ] ISSO 53 bij IFC-import (G-8): gebruiksfunctie, personen en debiet per ruimte uit ventilatie-import v1 overnemen. De ISSO 53-kern en normkeuze bestaan; afstemmen met `feat/obl-herstel`
+- [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
+- [ ] Omtrek van de woning (en grondwaterstand) invoeren, zodat B' niet op de ondergrens 2 staat
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
 - [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)
 - [ ] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge

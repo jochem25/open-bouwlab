@@ -888,7 +888,8 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     None
                 };
 
-                // Ground parameters for ground elements.
+                // u_equivalent 0 = niet opgegeven: de U volgt pas uit de lagen,
+                // dus de kern bepaalt U_equiv en f_ig (calc::ground).
                 let ground_params = if boundary_type == BoundaryType::Ground {
                     Some(GroundParameters {
                         u_equivalent: 0.0,
@@ -911,7 +912,11 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     adjacent_room_id: adjacent_room_id.clone(),
                     adjacent_temperature: None,
                     vertical_position,
-                    use_forfaitaire_thermal_bridge: boundary_type == BoundaryType::Exterior,
+                    // Grond: ΔU_TB hoort in formule 2.29.
+                    use_forfaitaire_thermal_bridge: matches!(
+                        boundary_type,
+                        BoundaryType::Exterior | BoundaryType::Ground
+                    ),
                     custom_delta_u_tb: None,
                     ground_params,
                     has_embedded_heating: false,
@@ -1709,6 +1714,8 @@ mod tests {
             ground_elements[0].ground_params.is_some(),
             "Ground element must have ground_params"
         );
+        // Formule 2.29 telt ΔU_TB mee bij U_k.
+        assert!(ground_elements[0].use_forfaitaire_thermal_bridge);
 
         // room-2's constructions: constr-3 and constr-4, both to room-outside → Exterior
         let room_2 = result
