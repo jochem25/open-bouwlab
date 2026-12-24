@@ -101,7 +101,8 @@ const DEFAULT_PROJECT: Project = {
     warmup_time: 2,
     num_floors: 1,
     default_heating_system: "radiator_ht",
-    aggregation_method: "vabi_compat",
+    // Verlies via onverwarmde ruimten telt mee (ISSO 51 formule 3.10).
+    aggregation_method: "norm_strict",
   },
   climate: {
     theta_e: -10,
@@ -494,7 +495,7 @@ interface ProjectStore {
 
   /**
    * Zet de aggregatiemethode voor `Φ_basis_gebouw`. Schakelt tussen
-   * Vabi-conform (markt-default) en ISSO 51 §3.5.1 letterlijk. Undo-aware.
+   * Vabi-conform en ISSO 51 §3.5.1 letterlijk. Undo-aware.
    */
   setAggregationMethod: (method: AggregationMethod) => void;
 

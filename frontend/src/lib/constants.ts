@@ -139,16 +139,16 @@ export const FROST_PROTECTION_SUPPLY_TEMP: Record<string, number> = {
 };
 
 /**
- * Aggregatiemethode-labels (NL). Default `vabi_compat` matcht Vabi-software
- * output (markt-conventie). `norm_strict` volgt ISSO 51:2023 §3.5.1 letterlijk
- * en levert ~17% hoger aansluitvermogen.
+ * Aggregatiemethode-labels (NL). `norm_strict` telt het verlies via
+ * onverwarmde ruimten mee (ISSO 51:2023 formule 3.10) en is de standaard voor
+ * nieuwe projecten; `vabi_compat` laat het weg, zoals Vabi.
  */
 export const AGGREGATION_METHOD_LABELS: Record<string, string> = {
-  vabi_compat: "Vabi-conform (markt-default)",
-  norm_strict: "Norm-strict (ISSO 51:2023 §3.5.1 letterlijk)",
+  norm_strict: "Volgens ISSO 51 (formule 3.10)",
+  vabi_compat: "Vabi-conform",
 };
 
-/** Default aggregatiemethode — gelijk aan Rust core `serde(default)`. */
+/** Waarde bij een bestaand project zonder keuze, gelijk aan Rust `serde(default)`. */
 export const DEFAULT_AGGREGATION_METHOD = "vabi_compat" as const;
 
 /**

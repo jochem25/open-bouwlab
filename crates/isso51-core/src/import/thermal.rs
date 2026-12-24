@@ -1236,7 +1236,8 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             dwelling_class: None,
             construction_variant: None,
             construction_year: None,
-            aggregation_method: Default::default(),
+            // Een import is een nieuw project: formule 3.10, met Φ_T,iae.
+            aggregation_method: crate::model::enums::AggregationMethod::NormStrict,
             heating_control_type: Default::default(),
             c_eff: None,
             built_after_2015: true,

@@ -32,6 +32,13 @@ function berekendProject() {
 
 afterEach(() => useProjectStore.getState().reset());
 
+it("een nieuw project telt verlies via onverwarmde ruimten mee", () => {
+  useProjectStore.getState().reset();
+  expect(useProjectStore.getState().project.building.aggregation_method).toBe(
+    "norm_strict",
+  );
+});
+
 describe("resultStale", () => {
   it("vers resultaat is niet verouderd; een invoerwijziging markeert het", () => {
     berekendProject();

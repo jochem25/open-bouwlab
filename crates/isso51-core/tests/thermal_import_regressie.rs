@@ -114,6 +114,15 @@ fn a2_02b_onverwarmde_garage_met_buitenwand_telt_niet_mee_in_gebouwtotaal() {
          connection_capacity gebouw = {:.1} W",
         garage.total_heat_loss, garage.theta_i, garage.transmission.h_t_exterior, totaal
     );
+
+    // Het verlies van de woonkamer via de garage telt wel mee (formule 3.10):
+    // 12 m2 x 1,0 x f_k 0,5 x 32 K (22 C binnen, -10 C buiten) = 192 W.
+    let woon = res.rooms.iter().find(|x| x.room_id == "woon").expect("woonkamer");
+    assert_eq!(woon.theta_i, 22.0);
+    r.project.building.aggregation_method =
+        isso51_core::model::enums::AggregationMethod::VabiCompat;
+    let vabi = calculate(&r.project).expect("berekening").summary.connection_capacity;
+    assert!((totaal - vabi - 192.0).abs() < 1e-6, "verschil {:.3} W", totaal - vabi);
 }
 
 /// A2-03: een open verbinding naar een onverwarmde ruimte wordt AdjacentRoom

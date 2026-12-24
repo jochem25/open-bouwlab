@@ -387,11 +387,10 @@ export function WarmteverliesInstellingen() {
                 }
               />
               <p className="mt-1 text-[10px] leading-tight text-on-surface-muted">
-                Bepaalt hoe Φ_T,iae op gebouwniveau wordt geaggregeerd.
-                Vabi-conform sluit transmissie via onverwarmde ruimtes uit
-                van het basis-verlies op gebouwniveau (markt-conventie).
-                Norm-strict volgt §3.5.1 letterlijk en geeft ~17% hoger
-                aansluitvermogen.
+                Volgens ISSO 51 telt het verlies via onverwarmde ruimten
+                (garage, berging) mee in het aansluitvermogen. Vabi-conform
+                laat dat verlies weg en is alleen bedoeld om met Vabi te
+                vergelijken.
               </p>
             </div>
             <div>

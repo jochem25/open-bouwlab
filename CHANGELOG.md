@@ -14,6 +14,9 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 **ISSO 53**
 - Infiltratie en ventilatie tellen niet meer op: de grootste van de twee telt. Kantoorruimte van 20 m² met natuurlijke toevoer: 1990 -> 1536 W
 
+**ISSO 51: onverwarmde ruimten in het aansluitvermogen**
+- Nieuwe projecten en imports uit Revit en IFC tellen het verlies via een garage of berging mee (formule 3.10). Bestaande projecten houden hun instelling; Vabi-import en vergelijken met Vabi blijven "Vabi-conform"
+
 **ISSO 51: buurwoningen op gebouwniveau (uitkomsten wijzigen)**
 - Het gebouwtotaal rekent met c_z uit tabel 2.15 (tussenwoning 0,50, hoek of twee-onder-een-kap 0,67, gestapeld 0,67); de vertrekken houden tabel 2.16. Het buurwoningverlies van het gebouw is daardoor lager dan de som van de vertrekken
 

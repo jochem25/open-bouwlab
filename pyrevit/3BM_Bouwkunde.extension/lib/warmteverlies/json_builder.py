@@ -86,6 +86,8 @@ def _build_building(config):
         "infiltration_method": config.get(
             "infiltration_method", "per_floor_area"
         ),
+        # Verlies via onverwarmde ruimten telt mee (ISSO 51 formule 3.10).
+        "aggregation_method": "norm_strict",
     }
 
 

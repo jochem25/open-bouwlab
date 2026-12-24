@@ -499,7 +499,8 @@ pub enum HeatingControlType {
 /// vergeleken moeten worden geeft strikte normuitvoering ~17% hogere
 /// `connection_capacity`.
 ///
-/// Daarom configurable per project, default = `VabiCompat` (markt-conventie).
+/// Daarom instelbaar per project. Nieuwe projecten krijgen `NormStrict`; de
+/// serde-default blijft `VabiCompat`, zodat bestaande projecten gelijk blijven.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AggregationMethod {

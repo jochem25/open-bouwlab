@@ -22,7 +22,8 @@
 - [ ] Alcoholgebruik (Bbl art. 4.122 lid 6, 3,8 dm³/s per m²) zit niet in de ventilatiebalans
 - [ ] Rapport: kop kan onderaan een pagina los van zijn tabel staan; centreren van afbeeldingen werkt niet (openaec-layout); datum in UTC; ongebruikt commando `generate_report_pdf` schrijft naar elk pad
 - [ ] openaec-reports: submodule-pin staat alleen op een feature-branch (review B11)
-- [ ] ISSO 51, besluit nodig: met de standaard `vabi_compat` telt het verlies via onverwarmde ruimten (Φ_T,iae) niet mee in het aansluitvermogen; formule 3.10 telt het wel mee (`norm_strict`)
+- [x] ISSO 51: nieuwe projecten tellen het verlies via onverwarmde ruimten mee (`norm_strict`, formule 3.10); bestaande houden hun keuze (besluit 24-12)
+- [ ] `docker-compose.yml` noemt een oude image-naam; de server draait `ghcr.io/jochem25/open-bouwlab`
 - [ ] ISSO 51: c_z voor gestapelde bouw op gebouwniveau is 0,67; een tussengelegen appartement mag 0,50 (tabel 2.15), ligging is geen invoer
 - [ ] Revit-export: een deel zonder ruimte erachter onder 25 % van een vlak gaat zonder melding naar de buurruimte (`room_probe.py`)
 - [ ] BENG utiliteit (review 24-12): zonder gebruiksfunctie per zone rekenen zorg en bijeenkomst stil als "overig" (tabel 7.2/7.3); aantal woningen in een woongebouw is geen invoer (formule 7.21-7.24); interne warmtelast is gemiddeld over de zones (formule 7.26/7.27)
