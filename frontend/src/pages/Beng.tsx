@@ -522,7 +522,7 @@ export function Beng() {
         title={t("beng.title", "BENG — NTA 8800 energieprestatie")}
         subtitle={t(
           "beng.subtitle",
-          "BENG 1/2/3 + TOjuli + energielabel op basis van shared + geometrie + installaties",
+          "BENG 1/2/3 + TOjuli + indicatieve labelklasse op basis van shared + geometrie + installaties",
         )}
         actions={
           <div className="flex gap-2">
@@ -1043,14 +1043,20 @@ function BengResultView({
             </p>
           </div>
         )}
-        {/* Energielabel prominent */}
+        {/* Labelklasse (indicatief) */}
         <div className="flex items-center gap-4">
           <div className="rounded-md border border-primary/40 bg-primary/10 px-5 py-3">
             <div className="text-xs text-on-surface-muted">
-              {t("beng.result.label", "Energielabel")}
+              {t("beng.result.labelIndicatief", "Labelklasse (indicatief)")}
             </div>
             <div className="text-3xl font-bold text-primary">
               {result.energy_label}
+            </div>
+            <div className="max-w-[14rem] text-xs text-on-surface-muted">
+              {t(
+                "beng.result.labelHint",
+                "Eigen klassengrenzen, niet die van de Regeling energieprestatie gebouwen. Geen geldig energielabel.",
+              )}
             </div>
           </div>
           <div className="grid flex-1 grid-cols-2 gap-3 text-sm sm:grid-cols-4">

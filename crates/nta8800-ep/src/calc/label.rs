@@ -1,7 +1,9 @@
-//! EP-label toewijzing volgens NTA 8800:2025.
+//! Indicatieve labelklasse uit het specifieke primaire energiegebruik.
 //!
-//! Implementeert label-classificatie op basis van specifiek primair energiegebruik
-//! en gebruiksfunctie conform tabellen 5.1 en 5.2.
+//! **Geen normwaarden.** NTA 8800 bevat geen labelklassen; de officiële grenzen
+//! staan in de Regeling energieprestatie gebouwen (in kWh/(m²·jr), per
+//! gebouwtype). De grenzen hieronder zijn projectwaarden zonder normbron. Toon
+//! de uitkomst daarom alleen als indicatie, niet als energielabel.
 
 use nta8800_model::zoning::UsageFunction;
 
@@ -9,11 +11,9 @@ use crate::{EpError, EpLabel};
 
 /// Wijst EP-label toe op basis van specifiek primair energiegebruik en gebruiksfunctie.
 ///
-/// Implementeert label-drempels conform:
-/// - NTA 8800:2025 tabel 5.1 voor woonfuncties
-/// - NTA 8800:2025 tabel 5.2 voor utiliteitsgebouwen
+/// Indicatief: de drempels zijn projectwaarden zonder normbron (zie module-doc).
 ///
-/// **Label-drempels (2023 waarden):**
+/// **Drempels:**
 ///
 /// ### Woonfunctie [MJ/m²]:
 /// - A++++: ≤ 100
@@ -84,7 +84,7 @@ pub fn assign_label(ep_score_mj_per_m2: f64, function: UsageFunction) -> Result<
     }
 }
 
-/// Label-toewijzing voor woonfuncties volgens tabel 5.1.
+/// Indicatieve klasse voor woonfuncties (projectdrempels).
 #[allow(clippy::unnecessary_wraps)] // Result-symmetrie met publieke assign_label
 fn assign_label_residential(ep_score: f64) -> Result<EpLabel, EpError> {
     let label = if ep_score <= 100.0 {
@@ -114,7 +114,7 @@ fn assign_label_residential(ep_score: f64) -> Result<EpLabel, EpError> {
     Ok(label)
 }
 
-/// Label-toewijzing voor utiliteitsgebouwen volgens tabel 5.2 (kantoorfunctie-drempels).
+/// Indicatieve klasse voor utiliteitsgebouwen (projectdrempels).
 #[allow(clippy::unnecessary_wraps)] // Result-symmetrie met publieke assign_label
 fn assign_label_non_residential(ep_score: f64) -> Result<EpLabel, EpError> {
     let label = if ep_score <= 200.0 {
