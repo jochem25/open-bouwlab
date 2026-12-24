@@ -1,5 +1,16 @@
 # TODO
 
+## Herstel na review: rekenfouten (2026-12-24, branch `feat/obl-herstel`, O-2026-12-24-05)
+- [x] OBL-1: ISSO 51, ISSO 53, BENG, Rc-calculator, invoer en opslag (zie CHANGELOG)
+- [ ] OBL-2: Revit-exporter, Vabi-import en Uniec-import
+- [ ] OBL-4: rapporten, npm/cargo audit, mcp-server
+- [ ] BENG 2 blijft lager dan het certificaat (-21 % en -73 %): tapwater (geval 2) en PV nog niet verklaard
+- [ ] Interne winst: verlichting (7.28) en tapwaterverliezen (7.29) ontbreken
+- [ ] Uniec-import: regeltype `VERW-AFG_TYPE_RUIM_*` niet vertaald (betekenis code onbekend), dus regeling onbekend
+- [ ] Interne winst industrie en overig: 3,5 W/m² is een projectwaarde, geen normwaarde
+- [ ] Stubtabellen bijlage F, G, H, I en L dragen een normbron die niet klopt (geen rekeneffect)
+- [ ] Reviewpunten middel/laag: A2-04/06/07, A3-02/03, A5-05/07, A6-03/04/07, A7-02/05, C-opslag-06/07/08/10-13, C-veiligheid-01, C-rekenlibs-06, C-rc-6
+
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)
 - [x] C: rekenkern `frontend/src/lib/dynamicThermal.ts` (matrixmethode, 24 h), parameters/regels met bronlabel in `dynamicThermal.params.json`, kernversie 1.0.0

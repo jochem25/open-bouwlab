@@ -4,6 +4,36 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### 🐛 Hersteld na review (O-2026-12-24-05): uitkomsten kunnen verschuiven
+
+Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen uitkomst die niet meer bij de invoer hoort, krijgt een melding.
+
+**ISSO 51**
+- Windfactor c_z uit tabel 2.16, toeslag koudebruggen ΔU_TB, afkoeling bij opwarmtoeslag en onverwarmde ruimten volgens de norm; thermal-import neemt de juiste grensvlakken over. Voorbeeld portiekwoning: 5786 -> 5651 W (-2,3 %)
+
+**ISSO 53**
+- Infiltratie en ventilatie tellen niet meer op: de grootste van de twee telt. Kantoorruimte van 20 m² met natuurlijke toevoer: 1990 -> 1536 W
+
+**BENG (NTA 8800:2025+C1:2026)**
+- Verwarming: afgifteverlies uit de temperatuurcorrecties van tabel 9.2, 9.3 en 9.4 (formule 9.12a). Nieuwe velden regeling en waterzijdig inregelen. De oude regelfactor telt niet meer mee
+- Ventilatoren: praktijkfactor 0,9 (formule 11.132)
+- Interne warmtewinst: formule 7.21 voor woningen, tabel 7.2 en 7.3 voor utiliteit
+- Douche-WTW: aandeel per gebruiksfunctie (tabel 13.7) en correcties uit formule 13.51; nieuw veld aansluitwijze
+- Gebouwautomatisering: alleen de factor 1,05 uit par. 5.5.8, alleen bij utiliteit; nieuw veld vermogen boven 290 kW
+- Stadswarmte: primaire factor 0,9 en CO2 uit tabel 5.3; TOjuli deelt het raam niet meer dubbel; energielabel heet "indicatief"
+- Twee gecertificeerde woningen: BENG 2 16,2 -> 19,5 (certificaat 24,7) en 3,6 -> 7,4 (27,5)
+
+**Rc-calculator**
+- Samengestelde constructies (stijlen, kepers) volgens NTA 8800 formule C.4 en tabel C.1; U van vier HSB-catalogusopbouwen in de calculator 1,7 tot 2,4 % hoger. De vaste catalogus-U is gelijk gebleven
+- Ankertoeslag gelijk in scherm, project, rapport en rekenkern; een eigen λ blijft bij opslaan bewaard; glasrand Ψ_g uit tabel L.1/L.2 met kozijnmateriaal
+- Ventilatie-eis per persoon: logies 12 en zorg overig 6,5 dm³/s (Bbl tabel 4.121)
+
+**Invoer en opslag**
+- Een leeggemaakt veld telt niet meer als 0; alle getalvelden accepteren een komma. Minimum- en maximumgrenzen op deze velden zijn vervallen
+- Openen verdubbelt de constructiebibliotheek niet meer en hangt wanden niet meer aan een kozijn; `.ifcenergy` bewaart norm, ISSO 53- en BENG-invoer
+- Het rapport wordt geweigerd zolang de uitkomst ouder is dan de invoer
+- serde_json 1.0.157 (diep geneste JSON)
+
 ### 🔄 Gewijzigd
 
 - **Rc-calculator: jaarlijkse vochtbalans rekent met vochtklassen** (NEN-EN-ISO 13788 bijlage A, O-2026-11-23-01). Binnenklimaat in drie modi: type ruimte (stelt een klasse voor), vochtklasse 1 t/m 5, of eigen binnenklimaat (θi + RV constant, het oude gedrag). Standaard: onbekend gebruik = klasse 3. De dampdruk binnen wordt per maand berekend als pi = pe + 1,10·Δp(θe) (Δp lineair van θe ≤ 0 °C naar 0 bij θe ≥ 20 °C), ook bij de keuze van het kritieke vlak. Tabel en rapport tonen pi en p_c (dampdruk op het condensatievlak), de klasse en de Δp-tabel; de Δp-waarden zijn nog te verifiëren tegen de normtekst. Glaser-diagram gelabeld als indicatief (ontwerpcondities θe = -10 °C). Gevolg: bij de standaardinstelling kan de jaarbalans nu condensatie tonen waar hij eerder altijd droog gaf (pi was het hele jaar 1168 Pa)
