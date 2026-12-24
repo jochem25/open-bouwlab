@@ -1,4 +1,5 @@
 import type { IfcAnalyseStored } from "../lib/ifcAnalyse";
+import type { IfcProjectForm } from "../lib/ifcProjectContext";
 
 export type RoomFunctionSource = "model" | "naam" | "default";
 
@@ -82,6 +83,8 @@ export interface IfcImportOrigin {
    * nieuwere versie niet stuk gaat.
    */
   destinations?: string[];
+  /** Ingevulde projectwaarden bij deze analyse; vult het formulier bij een volgende import. */
+  project_form?: IfcProjectForm;
   /** BENG-overname uit deze import (alleen als "beng" gekozen is). */
   beng?: IfcImportBengOrigin;
 }

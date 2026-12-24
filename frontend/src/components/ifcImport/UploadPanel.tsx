@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { IFC_MAX_BYTES, IFC_MAX_MB_LABEL, type AnalyseProgress } from "../../lib/ifcAnalyse";
 import { Card } from "../ui/Card";
@@ -32,9 +32,19 @@ interface Props {
   beng?: boolean;
   /** Zonder deze callback geen keuzevak. */
   onBengChange?: (beng: boolean) => void;
+  /** Extra invoer onder het keuzevak (projectwaarden). */
+  children?: ReactNode;
 }
 
-export function UploadPanel({ busy, progress, error, onFile, beng = false, onBengChange }: Props) {
+export function UploadPanel({
+  busy,
+  progress,
+  error,
+  onFile,
+  beng = false,
+  onBengChange,
+  children,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -98,6 +108,7 @@ export function UploadPanel({ busy, progress, error, onFile, beng = false, onBen
           Ook BENG-schil (NTA 8800): beng-import en 3D-schilmodel, te controleren
         </label>
       )}
+      {children}
       {busy && (
         <div className="mt-4" role="status" aria-live="polite">
           <p className="text-sm text-on-surface-secondary">{progressLabel(progress)}</p>

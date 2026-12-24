@@ -75,6 +75,30 @@ pub struct ThermalRoom {
     pub volume_m3: Option<f64>,
     #[serde(default)]
     pub boundary_polygon: Option<Vec<[f64; 2]>>,
+    /// Ruimtefunctie-term uit het model (Bbl/pset, bijv. "toiletruimte").
+    #[serde(default)]
+    pub function: Option<String>,
+}
+
+/// Ruimtefunctie-term uit het model naar [`RoomFunction`], of `None` als de
+/// term niets over de RUIMTE zegt (een gebruiksfunctie van het gebouw) of
+/// onbekend is.
+///
+/// Ontwerptemperaturen per functie: ISSO 51:2023 tabel 2.11 (p. 46). Zelfde
+/// tabel als `MODEL_FUNCTION_MAP` in `frontend/src/lib/roomFunctionFromModel.ts`;
+/// beide worden getoetst op `tests/fixtures/room_function_terms.json`.
+pub fn room_function_from_term(term: &str) -> Option<RoomFunction> {
+    Some(match term.trim().to_lowercase().as_str() {
+        "toiletruimte" => RoomFunction::Toilet,
+        "badruimte" | "badkamer" => RoomFunction::Bathroom,
+        "verkeersruimte" => RoomFunction::Hallway,
+        "bergruimte" | "afval" | "meterruimte" | "technische ruimte" => RoomFunction::Storage,
+        "keuken" | "kookruimte" => RoomFunction::Kitchen,
+        "slaapvertrek" | "slaapruimte" | "slaapkamer" => RoomFunction::Bedroom,
+        "verblijfsruimte" | "woonkamer" => RoomFunction::LivingRoom,
+        "zolder" => RoomFunction::Attic,
+        _ => return None,
+    })
 }
 
 /// Thermal zone classification.
@@ -417,6 +441,7 @@ fn pair_qc_warnings(
 /// Rc-calculator in the frontend.
 pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     let mut warnings: Vec<String> = Vec::new();
+    let mut rooms_without_function: Vec<String> = Vec::new();
 
     // Build lookup: room_id → ThermalRoom
     let room_map: HashMap<&str, &ThermalRoom> =
@@ -1105,9 +1130,20 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             ));
         }
 
-        // Determine room function based on room type.
+        // Verwarmd: de functie uit het model, anders woonkamer (hoogste
+        // ontwerptemperatuur, veilige kant) met een melding na de lus.
         let function = match thermal_room.room_type {
-            ThermalRoomType::Heated => RoomFunction::LivingRoom,   // default; user adjusts
+            ThermalRoomType::Heated => {
+                let term = thermal_room.function.as_deref().unwrap_or("").trim();
+                room_function_from_term(term).unwrap_or_else(|| {
+                    rooms_without_function.push(if term.is_empty() {
+                        thermal_room.name.clone()
+                    } else {
+                        format!("{} ({term})", thermal_room.name)
+                    });
+                    RoomFunction::LivingRoom
+                })
+            }
             ThermalRoomType::Unheated => RoomFunction::Storage,     // default for unheated
             _ => RoomFunction::Custom,
         };
@@ -1141,10 +1177,26 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     // catalog entry.
     let construction_catalog = build_construction_catalog(&raw_surfaces, &mut isso_rooms);
 
-    // Calculate total floor area from heated rooms.
+    if !rooms_without_function.is_empty() {
+        warnings.push(format!(
+            "{} verwarmde ruimte(n) zonder herkende ruimtefunctie: woonkamer ({:.0} °C) aangenomen — {}",
+            rooms_without_function.len(),
+            RoomFunction::LivingRoom.design_temperature(),
+            rooms_without_function.join(", ")
+        ));
+    }
+
+    // Vloeroppervlak van de verwarmde ruimten. Op ruimtetype, niet op functie:
+    // een verwarmde berging of meterkast is ook `Storage` en telt gewoon mee.
+    let unheated: std::collections::HashSet<&str> = input
+        .rooms
+        .iter()
+        .filter(|r| r.room_type == ThermalRoomType::Unheated)
+        .map(|r| r.id.as_str())
+        .collect();
     let total_floor_area: f64 = isso_rooms
         .iter()
-        .filter(|r| r.function != RoomFunction::Storage)
+        .filter(|r| !unheated.contains(r.id.as_str()))
         .map(|r| r.floor_area)
         .sum();
 
@@ -1688,6 +1740,7 @@ mod tests {
                 height_m: Some(2.6),
                 volume_m3: None,
                 boundary_polygon: None,
+                function: None,
             },
             ThermalRoom {
                 id: "oc-b".to_string(),
@@ -1699,6 +1752,7 @@ mod tests {
                 height_m: Some(2.6),
                 volume_m3: None,
                 boundary_polygon: None,
+                function: None,
             },
             ThermalRoom {
                 id: "oc-out".to_string(),
@@ -1710,6 +1764,7 @@ mod tests {
                 height_m: None,
                 volume_m3: None,
                 boundary_polygon: None,
+                function: None,
             },
         ];
 
@@ -1851,6 +1906,7 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -1862,6 +1918,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -1959,6 +2016,7 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -1970,6 +2028,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -2240,6 +2299,7 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -2251,6 +2311,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
                 ThermalRoom {
                     id: "r-unheated".to_string(),
@@ -2262,6 +2323,7 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -2377,6 +2439,7 @@ mod tests {
             height_m: Some(2.6),
             volume_m3: None,
             boundary_polygon: None,
+            function: None,
         }];
         rooms.extend(peer_rooms);
         ThermalImport {
@@ -2404,6 +2467,7 @@ mod tests {
             height_m: Some(2.6),
             volume_m3: None,
             boundary_polygon: None,
+            function: None,
         }
     }
 
@@ -2694,6 +2758,7 @@ mod tests {
             height_m: Some(2.6),
             volume_m3: None,
             boundary_polygon: None,
+            function: None,
         }
     }
 
@@ -2760,6 +2825,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -2870,6 +2936,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -3008,6 +3075,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -3076,6 +3144,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -3145,6 +3214,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -3201,6 +3271,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![
@@ -3255,6 +3326,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![wall_with_layers("c1", "r1", "r-out", 10.0, layers)],
@@ -3679,6 +3751,7 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
                 },
             ],
             constructions: vec![ThermalConstruction {

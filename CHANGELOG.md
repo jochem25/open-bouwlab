@@ -4,6 +4,14 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### 🐛 IFC-keten hersteld (OBL-3, O-2026-12-24-06)
+
+- **Water en andere grenstypen uit IFCX**: een onbekende of niet-ondersteunde waarde geeft een fout in plaats van stil een standaardwaarde. Water werd als ander grenstype gerekend: testgeval 883,2 W via IFCX tegen 823,2 W direct, nu gelijk
+- **Materialen uit IFC**: een onbekende NAA.K.T.-naam valt niet meer stil terug op een gelijkend materiaal; hij wordt gemeld en blokkeert de berekening tot er een materiaal is gekozen. **Bestaande projecten met zo'n materiaal blokkeren ook**
+- **Ruimtefunctie uit het model** bij `/import/thermal` (dus ook de importwizard): toilet 18, badruimte 22, verkeersruimte 20, berging/techniek 15 °C (ISSO 51 tabel 2.11) in plaats van alles woonkamer 22 °C. Onbekend blijft woonkamer, nu met melding. De IFC-tab deed dit al
+- **Projectwaarden bij de IFC-analyse**: maaiveld, vloer op maaiveldhoogte, noorden, Rc, U, ggl en rekenzones zijn in te vullen en gaan mee naar de analyse-service. Verwerkt de service ze niet, dan volgt een fout (502)
+- **thermal-import**: optioneel `g_value` en `frame_fraction` op openingen, `function` en `function_source` op ruimten. Versie blijft 1.2
+
 ### 🔄 Gewijzigd
 
 - **Rc-calculator: jaarlijkse vochtbalans rekent met vochtklassen** (NEN-EN-ISO 13788 bijlage A, O-2026-11-23-01). Binnenklimaat in drie modi: type ruimte (stelt een klasse voor), vochtklasse 1 t/m 5, of eigen binnenklimaat (θi + RV constant, het oude gedrag). Standaard: onbekend gebruik = klasse 3. De dampdruk binnen wordt per maand berekend als pi = pe + 1,10·Δp(θe) (Δp lineair van θe ≤ 0 °C naar 0 bij θe ≥ 20 °C), ook bij de keuze van het kritieke vlak. Tabel en rapport tonen pi en p_c (dampdruk op het condensatievlak), de klasse en de Δp-tabel; de Δp-waarden zijn nog te verifiëren tegen de normtekst. Glaser-diagram gelabeld als indicatief (ontwerpcondities θe = -10 °C). Gevolg: bij de standaardinstelling kan de jaarbalans nu condensatie tonen waar hij eerder altijd droog gaf (pi was het hele jaar 1168 Pa)

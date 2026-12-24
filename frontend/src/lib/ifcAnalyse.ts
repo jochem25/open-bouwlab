@@ -8,6 +8,7 @@
  */
 import { API_PREFIX } from "./constants";
 import { SessionExpiredError } from "./backend";
+import type { IfcProjectContext } from "./ifcProjectContext";
 import type { ThermalImportFile } from "./thermalImport";
 
 /** Maximale uploadgrootte (bytes) — gelijk aan de backend-limiet. */
@@ -108,6 +109,8 @@ export interface IfcAnalyseResponse {
   qc: QcResult;
   rooms_extra: RoomExtra[];
   stats: IfcAnalyseStats;
+  /** Projectwaarden die in deze uitkomst zitten (engine vanaf 24-12-2026). */
+  project_context?: { applied: string[]; source?: string | null } | null;
   /** Volledig QC-rapport (~0,9 MB bij een groot model). */
   report?: unknown;
   /** Positie van thermal t.o.v. de IFC-wereld (optioneel, additief). */
@@ -152,6 +155,8 @@ export function decodeEmbeddedIfc(ifc: EmbeddedIfc): Uint8Array {
 export interface AnalyseOptions {
   /** Ook de BENG-schil vragen (`uitvoer=thermal,beng`): `beng` + `beng_ifc`. */
   beng?: boolean;
+  /** Projectwaarden (maaiveld, noorden, Rc, U, zones); `null` = niets meesturen. */
+  project?: IfcProjectContext | null;
 }
 
 export type AnalyseProgress =
@@ -196,6 +201,9 @@ export function mapIfcAnalyseError(
   }
   if (status === 504 || key === "analyse_timeout" || key === "time_out") {
     return make("De analyse duurde te lang en is afgebroken. Probeer een kleiner model.");
+  }
+  if (key === "invalid_project" || key === "ongeldige_projectcontext") {
+    return make(`De projectwaarden zijn niet geaccepteerd${detail}`);
   }
   if (key === "engine_fout") {
     return make(`De analyse-engine is onverwacht gestopt${detail}`);
@@ -277,6 +285,7 @@ export function analyseIfc(
 
     const form = new FormData();
     if (options.beng) form.append("uitvoer", "thermal,beng");
+    if (options.project) form.append("project", JSON.stringify(options.project));
     form.append("file", file);
     xhr.send(form);
   });

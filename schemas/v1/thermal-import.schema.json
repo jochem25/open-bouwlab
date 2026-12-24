@@ -66,6 +66,14 @@
           "enum": ["heated", "unheated", "outside", "ground", "water"],
           "description": "Thermal zone type. 'outside', 'ground', 'water' are pseudo-rooms."
         },
+        "function": {
+          "type": ["string", "null"],
+          "description": "Optional: room function term from the model (Bbl/pset, e.g. toiletruimte). Mapped to RoomFunction for heated rooms; unknown terms fall back to living_room with a warning."
+        },
+        "function_source": {
+          "type": ["string", "null"],
+          "description": "Optional: where `function` came from (pset/property)."
+        },
         "level": {
           "type": "string",
           "description": "Revit level name"
@@ -212,6 +220,18 @@
           "type": "number",
           "minimum": 0,
           "description": "U-value in W/(m²·K) if known (e.g. curtain walls)"
+        },
+        "g_value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional (24-12-2026): total solar energy transmittance g of the glazing, from Pset_DoorWindowGlazingType.SolarHeatGainTransmittance. Omitted when the IFC does not carry it."
+        },
+        "frame_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional (24-12-2026): measured frame fraction F_fr = 1 - A_gl/A_w (NTA 8800 7.6.6.2 method A, A_gl per K.2.1). Omitted when no glazing could be measured."
         },
         "revit_element_id": {
           "type": "integer"

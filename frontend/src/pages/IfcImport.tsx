@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { applyThermalImport } from "../lib/applyThermalImport";
@@ -22,6 +22,8 @@ import { PageHeader } from "../components/layout/PageHeader";
 import { IfcImportChecklistPanel } from "../components/ifcImport/IfcImportChecklistPanel";
 import { computeMaterialMatches, computeMaterialSuggestions } from "../lib/ifcImportChecklist";
 import { applyRoomFunctions, computeFunctionSources } from "../lib/roomFunctionFromModel";
+import { ProjectContextForm } from "../components/ifcImport/ProjectContextForm";
+import { EMPTY_PROJECT_FORM, parseProjectForm, type IfcProjectForm } from "../lib/ifcProjectContext";
 import { ImportResultView } from "../components/ifcImport/ImportResultView";
 import { UploadPanel } from "../components/ifcImport/UploadPanel";
 import { IfcImportOriginNote } from "../components/ifcImport/IfcImportOriginNote";
@@ -33,6 +35,8 @@ interface Loaded {
   importResult: ThermalImportResult;
   /** Alleen paginastate, voor het originele model in de 3D-viewer (nooit in een store). */
   file: File | null;
+  /** Projectwaarden waarmee deze analyse is gedraaid. */
+  projectForm: IfcProjectForm;
 }
 
 /**
@@ -53,22 +57,34 @@ export function IfcImport() {
   const replaceRoomsFromImport = useProjectStore((s) => s.replaceRoomsFromImport);
   const setIfcImport = useProjectStore((s) => s.setIfcImport);
   const origin = useProjectStore((s) => s.ifcImport);
+  const [projectForm, setProjectForm] = useState<IfcProjectForm>(() => ({
+    ...EMPTY_PROJECT_FORM,
+    ...origin?.project_form,
+  }));
+  const parsedForm = useMemo(() => parseProjectForm(projectForm), [projectForm]);
   const addToast = useToastStore((s) => s.addToast);
   const setImportedBoundaries = useModellerStore((s) => s.setImportedBoundaries);
   const setImportGeometry = useModellerStore((s) => s.setImportGeometry);
   const ensureProjectConstruction = useModellerStore((s) => s.ensureProjectConstruction);
 
   const handleFile = useCallback(async (file: File) => {
+    if (parsedForm.errors.length > 0) {
+      setError("Corrigeer eerst de projectwaarden.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setLoaded(null);
     setBengCheck(null);
     setProgress({ phase: "upload", fraction: 0 });
     try {
-      const response = await analyseIfc(file, setProgress, { beng: withBeng });
+      const response = await analyseIfc(file, setProgress, {
+        beng: withBeng,
+        project: parsedForm.context,
+      });
       // Hergebruik de echte mapping + catalogus van de bestaande thermal-import.
       const importResult = await importThermal(response.thermal);
-      setLoaded({ response, importResult, file });
+      setLoaded({ response, importResult, file, projectForm });
       if (response.beng) {
         // Status (compleet/onvolledig, te controleren) bepaalt o.a. de begin-
         // weergave van de 3D-viewer; overnemen gebeurt pas op de knop.
@@ -88,9 +104,7 @@ export function IfcImport() {
       setBusy(false);
       setProgress(null);
     }
-  }, [withBeng]);
-
-
+  }, [withBeng, parsedForm, projectForm]);
 
   const handleImport = useCallback(
     (filtered: FilteredImport, approvedIds: string[], destinations: ImportDestinationId[]) => {
@@ -127,6 +141,7 @@ export function IfcImport() {
         const merged: IfcImportOrigin = prev
           ? {
               ...prev,
+              project_form: loaded.projectForm,
               destinations: [...new Set([...originDestinations(prev), "beng"])],
               ...(bengOrigin ? { beng: bengOrigin } : {}),
             }
@@ -138,6 +153,7 @@ export function IfcImport() {
               rooms_count: 0,
               approved_room_ids: [],
               destinations: ["beng"],
+              project_form: loaded.projectForm,
               ...(bengOrigin ? { beng: bengOrigin } : {}),
             };
         setIfcImport(merged);
@@ -189,6 +205,7 @@ export function IfcImport() {
           building_type: kept.building.building_type,
         },
         analyse: stripAnalyse(loaded.response),
+        project_form: loaded.projectForm,
         destinations,
         ...(bengOrigin ? { beng: bengOrigin } : {}),
       });
@@ -228,7 +245,14 @@ export function IfcImport() {
           onFile={handleFile}
           beng={withBeng}
           onBengChange={setWithBeng}
-        />
+        >
+          <ProjectContextForm
+            value={projectForm}
+            errors={parsedForm.errors}
+            busy={busy}
+            onChange={setProjectForm}
+          />
+        </UploadPanel>
         {loaded && (
           <ImportResultView
             key={loaded.response.source_filename + loaded.response.thermal.exported_at}

@@ -11,6 +11,12 @@ const QC_CODE_TEXTS: Record<string, string> = {
     "Ruimte stopt onder het plafond; hoogte is doorgetrokken tot de constructie",
   "C-GEEN-MAAIVELD": "Maaiveldhoogte niet bepaald; geen vlak is als grond geleverd",
   "B24-GEEN-MAAIVELD": "Maaiveldhoogte niet bepaald; er is niets als grond geleverd",
+  "BENG-VLOER-TEGENSPRAAK":
+    "Vloer op of boven het maaiveld: kies bij de projectwaarden of hij aan grond of buitenlucht grenst",
+  "B24-PROJECTHOOGTE-GENEGEERD":
+    "Het model bevat zelf een maaiveld; de ingevulde maaiveldhoogte is niet gebruikt",
+  "O-GLASWAARDE-TEGENSTRIJDIG":
+    "Onderdelen van een kozijn dragen verschillende U- of g-waarden; er is geen waarde overgenomen",
   "N-TRUENORTH-NUL":
     "Noordrichting staat op 0 graden; controleer of het model op het noorden is georiënteerd",
 };

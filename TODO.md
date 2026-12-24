@@ -1,5 +1,14 @@
 # TODO
 
+## IFC-keten na review D (2026-12-24, branch `feat/obl-ifc`, O-2026-12-24-06)
+- [x] Stap 1-6: matcher, enum-parsers, projectwaarden, BENG-vloer, ruimtefunctie, U/g/kozijnfractie
+- [ ] Uitrolvolgorde: eerst ifc-ruimtebalans (projectwaarden, `project_context`), dan deze repo
+- [ ] Contractwijziging `schemas/v1/thermal-import.schema.json`: na merge de main-commit in de pin van ifc-ruimtebalans zetten
+- [ ] IFCX-roundtrip verliest nog velden (review H-2, D-17)
+- [ ] Wizard: ruimte van onverwarmd naar verwarmd omzetten laat de functie op berging (15 °C) staan
+- [ ] Formulier projectwaarden visueel controleren in de draaiende app (alleen SSR-test en productiebuild gedaan)
+- [ ] Ventilatie uit IFC (review-d 12.6), stap 14-16 en 18-20
+
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)
 - [x] C: rekenkern `frontend/src/lib/dynamicThermal.ts` (matrixmethode, 24 h), parameters/regels met bronlabel in `dynamicThermal.params.json`, kernversie 1.0.0
