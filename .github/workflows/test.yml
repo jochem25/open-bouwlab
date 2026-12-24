@@ -37,6 +37,16 @@ jobs:
       - name: cargo test
         run: cargo test --workspace --exclude isso51-desktop
 
+  pyrevit:
+    name: Revit-exporter (nagebootste API)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Tests
+        run: |
+          python3 -m pip install --user jsonschema
+          python3 pyrevit/tests/test_warmteverlies_export.py
+
   frontend:
     name: Frontend typecheck + vitest
     runs-on: ubuntu-latest

@@ -6,10 +6,14 @@ Drie pogingen in volgorde:
 2. Revit parameter: ANALYTICAL_HEAT_TRANSFER_COEFFICIENT
 3. Default: lookup in constants per constructietype
 """
-from Autodesk.Revit.DB import BuiltInParameter, ElementId
+from Autodesk.Revit.DB import ElementId
 
-from warmteverlies.unit_utils import internal_to_meters, get_param_value
+from warmteverlies.unit_utils import (
+    internal_to_meters,
+    get_heat_transfer_coefficient,
+)
 from warmteverlies.constants import (
+    CONDUCTIVITY_TO_SI,
     DEFAULT_U_VALUES,
     RSI_HORIZONTAL, RSE_HORIZONTAL,
     RSI_UPWARD, RSE_UPWARD,
@@ -33,6 +37,12 @@ def get_u_value(doc, host_element, position_type="wall", boundary_type="exterior
     if host_element is None:
         return _get_default_u(position_type, boundary_type), "default"
 
+    if is_curtain_wall(host_element):
+        u_param = _try_parameter(host_element)
+        if u_param is not None:
+            return u_param, "parameter"
+        return DEFAULT_U_VALUES["window"], "default"
+
     u_compound = _try_compound_structure(
         doc, host_element, position_type, boundary_type
     )
@@ -46,9 +56,23 @@ def get_u_value(doc, host_element, position_type="wall", boundary_type="exterior
     return _get_default_u(position_type, boundary_type), "default"
 
 
-def _try_compound_structure(doc, element, position_type, boundary_type):
-    """Probeer U-waarde te berekenen uit de CompoundStructure laagopbouw."""
+def is_curtain_wall(element):
+    """Vliesgevel: categorie Wall zonder laagopbouw, het vlak is glas."""
     try:
+        return str(element.WallType.Kind).split(".")[-1] == "Curtain"
+    except Exception:
+        return False
+
+
+def _try_compound_structure(doc, element, position_type, boundary_type):
+    """Probeer U-waarde te berekenen uit de CompoundStructure laagopbouw.
+
+    Ontbreekt van een laag met dikte de lambda, dan is de Rc onbekend: None.
+    Overslaan van zo'n laag gaf een te hoge U met bron "compound".
+    """
+    try:
+        # Het type staat in het document van het element (kan een link zijn).
+        doc = getattr(element, "Document", None) or doc
         elem_type = doc.GetElement(element.GetTypeId())
         if elem_type is None:
             return None
@@ -73,15 +97,15 @@ def _try_compound_structure(doc, element, position_type, boundary_type):
 
             mat_id = layer.MaterialId
             if mat_id is None or mat_id == ElementId.InvalidElementId:
-                continue
+                return None
 
             material = doc.GetElement(mat_id)
             if material is None:
-                continue
+                return None
 
-            conductivity = _get_thermal_conductivity(material)
+            conductivity = get_thermal_conductivity(material)
             if conductivity is None or conductivity <= 0:
-                continue
+                return None
 
             r_layer = thickness_m / conductivity
             total_r += r_layer
@@ -102,7 +126,7 @@ def _try_compound_structure(doc, element, position_type, boundary_type):
         return None
 
 
-def _get_thermal_conductivity(material):
+def get_thermal_conductivity(material):
     """Haal lambda [W/(m*K)] op uit een Revit Material."""
     try:
         thermal_asset_id = material.ThermalAssetId
@@ -119,46 +143,20 @@ def _get_thermal_conductivity(material):
         if thermal_asset is None:
             return None
 
-        return thermal_asset.ThermalConductivity
+        return thermal_asset.ThermalConductivity * CONDUCTIVITY_TO_SI
 
     except Exception:
         return None
 
 
 def _try_parameter(element):
-    """Probeer U-waarde uit Revit parameter te halen."""
-    for param_name in [
-        "Heat Transfer Coefficient (U)",
-        "Warmtedoorgangscoefficient (U)",
-        "Thermal Transmittance",
-    ]:
-        u = get_param_value(element, param_name)
-        if u is not None and u > 0:
-            return u
-
+    """Probeer U-waarde [W/(m2*K)] uit de Revit-parameter te halen."""
     try:
         elem_type = element.Document.GetElement(element.GetTypeId())
-        if elem_type:
-            for param_name in [
-                "Heat Transfer Coefficient (U)",
-                "Warmtedoorgangscoefficient (U)",
-                "Thermal Transmittance",
-            ]:
-                u = get_param_value(elem_type, param_name)
-                if u is not None and u > 0:
-                    return u
-
-            param = elem_type.get_Parameter(
-                BuiltInParameter.ANALYTICAL_HEAT_TRANSFER_COEFFICIENT
-            )
-            if param and param.HasValue:
-                val = param.AsDouble()
-                if val > 0:
-                    return round(val * 5.678263, 3)
     except Exception:
-        pass
-
-    return None
+        elem_type = None
+    u = get_heat_transfer_coefficient(element, elem_type)
+    return round(u, 3) if u is not None else None
 
 
 def _get_surface_resistances(position_type, boundary_type):

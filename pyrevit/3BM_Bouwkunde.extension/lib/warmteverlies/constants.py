@@ -84,3 +84,26 @@ DEFAULT_NUM_FLOORS = 2
 # Minimale oppervlaktefilter
 # =============================================================================
 MIN_FACE_AREA_M2 = 0.01
+
+# =============================================================================
+# Revit-interne eenheid van ThermalAsset.ThermalConductivity:
+# (ft * kg) / (K * s3). Een W/(m*K) is (m * kg) / (K * s3), dus alleen de
+# lengte wordt omgerekend. Bron: RevitAPI.xml 2024 t/m 2026.
+# =============================================================================
+CONDUCTIVITY_TO_SI = FEET_TO_M
+
+# =============================================================================
+# Zoeken naar de ruimte aan de andere kant van een vlak
+# =============================================================================
+# Afstanden vanaf het vlak [m]: vloerpakket met verlaagd plafond, resp. wand.
+PROBE_DISTANCES_FLAT_M = (0.05, 0.20, 0.40, 0.60, 0.90, 1.20)
+PROBE_DISTANCES_WALL_M = (0.05, 0.15, 0.30, 0.45, 0.60)
+# Raster per richting op het vlak.
+PROBE_GRID = 5
+# Buren met een kleiner aandeel vallen weg (rand van het raster).
+PROBE_MIN_SHARE = 0.10
+# Vanaf dit aandeel zonder ruimte telt dat deel als eigen vlak (bijv. dakterras).
+PROBE_OPEN_SHARE = 0.25
+
+# Een vloer lager dan dit peil zonder ruimte eronder ligt op de grond [m].
+GROUND_LEVEL_MAX_M = 0.5

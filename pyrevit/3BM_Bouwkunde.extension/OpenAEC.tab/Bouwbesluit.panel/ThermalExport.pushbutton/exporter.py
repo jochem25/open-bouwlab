@@ -5,9 +5,10 @@ Schrijft de scan-data naar een JSON bestand conform thermal-import schema v1.0.
 
 IronPython 2.7 — geen f-strings, geen type hints.
 """
+import datetime
+import io
 import json
 import os
-import datetime
 
 
 def get_default_path(project_name):
@@ -59,7 +60,9 @@ def export_to_json(data, project_name, file_path):
         os.makedirs(dir_path)
 
     # Schrijf JSON met nette formatting
-    with open(file_path, "w") as f:
-        json.dump(output, f, indent=2, ensure_ascii=False)
+    # IronPython 2.7: open() schrijft accenten niet als UTF-8
+    text = json.dumps(output, indent=2, ensure_ascii=False)
+    with io.open(file_path, "w", encoding="utf-8") as f:
+        f.write(text)
 
     return file_path

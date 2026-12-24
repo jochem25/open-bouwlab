@@ -34,6 +34,11 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Het rapport wordt geweigerd zolang de uitkomst ouder is dan de invoer
 - serde_json 1.0.157 (diep geneste JSON)
 
+**Import en Revit-export**
+- Vabi-import (desktop): vloeroppervlak uit de juiste celvlakken en alleen de gekozen variant. Voorbeeldproject: 71 van 106 ruimten stonden op 0 m², nu alle ruimten gevuld
+- Uniec3-import: geen fout meer bij accenten in id's; forfaitaire q_v10 en bouwjaar komen mee; melding bij onbekende opwekker, tweede installatie of niet-actieve WTW
+- Revit-export (pyRevit): plafonds en verdiepingsvloeren krijgen de ruimte aan de andere kant, λ stond 3,28 keer te hoog, ramen telden bij elke ruimte langs de wand, wanden met een andere U werden samengevoegd. Meldingen over aannames staan in het scherm en in `info.notes`. Nog niet in Revit gedraaid
+
 ### 🔄 Gewijzigd
 
 - **Rc-calculator: jaarlijkse vochtbalans rekent met vochtklassen** (NEN-EN-ISO 13788 bijlage A, O-2026-11-23-01). Binnenklimaat in drie modi: type ruimte (stelt een klasse voor), vochtklasse 1 t/m 5, of eigen binnenklimaat (θi + RV constant, het oude gedrag). Standaard: onbekend gebruik = klasse 3. De dampdruk binnen wordt per maand berekend als pi = pe + 1,10·Δp(θe) (Δp lineair van θe ≤ 0 °C naar 0 bij θe ≥ 20 °C), ook bij de keuze van het kritieke vlak. Tabel en rapport tonen pi en p_c (dampdruk op het condensatievlak), de klasse en de Δp-tabel; de Δp-waarden zijn nog te verifiëren tegen de normtekst. Glaser-diagram gelabeld als indicatief (ontwerpcondities θe = -10 °C). Gevolg: bij de standaardinstelling kan de jaarbalans nu condensatie tonen waar hij eerder altijd droog gaf (pi was het hele jaar 1168 Pa)

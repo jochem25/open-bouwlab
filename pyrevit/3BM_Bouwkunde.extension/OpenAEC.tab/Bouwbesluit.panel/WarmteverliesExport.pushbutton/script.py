@@ -39,10 +39,7 @@ from ui_template import BaseForm, UIFactory, DPIScaler, Huisstijl, LayoutHelper
 
 from warmteverlies.room_collector import collect_rooms, generate_room_id
 from warmteverlies.room_function_mapper import map_all_rooms
-from warmteverlies.boundary_analyzer import analyze_boundaries
-from warmteverlies.adjacent_detector import classify_boundaries
-from warmteverlies.opening_extractor import extract_openings
-from warmteverlies.uvalue_extractor import get_u_value
+from warmteverlies.export_pipeline import analyze_rooms
 from warmteverlies.json_builder import build_project_json, export_to_file
 from warmteverlies.constants import DEFAULT_ROOM_HEIGHT
 
@@ -532,7 +529,6 @@ def run_export(doc):
         )
         return
 
-    heated_room_ids = set(r["element_id"] for r in heated_rooms)
     output.print_md(
         "Verwarmde ruimten: **{0}** van {1}".format(
             len(heated_rooms), len(rooms)
@@ -546,49 +542,24 @@ def run_export(doc):
 
     # Stap 5: Per room boundaries analyseren
     output.print_md("**Stap 4:** Grensvlakken analyseren...")
-    rooms_with_boundaries = []
 
-    for room_data in heated_rooms:
-        room_element = room_data["element"]
-
-        boundaries = analyze_boundaries(doc, room_element)
-        boundaries = classify_boundaries(
-            doc, room_data, boundaries, rooms, heated_room_ids
-        )
-
-        for boundary in boundaries:
-            host = boundary.get("host_element")
-            pos = boundary.get("position_type", "wall")
-            bt = boundary.get("boundary_type", "exterior")
-            u_val, u_src = get_u_value(doc, host, pos, bt)
-            boundary["u_value"] = u_val
-            boundary["u_source"] = u_src
-
-        # Openings per wall
-        openings_by_wall = {}
-        for boundary in boundaries:
-            host = boundary.get("host_element")
-            host_cat = boundary.get("host_category")
-            host_id = boundary.get("host_element_id")
-
-            if host_cat == "Wall" and host is not None:
-                wall_openings = extract_openings(doc, host)
-                if wall_openings:
-                    openings_by_wall[host_id] = wall_openings
-
-        room_data["boundaries"] = boundaries
-        room_data["openings"] = openings_by_wall
-        rooms_with_boundaries.append(room_data)
-
+    def _print_room(room_data):
         output.print_md(
             "  - {0}: {1} grensvlakken".format(
-                room_data["name"], len(boundaries)
+                room_data["name"], len(room_data["boundaries"])
             )
         )
 
+    warnings = analyze_rooms(doc, rooms, heated_rooms, _print_room)
+    config["export_warnings"] = warnings
+    if warnings:
+        output.print_md("**Meldingen**")
+        for warning in warnings:
+            output.print_md("  - {0}".format(warning))
+
     # Stap 6: JSON opbouwen
     output.print_md("**Stap 5:** JSON opbouwen...")
-    project_json = build_project_json(config, rooms_with_boundaries)
+    project_json = build_project_json(config, heated_rooms)
 
     room_count = len(project_json.get("rooms", []))
     total_constructions = sum(

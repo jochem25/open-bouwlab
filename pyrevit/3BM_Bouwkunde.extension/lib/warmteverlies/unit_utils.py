@@ -9,6 +9,13 @@ from warmteverlies.constants import FEET_TO_M, SQFT_TO_M2
 
 from Autodesk.Revit.DB import UnitUtils
 
+U_PARAM_NAMES = (
+    "Heat Transfer Coefficient (U)",
+    u"Warmtedoorgangsco\u00ebffici\u00ebnt (U)",
+    "Warmtedoorgangscoefficient (U)",
+    "Thermal Transmittance",
+)
+
 # Detecteer welke unit API beschikbaar is
 try:
     from Autodesk.Revit.DB import ForgeTypeId
@@ -19,6 +26,70 @@ except ImportError:
         from Autodesk.Revit.DB import DisplayUnitType
     except ImportError:
         pass
+
+
+def eid_value(element_id):
+    """Getal van een ElementId, of None bij een leeg of ongeldig id.
+
+    Revit 2024 en nieuwer: Value. IntegerValue is in Revit 2026 vervallen.
+    """
+    if element_id is None:
+        return None
+    try:
+        value = element_id.Value
+    except AttributeError:
+        value = element_id.IntegerValue
+    value = int(value)
+    return value if value > 0 else None
+
+
+def category_value(category):
+    """Getal van de categorie van een element (ingebouwd = negatief)."""
+    try:
+        return int(category.Id.Value)
+    except AttributeError:
+        return int(category.Id.IntegerValue)
+
+
+def get_positive_double(element, param_names):
+    """Eerste kommagetal groter dan nul uit een lijst parameternamen."""
+    for name in param_names:
+        param = element.LookupParameter(name)
+        if param is None or not param.HasValue:
+            continue
+        if param.StorageType.ToString() != "Double":
+            continue
+        value = param.AsDouble()
+        if value > 0:
+            return value
+    return None
+
+
+def get_heat_transfer_coefficient(element, elem_type):
+    """U-waarde [W/(m2*K)] uit de Revit-parameter, of None.
+
+    De interne eenheid is kg/(K * s3); daar zit geen lengte in, dus de waarde
+    is al W/(m2*K) en wordt niet omgerekend.
+    """
+    from Autodesk.Revit.DB import BuiltInParameter
+
+    for candidate in (element, elem_type):
+        if candidate is None:
+            continue
+        try:
+            param = candidate.get_Parameter(
+                BuiltInParameter.ANALYTICAL_HEAT_TRANSFER_COEFFICIENT
+            )
+            if param is not None and param.HasValue:
+                value = param.AsDouble()
+                if value > 0:
+                    return value
+        except Exception:
+            pass
+        value = get_positive_double(candidate, U_PARAM_NAMES)
+        if value is not None:
+            return value
+    return None
 
 
 def internal_to_meters(value_feet):
