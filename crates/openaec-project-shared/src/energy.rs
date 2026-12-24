@@ -170,7 +170,7 @@ pub enum HrBoilerClass {
 }
 
 /// Afgiftesysteem verwarming. Mapt op
-/// `nta8800_heating::model::EmissionSystem` (bepaalt η_em + impliciet het
+/// `nta8800_heating::model::EmissionSystem` (bepaalt Δθ uit tabel 9.2 + impliciet het
 /// afgiftetemperatuur-regime HT/LT/VLT).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -185,6 +185,32 @@ pub enum HeatEmissionType {
     AirHeating,
     /// Stralingspanelen. → `EmissionSystem::RadiantPanel`.
     RadiantPanel,
+}
+
+/// Type regeling van de ruimteverwarming (NTA 8800 tabel 9.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HeatingControlType {
+    /// Ruimtethermostaat alleen in het hoofdvertrek.
+    MainRoomThermostat,
+    /// Centrale regeling met naregeling per ruimte.
+    CentralWithRoomValves,
+    /// Ruimtethermostaat in ieder vertrek.
+    IndividualPerRoom,
+    /// Overige situaties of onbekend.
+    Unknown,
+}
+
+/// Waterzijdig inregelen van het afgiftesysteem (NTA 8800 tabel 9.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HydraulicBalancingType {
+    /// Niet ingeregeld of onbekend.
+    NoneOrUnknown,
+    /// Statisch gebalanceerd.
+    Static,
+    /// Dynamisch gebalanceerd.
+    Dynamic,
 }
 
 /// Verwarmingssysteem-invoer (NTA 8800 H.9).
@@ -218,10 +244,19 @@ pub struct HeatingInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distribution_efficiency: Option<f64>,
 
-    /// Regelfactor f_reg ∈ (0, 1]. Afwezig ⇒ crate-default 0,97
-    /// (modulerende regeling).
+    /// Vervallen regelfactor uit oudere bestanden. NTA 8800 kent geen
+    /// regelrendement; de waarde wordt gelezen maar niet gebruikt. Zie
+    /// `control_type` en `hydraulic_balancing`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub control_factor: Option<f64>,
+
+    /// Type regeling (tabel 9.4). Afwezig ⇒ onbekend (2,5 K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_type: Option<HeatingControlType>,
+
+    /// Waterzijdig inregelen (tabel 9.3). Afwezig ⇒ niet of onbekend (0,7 K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hydraulic_balancing: Option<HydraulicBalancingType>,
 
     /// Dekkingsgraad van dit systeem (0..=1). Spiegelt John's
     /// `coverageFraction`; 1,0 = enige opwekker. Multi-opwekker/hybride
@@ -555,7 +590,9 @@ mod tests {
                 district_factor: None,
                 emission: Some(HeatEmissionType::FloorHeating),
                 distribution_efficiency: Some(0.95),
-                control_factor: Some(0.97),
+                control_factor: None,
+                control_type: Some(HeatingControlType::IndividualPerRoom),
+                hydraulic_balancing: Some(HydraulicBalancingType::Static),
                 coverage_fraction: 1.0,
                 source: Some(ValueSource {
                     kind: ValueSourceKind::Kwaliteitsverklaring,
@@ -710,6 +747,8 @@ mod tests {
             emission: None,
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         };

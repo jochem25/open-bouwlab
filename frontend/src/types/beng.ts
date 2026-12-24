@@ -164,6 +164,16 @@ export type HeatEmissionType =
   | "air_heating"
   | "radiant_panel";
 
+/** Type regeling (NTA 8800 tabel 9.4). */
+export type HeatingControlType =
+  | "main_room_thermostat"
+  | "central_with_room_valves"
+  | "individual_per_room"
+  | "unknown";
+
+/** Waterzijdig inregelen (NTA 8800 tabel 9.3). */
+export type HydraulicBalancingType = "none_or_unknown" | "static" | "dynamic";
+
 /** Verwarmingssysteem-invoer (NTA 8800 H.9). */
 export interface HeatingInput {
   generator: HeatGeneratorType;
@@ -175,7 +185,12 @@ export interface HeatingInput {
   district_factor?: number | null;
   emission?: HeatEmissionType | null;
   distribution_efficiency?: number | null;
+  /** Vervallen: NTA 8800 kent geen regelrendement; wordt genegeerd. */
   control_factor?: number | null;
+  /** Type regeling (tabel 9.4); afwezig = onbekend. */
+  control_type?: HeatingControlType | null;
+  /** Waterzijdig inregelen (tabel 9.3); afwezig = niet of onbekend. */
+  hydraulic_balancing?: HydraulicBalancingType | null;
   /** Dekkingsgraad (0..=1); Rust-default 1,0. */
   coverage_fraction?: number;
   /** Herkomst van de verwarmingskentallen (dossierplicht; puur metadata). */

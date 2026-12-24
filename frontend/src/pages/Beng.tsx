@@ -41,6 +41,8 @@ import type {
   DhwInput,
   EnergyVentilationSystemType,
   HeatEmissionType,
+  HeatingControlType,
+  HydraulicBalancingType,
   HeatGeneratorType,
   HeatingInput,
   HrBoilerClass,
@@ -88,6 +90,19 @@ const HEAT_EMISSIONS: Array<{ value: HeatEmissionType; label: string }> = [
   { value: "floor_heating", label: "Vloerverwarming (~35 °C)" },
   { value: "air_heating", label: "Luchtverwarming" },
   { value: "radiant_panel", label: "Stralingspanelen" },
+];
+
+const HEATING_CONTROLS: Array<{ value: HeatingControlType; label: string }> = [
+  { value: "unknown", label: "Onbekend of overig" },
+  { value: "main_room_thermostat", label: "Thermostaat in hoofdvertrek" },
+  { value: "central_with_room_valves", label: "Centraal met naregeling per ruimte" },
+  { value: "individual_per_room", label: "Thermostaat in ieder vertrek" },
+];
+
+const HYDRAULIC_BALANCING: Array<{ value: HydraulicBalancingType; label: string }> = [
+  { value: "none_or_unknown", label: "Niet of onbekend" },
+  { value: "static", label: "Statisch" },
+  { value: "dynamic", label: "Dynamisch" },
 ];
 
 const DHW_GENERATORS: Array<{ value: DhwGeneratorType; label: string }> = [
@@ -709,6 +724,20 @@ export function Beng() {
                 options={HEAT_EMISSIONS}
                 onChange={(v) => patchHeating({ emission: v })}
               />
+              <SelectField
+                label={t("beng.heating.control", "Regeling")}
+                value={heating.control_type ?? "unknown"}
+                options={HEATING_CONTROLS}
+                onChange={(v) => patchHeating({ control_type: v })}
+              />
+              {heating.emission !== "air_heating" && (
+                <SelectField
+                  label={t("beng.heating.balancing", "Waterzijdig inregelen")}
+                  value={heating.hydraulic_balancing ?? "none_or_unknown"}
+                  options={HYDRAULIC_BALANCING}
+                  onChange={(v) => patchHeating({ hydraulic_balancing: v })}
+                />
+              )}
             </div>
             <SourceRow
               source={heating.source}

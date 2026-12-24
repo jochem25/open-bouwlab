@@ -45,10 +45,17 @@ pub const NTA_8800_2025_FORMULE9_1: &str = "nta_8800_2025_formule9_1";
 /// Tabel 9.2 — temperatuurverschil afgiftesysteem (Δθ_str + Δθ_emb + Δθ_rad + Δθ_im).
 ///
 /// Geeft correcties in K per afgiftetype (radiator, vloerverwarming,
-/// luchtverwarming, ventilator-gedreven) voor de bepaling van de werkelijke
-/// aanvoertemperatuur. V1 gebruikt deze tabel NIET direct; het mapping naar
-/// η_em is een V1-abstractie.
+/// luchtverwarming, ventilator-gedreven) voor de equivalente binnentemperatuur.
 pub const NTA_8800_2025_TABEL9_2: &str = "nta_8800_2025_tabel9_2";
+
+/// Tabel 9.3 — temperatuurcorrectie voor waterzijdig inregelen (Δθ_hydr).
+pub const NTA_8800_2025_TABEL9_3: &str = "nta_8800_2025_tabel9_3";
+
+/// Tabel 9.4 — temperatuurcorrectie voor de regeling (Δθ_ctr + Δθ_roomaut).
+pub const NTA_8800_2025_TABEL9_4: &str = "nta_8800_2025_tabel9_4";
+
+/// Formule (9.12a) — energieverlies van het afgiftesysteem, begrensd op 15 %.
+pub const NTA_8800_2025_FORMULE9_12A: &str = "nta_8800_2025_formule9_12a";
 
 /// Tabel op pg 327 — forfaitair opwekkingsrendement η_gen voor
 /// individuele cv-toestellen (water), exclusief waakvlam, HT-kolom.
@@ -106,6 +113,9 @@ mod tests {
         NTA_8800_2025_PARAG9_6,
         NTA_8800_2025_FORMULE9_1,
         NTA_8800_2025_TABEL9_2,
+        NTA_8800_2025_TABEL9_3,
+        NTA_8800_2025_TABEL9_4,
+        NTA_8800_2025_FORMULE9_12A,
         NTA_8800_2025_TABEL_HR_INDIVIDUEEL,
         NTA_8800_2025_BIJLAGE_M,
         NTA_8800_2025_BIJLAGE_N,

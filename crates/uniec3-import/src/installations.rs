@@ -95,6 +95,8 @@ fn map_heating(idx: &EntityIndex, inst: &Entity, warnings: &mut Vec<String>) -> 
         emission,
         distribution_efficiency: None,
         control_factor: None,
+        control_type: None,
+        hydraulic_balancing: None,
         coverage_fraction: 1.0,
         source: None,
     })

@@ -90,6 +90,8 @@ fn install(p: &mut ProjectV2) {
             emission: Some(HeatEmissionType::FloorHeating),
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         }),

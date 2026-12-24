@@ -22,7 +22,8 @@ use nta8800_dhw::model::recovery::{douche_aandeel, DwtwAansluiting};
 use nta8800_dhw::model::{DhwGenerationSystem, DouchewtwRecovery};
 use nta8800_ep::EnergyCarrier as EpCarrier;
 use nta8800_heating::model::{
-    ControlFactor, DistributionSystem, EmissionSystem, GenerationSystem, HRClass,
+    ControlSystem, DistributionSystem, EmissionSystem, GenerationSystem, HRClass, HeatEmission,
+    HydraulicBalancing,
 };
 use nta8800_model::zoning::UsageFunction;
 use nta8800_pv::{PvError, PvSystem};
@@ -30,7 +31,7 @@ use nta8800_ventilation::model::{AirFlow, VentilationSystem, WtwSpecification};
 
 use crate::energy::{
     AutomationInput, BacsClassInput, CoolingGeneratorType, CoolingInput, DhwGeneratorType, DhwInput,
-    DwtwConnection, HeatEmissionType, HeatGeneratorType, HeatingInput, HrBoilerClass, PvInput, VentilationInput,
+    DwtwConnection, HeatingControlType, HydraulicBalancingType, HeatEmissionType, HeatGeneratorType, HeatingInput, HrBoilerClass, PvInput, VentilationInput,
     VentilationSystemType,
 };
 
@@ -42,10 +43,6 @@ use crate::energy::{
 /// binnen de thermische schil). Zelfde crate-default als
 /// [`DistributionSystem::default_insulated`].
 pub const DEFAULT_DISTRIBUTION_EFFICIENCY: f64 = 0.95;
-
-/// Regelfactor f_reg bij afwezige invoer (modulerende regeling). Consistent met
-/// de [`crate::energy::HeatingInput::control_factor`]-documentatie.
-pub const DEFAULT_CONTROL_FACTOR: f64 = 0.97;
 
 /// Forfaitair specifiek ventilatorvermogen f_SFP in W/(m³/h) — NTA 8800
 /// tabel 11.23, moderne DC-unit. Zelfde waarde als de TO-juli-keten.
@@ -95,28 +92,26 @@ pub const DEFAULT_PV_INVERTER_EFFICIENCY: f64 = 0.96;
 // Verwarming — [`HeatingInput`] → `nta8800-heating`
 // ---------------------------------------------------------------------------
 
-/// De vier keten-componenten die [`nta8800_heating::calculate_heating`] verwacht.
+/// De drie keten-componenten die [`nta8800_heating::calculate_heating`] verwacht.
 #[derive(Debug, Clone)]
 pub struct HeatingMapping {
     /// Opwekker (HR-ketel / warmtepomp / weerstand / stadsverwarming).
     pub generation: GenerationSystem,
-    /// Afgiftesysteem (bepaalt η_em).
-    pub emission: EmissionSystem,
+    /// Afgiftesysteem met regeling en inregeling (bepaalt Δθ_int;inc).
+    pub emission: HeatEmission,
     /// Distributiesysteem (η_dist).
     pub distribution: DistributionSystem,
-    /// Regelfactor f_reg.
-    pub control: ControlFactor,
 }
 
 /// Vertaal een [`HeatingInput`] naar de `nta8800-heating`-runtime-structs.
 ///
-/// Defaults-bij-`None`: HR-klasse → HR-107; η_dist → 0,95; f_reg → 0,97;
-/// afgifte → radiator HT; warmtepomp-SCOP → [`DEFAULT_HEAT_PUMP_SCOP_AIR`]/
+/// Defaults-bij-`None`: HR-klasse → HR-107; η_dist → 0,95;
+/// afgifte → radiator HT; regeling en inregelen → onbekend; warmtepomp-SCOP → [`DEFAULT_HEAT_PUMP_SCOP_AIR`]/
 /// [`DEFAULT_HEAT_PUMP_SCOP_GROUND`]; stadswarmte-factor →
 /// [`DEFAULT_DISTRICT_FACTOR`].
 ///
-/// De `η_dist`/`f_reg`-velden worden als struct-literal gezet (geen validatie
-/// hier); [`nta8800_heating::calculate_heating`] valideert ze en geeft een
+/// `η_dist` wordt als struct-literal gezet (geen validatie hier);
+/// [`nta8800_heating::calculate_heating`] valideert hem en geeft een
 /// [`nta8800_heating::HeatingError`] bij een waarde buiten (0, 1].
 #[must_use]
 pub fn map_heating(input: &HeatingInput) -> HeatingMapping {
@@ -144,16 +139,29 @@ pub fn map_heating(input: &HeatingInput) -> HeatingMapping {
         Some(HeatEmissionType::RadiantPanel) => EmissionSystem::RadiantPanel,
     };
 
+    let control = match input.control_type {
+        Some(HeatingControlType::MainRoomThermostat) => ControlSystem::MainRoomThermostat,
+        Some(HeatingControlType::CentralWithRoomValves) => ControlSystem::CentralWithRoomValves,
+        Some(HeatingControlType::IndividualPerRoom) => ControlSystem::IndividualPerRoom,
+        Some(HeatingControlType::Unknown) | None => ControlSystem::Unknown,
+    };
+    let balancing = match input.hydraulic_balancing {
+        Some(HydraulicBalancingType::Static) => HydraulicBalancing::Static,
+        Some(HydraulicBalancingType::Dynamic) => HydraulicBalancing::Dynamic,
+        Some(HydraulicBalancingType::NoneOrUnknown) | None => HydraulicBalancing::NoneOrUnknown,
+    };
+
     HeatingMapping {
         generation,
-        emission,
+        emission: HeatEmission {
+            system: emission,
+            control,
+            balancing,
+        },
         distribution: DistributionSystem {
             efficiency: input
                 .distribution_efficiency
                 .unwrap_or(DEFAULT_DISTRIBUTION_EFFICIENCY),
-        },
-        control: ControlFactor {
-            factor: input.control_factor.unwrap_or(DEFAULT_CONTROL_FACTOR),
         },
     }
 }
@@ -532,14 +540,15 @@ mod tests {
             emission: None,
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         };
         let m = map_heating(&input);
         assert_eq!(m.generation, GenerationSystem::HRBoiler { class: HRClass::HR107 });
-        assert_eq!(m.emission, EmissionSystem::RadiatorHighTemp);
+        assert_eq!(m.emission, HeatEmission::new(EmissionSystem::RadiatorHighTemp));
         assert!((m.distribution.efficiency - 0.95).abs() < 1e-12);
-        assert!((m.control.factor - 0.97).abs() < 1e-12);
     }
 
     #[test]
@@ -552,6 +561,8 @@ mod tests {
             emission: Some(HeatEmissionType::FloorHeating),
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         };
@@ -560,7 +571,7 @@ mod tests {
             m.generation,
             GenerationSystem::HeatPump { scop: DEFAULT_HEAT_PUMP_SCOP_GROUND }
         );
-        assert_eq!(m.emission, EmissionSystem::FloorHeating);
+        assert_eq!(m.emission.system, EmissionSystem::FloorHeating);
     }
 
     #[test]
@@ -573,13 +584,16 @@ mod tests {
             emission: None,
             distribution_efficiency: Some(0.90),
             control_factor: Some(1.0),
+            control_type: Some(HeatingControlType::IndividualPerRoom),
+            hydraulic_balancing: Some(HydraulicBalancingType::Dynamic),
             coverage_fraction: 1.0,
             source: None,
         };
         let m = map_heating(&input);
         assert_eq!(m.generation, GenerationSystem::HeatPump { scop: 3.9 });
         assert!((m.distribution.efficiency - 0.90).abs() < 1e-12);
-        assert!((m.control.factor - 1.0).abs() < 1e-12);
+        assert_eq!(m.emission.control, ControlSystem::IndividualPerRoom);
+        assert_eq!(m.emission.balancing, HydraulicBalancing::Dynamic);
     }
 
     #[test]

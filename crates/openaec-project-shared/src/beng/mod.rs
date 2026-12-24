@@ -53,7 +53,7 @@ use nta8800_ep::{
     beng::TOJULI_LIMIT, calculate_ep_score, tojuli_zone, BengAssessment, BengIndicators,
     BengLimits, BuildingArea, EnergyCarrier as EpCarrier, EpInputs, TojuliOrientationInput,
 };
-use nta8800_heating::calculate_heating;
+use nta8800_heating::{calculate_heating, HeatingTemperatures};
 use nta8800_model::location::Orientation;
 use nta8800_model::time::{Month, MonthlyProfile};
 use nta8800_model::units::Temperature;
@@ -604,7 +604,23 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
     let (heating_use_mj, heating_carrier, heating_ambient_mj) = match &energy.heating {
         Some(h) => {
             let m = map_heating(h);
-            let r = calculate_heating(&demand, m.emission, &m.distribution, &m.generation, m.control)?;
+            if h.control_factor.is_some() {
+                notes.push(
+                    "Verwarming: de ingevoerde regelfactor telt niet mee; NTA 8800 rekent met \
+                     het type regeling (tabel 9.4)."
+                        .to_string(),
+                );
+            }
+            let r = calculate_heating(
+                &demand,
+                &m.emission,
+                &m.distribution,
+                &m.generation,
+                &HeatingTemperatures {
+                    setpoint_c: tojuli_inputs.heating_setpoint_c,
+                    outdoor_c: tj.monthly_theta_e_c.clone(),
+                },
+            )?;
             // Omgevingswarmte (§5.6.2.1, formule 5.31): alleen lucht-/bodem-WP
             // (bron < 20 °C, geen ventilatieretourlucht).
             let is_heat_pump = matches!(
