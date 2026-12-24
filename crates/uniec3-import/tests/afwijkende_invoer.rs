@@ -20,7 +20,7 @@ fn rel(parent: &str, child: &str) -> serde_json::Value {
     json!({"ParentId": parent, "ChildId": child})
 }
 fn write_entry<W: Write + std::io::Seek>(zip: &mut zip::ZipWriter<W>, name: &str, bytes: &[u8]) {
-    zip.start_file(name, zip::write::FileOptions::default())
+    zip.start_file(name, zip::write::SimpleFileOptions::default())
         .unwrap();
     zip.write_all(&[0xEF, 0xBB, 0xBF]).unwrap();
     zip.write_all(bytes).unwrap();

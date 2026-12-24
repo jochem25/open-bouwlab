@@ -147,7 +147,7 @@ mod tests {
         name: &str,
         value: &serde_json::Value,
     ) {
-        zip.start_file(name, zip::write::FileOptions::default())
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
             .unwrap();
         zip.write_all(&[0xEF, 0xBB, 0xBF]).unwrap();
         zip.write_all(serde_json::to_string(value).unwrap().as_bytes())

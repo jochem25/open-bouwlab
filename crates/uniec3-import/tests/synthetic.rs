@@ -37,7 +37,7 @@ fn write_entry<W: Write + std::io::Seek>(
     name: &str,
     value: &serde_json::Value,
 ) {
-    zip.start_file(name, zip::write::FileOptions::default())
+    zip.start_file(name, zip::write::SimpleFileOptions::default())
         .unwrap();
     zip.write_all(&[0xEF, 0xBB, 0xBF]).unwrap();
     zip.write_all(serde_json::to_string(value).unwrap().as_bytes())
@@ -467,7 +467,7 @@ fn too_many_entries_is_rejected() {
     // >1024 entries → zip-bomb-guard slaat toe vóór er iets gelezen wordt.
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for i in 0..1100 {
-        zip.start_file(format!("f{i}.json"), zip::write::FileOptions::default())
+        zip.start_file(format!("f{i}.json"), zip::write::SimpleFileOptions::default())
             .unwrap();
         zip.write_all(b"{}").unwrap();
     }
@@ -487,7 +487,7 @@ fn oversized_entry_is_rejected() {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     zip.start_file(
         "meta.json",
-        zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
     )
     .unwrap();
     let chunk = vec![0u8; 1024 * 1024]; // 1 MB nullen
