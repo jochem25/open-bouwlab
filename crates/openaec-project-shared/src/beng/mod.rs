@@ -45,7 +45,7 @@ use std::collections::HashMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use nta8800_automation::{calculate_automation_factors, AutomationFactors};
+use nta8800_automation::calculate_automation_factors;
 use nta8800_cooling::{CoolingDistribution, CoolingEmission, CoolingSystem};
 use nta8800_dhw::model::{DhwDemand, DhwDistribution, DhwEmission};
 use nta8800_dhw::calculate_dhw;
@@ -80,6 +80,7 @@ use crate::tojuli::{compute_tojuli_full, TojuliFullInputs, TojuliResult};
 
 use mapping::{
     cooling_carrier_to_ep, dhw_carrier_to_ep, heating_carrier_to_ep, map_automation, map_cooling,
+    map_installation_power,
     map_dhw_generation, map_dwtw, map_heating, map_pv, map_ventilation, DEFAULT_COOLING_SEER,
 };
 
@@ -574,15 +575,23 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
     };
     let demand = demand_shell(&tj);
 
-    // ---- Automation-factoren (toegepast op de dienst-energie) ----
-    let factors = match &energy.automation {
-        Some(a) => calculate_automation_factors(&map_automation(a), usage)?,
-        None => AutomationFactors::unity(),
-    };
+    // ---- f_BACS (§5.5.8): alleen op verwarming en koeling, alleen utiliteit ----
+    let f_bacs = calculate_automation_factors(
+        &map_automation(energy.automation.as_ref()),
+        usage,
+        map_installation_power(energy.system_power_above_290_kw),
+    )
+    .f_bacs;
+    if f_bacs > 1.0 {
+        notes.push(format!(
+            "f_BACS = {f_bacs:.2} op verwarming en koeling (NTA 8800 §5.5.8): vermogen boven \
+             290 kW of onbekend, zonder gebouwautomatisering van voldoende klasse."
+        ));
+    }
 
     // ---- Bijlage-AB ZEB-indicator: maandelijkse dienst-eindenergie verzamelen ----
     // Losse, additieve informatieve output (zie `zeb`-moduledoc). We vouwen de
-    // maandprofielen van elke dienst (mét BAC-factor, identiek aan de EP-score-
+    // maandprofielen van elke dienst (verwarming en koeling mét f_BACS, identiek aan de EP-score-
     // invoer) in twee accumulatoren: de EP-elektriciteitsvraag `EEPus;el` en de
     // primair-totale energie van de niet-elektrische dragers. `zeb_supported`
     // gaat op false bij een niet-ondersteunde drager (stadswarmte) → indicator
@@ -610,12 +619,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             let carrier = heating_carrier_to_ep(r.energy_carrier);
             zeb_supported &= zeb::fold_zeb_service(
                 r.monthly_q_h_use.as_array(),
-                factors.f_bac_heating,
+                f_bacs,
                 carrier,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            (r.annual_q_h_use * factors.f_bac_heating, Some(carrier), ambient)
+            (r.annual_q_h_use * f_bacs, Some(carrier), ambient)
         }
         None => {
             notes.push("Geen verwarmingssysteem opgegeven — verwarming telt 0 mee in BENG 2.".into());
@@ -654,12 +663,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             let carrier = dhw_carrier_to_ep(r.energy_carrier);
             zeb_supported &= zeb::fold_zeb_service(
                 r.monthly_q_w_use.as_array(),
-                factors.f_bac_dhw,
+                1.0,
                 carrier,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            (r.annual_q_w_use * factors.f_bac_dhw, Some(carrier), ambient)
+            (r.annual_q_w_use * 1.0, Some(carrier), ambient)
         }
         None => {
             notes.push("Geen tapwatersysteem opgegeven — tapwater telt 0 mee in BENG 2.".into());
@@ -674,12 +683,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             let carrier = cooling_carrier_to_ep(map_cooling(c).energy_carrier());
             zeb_supported &= zeb::fold_zeb_service(
                 tj.monthly_q_c_use_mj.as_array(),
-                factors.f_bac_cooling,
+                f_bacs,
                 carrier,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            (tj.annual_q_c_use_mj * factors.f_bac_cooling, Some(carrier))
+            (tj.annual_q_c_use_mj * f_bacs, Some(carrier))
         }
         None => (0.0, None),
     };
@@ -694,12 +703,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             // Ventilator-hulpenergie is per definitie elektrisch (§5.5.3).
             zeb_supported &= zeb::fold_zeb_service(
                 vr.monthly_w_fan.as_array(),
-                factors.f_bac_ventilation,
+                1.0,
                 EpCarrier::Elektriciteit,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            vr.annual_w_fan * factors.f_bac_ventilation
+            vr.annual_w_fan
         }
         None => 0.0,
     };

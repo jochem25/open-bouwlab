@@ -119,9 +119,15 @@ pub struct EnergyInput {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pv: Vec<PvInput>,
 
-    /// Gebouwautomatisering (BACS). `None` = referentieklasse C.
+    /// Gebouwautomatisering (BACS). `None` = geen systeem aanwezig.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub automation: Option<AutomationInput>,
+
+    /// Heeft een verwarmings- of koelsysteem meer dan 290 kW thermisch vermogen?
+    /// `None` = onbekend; telt bij utiliteit als "ja" (NTA 8800 §5.5.8.1). Voor
+    /// woningbouw zonder invloed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_power_above_290_kw: Option<bool>,
 }
 
 // ---------------------------------------------------------------------------
@@ -513,11 +519,15 @@ pub enum BacsClassInput {
     D,
 }
 
-/// Gebouwautomatisering-invoer (NTA 8800 H.15).
+/// Gebouwautomatisering-invoer (NTA 8800 §5.5.8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AutomationInput {
-    /// BACS-klasse.
+    /// Klasse voor de automatische regelingen.
     pub bacs_class: BacsClassInput,
+
+    /// Klasse voor het energiemanagement. Afwezig ⇒ gelijk aan `bacs_class`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub energy_management_class: Option<BacsClassInput>,
 }
 
 #[cfg(test)]
@@ -602,7 +612,9 @@ mod tests {
             }],
             automation: Some(AutomationInput {
                 bacs_class: BacsClassInput::A,
+                energy_management_class: Some(BacsClassInput::B),
             }),
+            system_power_above_290_kw: Some(true),
         }
     }
 

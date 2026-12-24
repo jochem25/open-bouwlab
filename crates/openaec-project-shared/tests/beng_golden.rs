@@ -451,6 +451,7 @@ fn oes_to_projectv2(input: &serde_json::Value, subtype: ResidentialType) -> Proj
         }),
         pv,
         automation: None,
+        system_power_above_290_kw: None,
     });
 
     p

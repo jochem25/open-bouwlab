@@ -16,7 +16,7 @@
 //! zijn invoermodel is bewust **niet** overgenomen (dat concurreert met
 //! [`crate::ProjectV2`]).
 
-use nta8800_automation::{AutomationConfig, BacsClass};
+use nta8800_automation::{AutomationConfig, BacsClass, InstallationPower};
 use nta8800_cooling::CoolingSystem;
 use nta8800_dhw::model::recovery::{douche_aandeel, DwtwAansluiting};
 use nta8800_dhw::model::{DhwGenerationSystem, DouchewtwRecovery};
@@ -381,12 +381,24 @@ fn normalize_azimuth_to_pm180(azimuth_0_360: f64) -> f64 {
 // Automatisering — [`AutomationInput`] → `nta8800-automation`
 // ---------------------------------------------------------------------------
 
-/// Vertaal een [`AutomationInput`] naar een uniforme [`AutomationConfig`]
-/// (dezelfde BACS-klasse voor alle diensten — de DTO differentieert niet per
-/// dienst; dat is V2).
+/// Vertaal een [`AutomationInput`] naar [`AutomationConfig`]. Geen invoer = geen
+/// gebouwautomatiseringssysteem.
 #[must_use]
-pub fn map_automation(input: &AutomationInput) -> AutomationConfig {
-    AutomationConfig::uniform(map_bacs_class(input.bacs_class))
+pub fn map_automation(input: Option<&AutomationInput>) -> AutomationConfig {
+    input.map_or(AutomationConfig::None, |a| AutomationConfig::Installed {
+        control: map_bacs_class(a.bacs_class),
+        energy_management: map_bacs_class(a.energy_management_class.unwrap_or(a.bacs_class)),
+    })
+}
+
+/// Vermogen ten opzichte van de 290 kW-grens; `None` = onbekend.
+#[must_use]
+pub fn map_installation_power(above_290_kw: Option<bool>) -> InstallationPower {
+    match above_290_kw {
+        Some(true) => InstallationPower::Above290Kw,
+        Some(false) => InstallationPower::UpTo290Kw,
+        None => InstallationPower::Unknown,
+    }
 }
 
 /// BACS-klasse-mapping.
@@ -732,10 +744,24 @@ mod tests {
     }
 
     #[test]
-    fn automation_maps_uniform_class() {
-        let cfg = map_automation(&AutomationInput { bacs_class: BacsClassInput::A });
-        assert_eq!(cfg.heating, BacsClass::A);
-        assert_eq!(cfg.ventilation, BacsClass::A);
+    fn automation_maps_both_classes() {
+        let cfg = map_automation(Some(&AutomationInput {
+            bacs_class: BacsClassInput::C,
+            energy_management_class: Some(BacsClassInput::B),
+        }));
+        assert_eq!(
+            cfg,
+            AutomationConfig::Installed {
+                control: BacsClass::C,
+                energy_management: BacsClass::B,
+            }
+        );
+        let oud = map_automation(Some(&AutomationInput {
+            bacs_class: BacsClassInput::A,
+            energy_management_class: None,
+        }));
+        assert_eq!(oud, AutomationConfig::uniform(BacsClass::A));
+        assert_eq!(map_automation(None), AutomationConfig::None);
     }
 
     #[test]

@@ -200,6 +200,7 @@ mod tests {
             }),
             pv: vec![],
             automation: None,
+            system_power_above_290_kw: None,
         });
 
         p

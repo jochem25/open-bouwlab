@@ -281,12 +281,15 @@ export interface PvInput {
   source?: ValueSource | null;
 }
 
-/** BACS-klasse (serde UPPERCASE; NEN-EN 15232). */
+/** BACS-klasse (serde UPPERCASE; NEN-EN-ISO 52120-1). */
 export type BacsClassInput = "A" | "B" | "C" | "D";
 
-/** Gebouwautomatisering-invoer (NTA 8800 H.15). */
+/** Gebouwautomatisering-invoer (NTA 8800 §5.5.8). */
 export interface AutomationInput {
+  /** Klasse voor de automatische regelingen. */
   bacs_class: BacsClassInput;
+  /** Klasse voor het energiemanagement; afwezig = gelijk aan `bacs_class`. */
+  energy_management_class?: BacsClassInput | null;
 }
 
 /**
@@ -300,6 +303,8 @@ export interface EnergyInput {
   cooling?: CoolingInput | null;
   /** PV-velden/-strings. Lege lijst = geen PV. */
   pv?: PvInput[];
-  /** Gebouwautomatisering (BACS). Afwezig = referentieklasse C. */
+  /** Gebouwautomatisering (BACS). Afwezig = geen systeem. */
   automation?: AutomationInput | null;
+  /** Verwarmings- of koelsysteem boven 290 kW; afwezig = onbekend (utiliteit: telt als ja). */
+  system_power_above_290_kw?: boolean | null;
 }

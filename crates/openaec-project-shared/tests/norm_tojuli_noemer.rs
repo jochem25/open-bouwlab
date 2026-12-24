@@ -115,6 +115,7 @@ fn install(p: &mut ProjectV2) {
         cooling: None,
         pv: vec![],
         automation: None,
+        system_power_above_290_kw: None,
     });
 }
 

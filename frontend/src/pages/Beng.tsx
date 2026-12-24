@@ -32,7 +32,6 @@ const MAX_MISSING_PATHS = 10;
 const BENG_IMPORT_BRON_PREFIX = "beng-import:";
 import type { Uniec3CertifiedResults } from "../types/uniec";
 import type {
-  AutomationInput,
   BacsClassInput,
   BengResult,
   CoolingGeneratorType,
@@ -122,10 +121,16 @@ const DWTW_CONNECTIONS: Array<{ value: DwtwConnection; label: string }> = [
 ];
 
 const BACS_CLASSES: Array<{ value: BacsClassInput; label: string }> = [
-  { value: "A", label: "A — high performance" },
-  { value: "B", label: "B — advanced" },
-  { value: "C", label: "C — standaard (referentie)" },
-  { value: "D", label: "D — niet energiezuinig" },
+  { value: "A", label: "A: hoogste energieprestatie" },
+  { value: "B", label: "B: geavanceerd" },
+  { value: "C", label: "C: standaard" },
+  { value: "D", label: "D: niet energie-efficiënt" },
+];
+
+const SYSTEM_POWERS: Array<{ value: "unknown" | "above" | "below"; label: string }> = [
+  { value: "unknown", label: "Onbekend (telt als > 290 kW)" },
+  { value: "above", label: "> 290 kW" },
+  { value: "below", label: "≤ 290 kW" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -990,27 +995,69 @@ export function Beng() {
           </div>
         </Card>
 
-        {/* -- BACS -- */}
+        {/* -- BACS: alleen utiliteit kent een correctie (NTA 8800 §5.5.8) -- */}
+        {projectV2.shared.building_type.kind === "utiliteit" && (
+        <>
+        <Card title={t("beng.bacs.power", "Vermogen verwarming en koeling")}>
+          <SelectField
+            label={t("beng.bacs.powerLabel", "Grootste verwarmings- of koelsysteem")}
+            value={
+              energy?.system_power_above_290_kw == null
+                ? "unknown"
+                : energy?.system_power_above_290_kw
+                  ? "above"
+                  : "below"
+            }
+            options={SYSTEM_POWERS}
+            onChange={(v) =>
+              updateEnergy({
+                system_power_above_290_kw: v === "unknown" ? null : v === "above",
+              })
+            }
+          />
+        </Card>
         <ToggleCard
-          title={t("beng.bacs.title", "Gebouwautomatisering (H.15)")}
+          title={t("beng.bacs.title", "Gebouwautomatisering (BACS)")}
           enabled={!!automation}
           onToggle={(on) =>
             updateEnergy({
-              automation: on ? ({ bacs_class: "C" } as AutomationInput) : null,
+              automation: on
+                ? { bacs_class: "C", energy_management_class: "C" }
+                : null,
             })
           }
         >
           {automation && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <SelectField
-                label={t("beng.bacs.class", "BACS-klasse")}
+                label={t("beng.bacs.class", "Klasse automatische regelingen")}
                 value={automation.bacs_class}
                 options={BACS_CLASSES}
-                onChange={(v) => updateEnergy({ automation: { bacs_class: v } })}
+                onChange={(v) =>
+                  updateEnergy({
+                    automation: {
+                      energy_management_class: automation.bacs_class,
+                      ...automation,
+                      bacs_class: v,
+                    },
+                  })
+                }
+              />
+              <SelectField
+                label={t("beng.bacs.managementClass", "Klasse energiemanagement")}
+                value={automation.energy_management_class ?? automation.bacs_class}
+                options={BACS_CLASSES}
+                onChange={(v) =>
+                  updateEnergy({
+                    automation: { ...automation, energy_management_class: v },
+                  })
+                }
               />
             </div>
           )}
         </ToggleCard>
+        </>
+        )}
           </div>
         )}
 

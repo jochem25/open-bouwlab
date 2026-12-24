@@ -203,6 +203,7 @@ fn synthetic_rijtjeshuis(pv_kwp: f64) -> ProjectV2 {
             vec![]
         },
         automation: None,
+        system_power_above_290_kw: None,
     });
 
     p
@@ -882,4 +883,45 @@ fn source_metadata_does_not_change_the_calculation() {
     // Metadata verschilt wél.
     assert!(base.value_sources.is_empty());
     assert!(!sourced.value_sources.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// f_BACS (§5.5.8): alleen utiliteit, alleen verwarming en koeling
+// ---------------------------------------------------------------------------
+
+fn met_bacs(mut p: ProjectV2, klasse: Option<crate::energy::BacsClassInput>, boven: bool) -> BengResult {
+    let e = p.energy.as_mut().expect("energy-blok");
+    e.automation = klasse.map(|c| crate::energy::AutomationInput {
+        bacs_class: c,
+        energy_management_class: None,
+    });
+    e.system_power_above_290_kw = Some(boven);
+    compute_beng(&p).expect("compute_beng ok")
+}
+
+#[test]
+fn bacs_verandert_niets_bij_woningbouw() {
+    use crate::energy::BacsClassInput as C;
+    let zonder = compute_beng(&synthetic_rijtjeshuis(4.0)).expect("compute_beng ok");
+    for klasse in [C::A, C::D] {
+        let met = met_bacs(synthetic_rijtjeshuis(4.0), Some(klasse), true);
+        assert!((met.beng2.value - zonder.beng2.value).abs() < 1e-9, "{klasse:?}");
+    }
+}
+
+#[test]
+fn bacs_utiliteit_1_05_op_verwarming_niet_op_tapwater_en_ventilatie() {
+    use crate::energy::BacsClassInput as C;
+    let mut p = synthetic_rijtjeshuis(4.0);
+    p.shared.building_type = crate::shared::BuildingTypeShared::Utiliteit {
+        subtype: crate::shared::UtilityType::Office,
+    };
+    let klein = met_bacs(p.clone(), Some(C::D), false);
+    let groot = met_bacs(p.clone(), Some(C::D), true);
+    let goed = met_bacs(p, Some(C::A), true);
+    let (k, g) = (klein.service_breakdown_kwh_m2, groot.service_breakdown_kwh_m2);
+    assert!((g.heating / k.heating - 1.05).abs() < 1e-9);
+    assert!((g.dhw - k.dhw).abs() < 1e-12);
+    assert!((g.ventilation_aux - k.ventilation_aux).abs() < 1e-12);
+    assert!((goed.beng2.value - klein.beng2.value).abs() < 1e-9);
 }
