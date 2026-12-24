@@ -6419,6 +6419,7 @@ name = "vabi-importer"
 version = "0.2.0"
 dependencies = [
  "isso51-core",
+ "isso53-core",
  "openaec-project-shared",
  "rusqlite",
  "serde",

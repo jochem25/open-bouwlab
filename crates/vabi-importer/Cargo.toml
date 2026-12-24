@@ -14,6 +14,7 @@ zip = "0.6"
 tempfile = "3.8"
 openaec-project-shared = { path = "../openaec-project-shared" }
 isso51-core = { path = "../isso51-core", features = ["vabi-import"] }
+isso53-core = { path = "../isso53-core" }
 
 [features]
 default = []

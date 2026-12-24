@@ -72,10 +72,14 @@ pub fn import_vabi_project_with_warnings(vp_path: &Path) -> Result<VabiImportRes
     let mut warnings: Vec<String> = Vec::new();
 
     let project_info = map_project_info(&conn)?;
-    let building = map_building_with_warnings(&conn, &mut warnings)?;
+    let mut building = map_building_with_warnings(&conn, &mut warnings)?;
     let climate = map_climate(&conn)?;
     let ventilation = map_ventilation(&conn)?;
     let rooms = map_rooms(&conn, climate.theta_e, &mut warnings)?;
+    // Building.UsageArea is in de praktijk vaak 0; dan telt de som van de ruimten.
+    if building.total_floor_area <= 0.0 {
+        building.total_floor_area = rooms.iter().map(|r| r.floor_area).sum();
+    }
 
     Ok(VabiImportResult {
         project: Project {
@@ -212,6 +216,7 @@ pub fn map_building_with_warnings(
              FROM Building b
              JOIN Project p ON b.ProjectVersionID = p.CurrentProjectVersionID
              JOIN VarAsp_BuildingRequirementsData var ON var.AspectID = b.RequirementsID
+                  AND (?1 IS NULL OR var.VariantID = ?1)
              JOIN BuildingRequirementsTemplate brt ON brt.ID = var.TemplateID
              JOIN BuildingRequirementsData brd ON brd.ID = brt.DataID
              JOIN BuildingDesignConditions bdc ON bdc.ID = brd.ConditionsID
@@ -219,7 +224,7 @@ pub fn map_building_with_warnings(
         )
         .map_err(|e| Isso51Error::VabiSqliteError(format!("Building query failed: {}", e)))?;
 
-    let mut rows = stmt.query([]).map_err(|e| {
+    let mut rows = stmt.query([current_variant_id(conn)]).map_err(|e| {
         Isso51Error::VabiSqliteError(format!("Building query execution failed: {}", e))
     })?;
 
@@ -606,13 +611,16 @@ pub fn map_constructions_per_room_with_warnings(
                 COALESCE(cd.Type, 'Unknown') as ConstructionType,
                 bp.PsiThermalBridge,
                 fge.Perimeter,
-                btw.TemperatureDay as BoundaryTempWinter
+                btw.TemperatureDay as BoundaryTempWinter,
+                side.Slope as CellSideSlope
              FROM Room r
              JOIN MainFace mf ON mf.CellID = r.CellID
              JOIN CellFace cf ON cf.FaceID = mf.CellFaceID
              JOIN BuildingPart bp ON bp.ID = cf.BuildingPartID
              JOIN Face f ON f.ID = bp.FaceID
              JOIN FaceGeometryEngine fge ON fge.ID = f.FaceGeometryEngineID
+             LEFT JOIN Face fs ON fs.ID = mf.CellFaceID
+             LEFT JOIN FaceGeometryEngine side ON side.ID = fs.FaceGeometryEngineID
              LEFT JOIN BoundaryConditions bc ON bc.ID = bp.BoundaryConditionsID
              LEFT JOIN BoundaryTemperatures btw ON btw.ID = bc.BoundaryTemperaturesWinterID
              LEFT JOIN Construction c ON c.ID = bp.ConstructionID
@@ -645,6 +653,7 @@ pub fn map_constructions_per_room_with_warnings(
         let psi_thermal_bridge: Option<f64> = row.get(10).unwrap_or(None);
         let perimeter: Option<f64> = row.get(11).unwrap_or(None);
         let boundary_temp_winter: Option<f64> = row.get(12).unwrap_or(None);
+        let cell_side_slope: Option<f64> = row.get(13).unwrap_or(None);
 
         // Skip if no construction or area is zero
         if !has_construction || construction_id.is_none() || area <= 0.0 {
@@ -739,6 +748,10 @@ pub fn map_constructions_per_room_with_warnings(
             adjacent_room_id: None,
             adjacent_temperature,
             vertical_position: match part_type.as_str() {
+                // Een verdiepingsvloer hoort bij twee ruimten; van onderaf is hij plafond.
+                "Floor" if cell_side_slope.is_some_and(|s| s < CELL_FACE_DOWN_MIN_SLOPE) => {
+                    VerticalPosition::Ceiling
+                }
                 "Floor" => VerticalPosition::Floor,
                 "Roof" | "FlatRoof" => VerticalPosition::Ceiling,
                 _ => VerticalPosition::Wall,
@@ -1100,6 +1113,66 @@ fn map_boundary_type(vabi_type: Option<&str>, warnings: &mut Vec<String>) -> Bou
     }
 }
 
+/// Vanaf deze helling (0 = omhoog, 180 = omlaag) wijst een celvlak naar beneden.
+const CELL_FACE_DOWN_MIN_SLOPE: f64 = 90.0;
+
+/// Actieve variant van het project, of `None` als het bestand geen varianten kent.
+///
+/// De `VarAsp_*`-tabellen hebben een rij per variant; zonder filter komt elke
+/// ruimte zo vaak terug als er varianten zijn.
+#[must_use]
+pub fn current_variant_id(conn: &Connection) -> Option<i64> {
+    conn.query_row(
+        "SELECT pv.CurrentVariantID
+         FROM Project p
+         JOIN ProjectVersion pv ON pv.ID = p.CurrentProjectVersionID
+         LIMIT 1",
+        [],
+        |row| row.get::<_, Option<i64>>(0),
+    )
+    .ok()
+    .flatten()
+}
+
+/// Vloeroppervlakte van een cel in m²: de som van de vloervlakken die vanuit de
+/// cel naar beneden wijzen.
+///
+/// Een verdiepingsvloer grenst aan twee cellen. De richting van het celvlak
+/// (niet van het bouwdeel) bepaalt voor welke cel hij vloer is. Vlakken zonder
+/// constructie of virtuele vlakken (vide) tellen mee: ook daar heeft de ruimte
+/// een grondvlak.
+pub fn calculate_room_floor_area(conn: &Connection, room_cell_id: i64) -> Result<f64> {
+    let area: Option<f64> = conn
+        .query_row(
+            "SELECT SUM(fge.Area)
+             FROM MainFace mf
+             JOIN CellFace cf ON cf.FaceID = mf.CellFaceID
+             JOIN BuildingPart bp ON bp.ID = cf.BuildingPartID
+             JOIN Face f ON f.ID = mf.CellFaceID
+             JOIN FaceGeometryEngine fge ON fge.ID = f.FaceGeometryEngineID
+             WHERE mf.CellID = ?1 AND bp.BuildingPartType = 'Floor' AND fge.Slope >= ?2",
+            rusqlite::params![room_cell_id, CELL_FACE_DOWN_MIN_SLOPE],
+            |row| row.get(0),
+        )
+        .map_err(|e| Isso51Error::VabiSqliteError(format!("Room floor area failed: {}", e)))?;
+    Ok(area.unwrap_or(0.0).max(0.0))
+}
+
+/// Ruimte-id uit het Vabi-ruimtenummer; een dubbel nummer krijgt het
+/// database-id als achtervoegsel.
+#[must_use]
+pub fn unique_room_id<'a>(
+    room_number: &str,
+    room_id: i64,
+    mut existing: impl Iterator<Item = &'a str>,
+) -> String {
+    if existing.any(|id| id == room_number) {
+        format!("{room_number}-{room_id}")
+    } else {
+        room_number.to_string()
+    }
+}
+
 /// Calculate room height from volume and floor area.
 ///
 /// Room.VolumeInfoID → VariantVolumeInfo → TypedVolumeData with Type='InternalDimensionsIncludingPlenum'
@@ -1154,6 +1227,7 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
              FROM Room r
              JOIN Project p ON r.ProjectVersionID = p.CurrentProjectVersionID
              LEFT JOIN VarAsp_RoomRequirementsData var ON var.AspectID = r.RoomRequirementsID
+                  AND (?1 IS NULL OR var.VariantID = ?1)
              LEFT JOIN RoomRequirementsTemplate rrt ON rrt.ID = var.TemplateID
              LEFT JOIN RoomRequirementsData rrd ON rrd.ID = rrt.DataID
              LEFT JOIN RoomDesignConditions rdc ON rdc.ID = rrd.ConditionsID
@@ -1163,17 +1237,17 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
         )
         .map_err(|e| Isso51Error::VabiSqliteError(format!("Room query failed: {}", e)))?;
 
-    let mut rows = stmt.query([]).map_err(|e| {
+    let mut rows = stmt.query([current_variant_id(conn)]).map_err(|e| {
         Isso51Error::VabiSqliteError(format!("Room query execution failed: {}", e))
     })?;
 
-    let mut rooms = Vec::new();
+    let mut rooms: Vec<Room> = Vec::new();
 
     while let Some(row) = rows.next().map_err(|e| {
         Isso51Error::VabiSqliteError(format!("Room row fetch failed: {}", e))
     })? {
         let room_id: i64 = row.get(0).unwrap_or(0);
-        let _room_cell_id: i64 = row.get(1).unwrap_or(0);
+        let room_cell_id: i64 = row.get(1).unwrap_or(0);
         let room_number: String = row.get(2).unwrap_or_else(|_| "Unknown".to_string());
         let room_name: String = row.get(3).unwrap_or_else(|_| "Unnamed Room".to_string());
         let _requirements_id: Option<i32> = row.get(4).unwrap_or(None);
@@ -1187,18 +1261,14 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
         let constructions =
             map_constructions_per_room_with_warnings(conn, room_id, theta_i, theta_e, warnings)?;
 
-        // Calculate floor area from Floor BuildingParts
-        let floor_area: f64 = constructions
-            .iter()
-            .filter(|c| c.vertical_position == VerticalPosition::Floor)
-            .map(|c| c.area)
-            .sum();
+        let floor_area = calculate_room_floor_area(conn, room_cell_id)?;
 
         // Calculate room height
         let height = calculate_room_height(conn, room_id, floor_area).unwrap_or(2.7);
 
+        let id = unique_room_id(&room_number, room_id, rooms.iter().map(|r| r.id.as_str()));
         let room = Room {
-            id: room_number.clone(),
+            id,
             name: room_name,
             function: RoomFunction::LivingRoom, // TODO: map from Vabi room types in Phase 3
             // Pin de Vabi-ontwerptemperatuur als custom_temperature: `function`
@@ -1306,7 +1376,7 @@ mod tests {
                  ProjectVersionID INTEGER, RequirementsID INTEGER,
                  UsageArea REAL, NumberOfFloors INTEGER);
              CREATE TABLE VarAsp_BuildingRequirementsData (
-                 AspectID INTEGER, TemplateID INTEGER);
+                 VariantID INTEGER, AspectID INTEGER, TemplateID INTEGER);
              CREATE TABLE BuildingRequirementsTemplate (ID INTEGER, DataID INTEGER);
              CREATE TABLE BuildingRequirementsData (ID INTEGER, ConditionsID INTEGER);
              CREATE TABLE BuildingDesignConditions (
