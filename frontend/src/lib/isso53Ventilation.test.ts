@@ -1,21 +1,43 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  isso53BblMinimumDm3s,
+  isso53BblMinimum,
   isso53BezettingMinimumDm3s,
 } from "./isso53Ventilation";
 
-describe("isso53BblMinimumDm3s — 0,9 dm³/s per m²", () => {
-  it("10,27 m² → 9,243 dm³/s", () => {
-    expect(isso53BblMinimumDm3s(10.27)).toBeCloseTo(9.243, 12);
+describe("isso53BblMinimum — Bbl art. 4.122", () => {
+  it("kantoor 30 m²: zonder personen geen eis, met 4 personen 26 dm³/s", () => {
+    expect(isso53BblMinimum("kantoor", "kantoorruimte", 30, null)).toEqual({
+      dm3s: null,
+      source: "missing",
+    });
+    expect(isso53BblMinimum("kantoor", "kantoorruimte", 30, 4)).toEqual({
+      dm3s: 26,
+      source: "room",
+    });
   });
 
-  it("100 m² → 90 dm³/s", () => {
-    expect(isso53BblMinimumDm3s(100)).toBe(90);
+  it("gebruikt de projectdichtheid als personen ontbreken", () => {
+    expect(
+      isso53BblMinimum("kantoor", "kantoorruimte", 30, undefined, {
+        kantoorfunctie: 10,
+      }),
+    ).toEqual({ dm3s: 19.5, source: "density" });
   });
 
-  it("0 m² → 0 dm³/s", () => {
-    expect(isso53BblMinimumDm3s(0)).toBe(0);
+  it("zorg: patiëntenkamer 12 en onderzoekruimte 6,5 per persoon", () => {
+    const zorg = (ruimte: "patientenkamer" | "onderzoekruimte") =>
+      isso53BblMinimum("gezondheidszorg", ruimte, 20, 2).dm3s;
+    expect(zorg("patientenkamer")).toBe(24);
+    expect(zorg("onderzoekruimte")).toBe(13);
+  });
+
+  it("toilet 7 en badruimte 14; verkeersruimte zonder eis", () => {
+    expect(isso53BblMinimum("kantoor", "toiletruimte", 2, 3).dm3s).toBe(7);
+    expect(isso53BblMinimum("sport", "badruimte", 10, null).dm3s).toBe(14);
+    expect(isso53BblMinimum("kantoor", "verkeersruimte", 40, null)).toEqual({
+      dm3s: null,
+    });
   });
 });
 

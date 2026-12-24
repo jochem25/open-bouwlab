@@ -415,6 +415,25 @@ describe("exportProject — ventilatie-sidecar (system + occupancy)", () => {
     };
   }
 
+  it("round-trip behoudt de bezettingsdichtheid en weert ongeldige waarden", () => {
+    const occupancyDensities = { kantoorfunctie: 12.5 };
+    useProjectStore.setState({
+      norm: "isso51",
+      ventilation: { terminals: [], rooms: {}, occupancyDensities },
+    });
+    exportProject(makeIsso51Project(), makeResult());
+    const imported = importProject(lastBlobContent) as ImportResult;
+    expect(imported.ventilation?.occupancyDensities).toEqual(occupancyDensities);
+
+    const env = parseExported();
+    (env.ventilation as VentilationState).occupancyDensities = {
+      kantoorfunctie: -1,
+      woonfunctie: 5,
+    };
+    const invalid = importProject(JSON.stringify(env)) as ImportResult;
+    expect(invalid.ventilation).toBeUndefined();
+  });
+
   it("round-trip behoudt system, occupancy en terminals exact", () => {
     const project = makeIsso51Project();
     const ventilation = makeVentilation();

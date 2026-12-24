@@ -32,6 +32,7 @@ import {
 } from "../types/projectV2";
 import type {
   VentilationRoomState,
+  BblFunctionKey,
   VentilationState,
   VentilationSystemKey,
   VentilationTerminal,
@@ -284,6 +285,11 @@ interface ProjectStore {
   setVentilation: (ventilation: VentilationState) => void;
   /** Zet het gebouw-niveau ventilatiesysteem (A–D). */
   setVentilationSystem: (system: VentilationSystemKey) => void;
+  /** Zet de dichtheid (m² per persoon) voor een functie; `undefined` wist. */
+  setOccupancyDensity: (
+    fn: BblFunctionKey,
+    m2PerPerson: number | undefined,
+  ) => void;
   /**
    * Voeg een WTW/MV-unit toe aan de project-unitbibliotheek (genereert een id
    * wanneer leeg). No-op (geeft bestaand id terug) wanneer het id al bestaat —
@@ -654,6 +660,20 @@ export const useProjectStore = create<ProjectStore>()(
           ventilation: { ...state.ventilation, system },
           isDirty: true,
         })),
+
+      setOccupancyDensity: (fn, m2PerPerson) =>
+        set((state) => {
+          const occupancyDensities = { ...state.ventilation.occupancyDensities };
+          if (m2PerPerson !== undefined && m2PerPerson > 0) {
+            occupancyDensities[fn] = m2PerPerson;
+          } else {
+            delete occupancyDensities[fn];
+          }
+          return {
+            ventilation: { ...state.ventilation, occupancyDensities },
+            isDirty: true,
+          };
+        }),
 
       addVentilationUnit: (unit) => {
         const id = unit.id ?? `unit-${crypto.randomUUID()}`;

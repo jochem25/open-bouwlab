@@ -39,6 +39,12 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 - Uniec3-import: geen fout meer bij accenten in id's; forfaitaire q_v10 en bouwjaar komen mee; melding bij onbekende opwekker, tweede installatie of niet-actieve WTW
 - Revit-export (pyRevit): plafonds en verdiepingsvloeren krijgen de ruimte aan de andere kant, λ stond 3,28 keer te hoog, ramen telden bij elke ruimte langs de wand, wanden met een andere U werden samengevoegd. Meldingen over aannames staan in het scherm en in `info.notes`. Nog niet in Revit gedraaid
 
+**Ventilatie-eis buiten de woning (uitkomsten wijzigen)**
+- De eis geldt per persoon (Bbl art. 4.122 lid 2, tabel 4.121). Zonder aantal personen toont de balans "personen ontbreekt"; eerder rekende hij met 0,9 dm³/s per m². Kantoor van 30 m²: was 27 dm³/s, nu geen getal; met 4 personen 26
+- Nieuw: bezetting in m² per persoon per gebruiksfunctie, als terugval. Leeg bij levering, want het Bbl geeft hier geen waarde
+- De ondergrens van 7 dm³/s vervalt bij deze functies (winkel met 1 persoon: 7 -> 4) en de overige gebruiksfunctie heeft geen eis meer. Celfunctie toegevoegd
+- ISSO 53-vertrekken: het Bbl-minimum volgt dezelfde regels. De warmteverliesberekening zelf verandert niet
+
 **WTW en vorstbeveiliging (uitkomsten wijzigen)**
 - ISSO 51: bij onbekende vorstbeveiliging of toerenverlaging telt 75% van het WTW-rendement mee (bijlage C, p. 85); eerder altijd 100%. Twee praktijkprojecten: +4,7% en +10,9% aansluitvermogen
 - ISSO 53: dan telt het rendement niet mee (par. 4.7.3, p. 51-53). De gekozen vorstbeveiliging bereikt nu ook de ISSO 53-berekening. WTW zonder ingevuld rendement geeft geen aftrek meer

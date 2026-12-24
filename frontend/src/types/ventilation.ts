@@ -131,13 +131,16 @@ export interface VentilationRoomState {
    */
   airSourceRoomId?: string | null;
   /**
-   * Optionele bezetting (aantal personen) voor de personen-toeslag op de
-   * BBL-eis: `eis = max(opp × dm3/m², personen × pp-debiet, minimum)`.
-   * `undefined` = geen toeslag. Port van `aantal_personen` /
-   * `_bereken_ventilatie_eis` uit de pyRevit-plugin
-   * (`VentilatieBalans.pushbutton/script.py:272-289`).
+   * Ingevuld aantal personen. Verplicht voor functies met een eis per persoon
+   * (zie {@link bblDemandDm3s}), daarbuiten een optionele toeslag.
    */
   occupancy?: number;
+  /**
+   * Afgeleid, alleen bij een eis per persoon: herkomst van het aantal personen
+   * en het aantal waarmee gerekend is.
+   */
+  occupancySource?: OccupancySource;
+  appliedOccupancy?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -225,6 +228,8 @@ export interface VentilationState {
    * backward-compat-regel als {@link VentilationState.units}.
    */
   unitAssignments?: VentilationUnitAssignment[];
+  /** Terugval als bij een ruimte geen aantal personen is ingevuld. */
+  occupancyDensities?: OccupancyDensities;
 }
 
 export const DEFAULT_VENTILATION_STATE: VentilationState = {
@@ -322,13 +327,9 @@ export interface BblRequirement {
   /** Toevoer / afvoer / geen. */
   type: BblRequirementType;
   /**
-   * Per-persoon-eis in dm³/s per persoon — Bbl artikel 4.122 **lid 2**
-   * (overige gebruiksfuncties; via iplo.nl geverifieerd 2026-06-10). Wanneer
-   * gezet is de gebruiksfunctie **persoon-gebaseerd**: de eis is
-   * `personen × personDm3s` (zie {@link bblDemandDm3s}); zonder ingevulde
-   * bezetting valt de berekening terug op de m²-benadering en is de eis
-   * **indicatief** ({@link isBblDemandIndicative}).
-   * `undefined` = oppervlakte-gebaseerd (lid 1, woonfunctie-achtig).
+   * Eis in dm³/s per persoon (Bbl art. 4.122 lid 2, waarde uit tabel 4.121).
+   * Gezet = het aantal personen is verplichte invoer; er is dan geen eis per
+   * m² en geen ondergrens van 7 dm³/s (die horen bij lid 1, woonfunctie).
    */
   personDm3s?: number;
 }
@@ -340,31 +341,33 @@ export interface BblRequirement {
  * latere Revit-import 1:1 mapt. Minima en specifieke debieten in dm³/s
  * respectievelijk dm³/(s·m²).
  *
- * **Norm-grondslag (Bbl artikel 4.122, via iplo.nl geverifieerd 2026-06-10):**
- *   - lid 1 (woonfunctie): verblijfsruimte 0,7 / verblijfsgebied 0,9
- *     dm³/(s·m²), minimum 7 dm³/s;
- *   - lid 2 (overige gebruiksfuncties, **per persoon**, `personDm3s`):
- *     gezondheidszorg bedgebied 12 · logies 12 · onderwijs 8,5 ·
- *     gezondheidszorg overig/kantoor/industrie/sport 6,5 · winkel/bijeenkomst (niet-kinderopvang) 4 ·
- *     bijeenkomst-kinderopvang 6,5 dm³/s per persoon;
- *   - lid 3: opstelplaats kooktoestel (keuken) 21 dm³/s;
- *   - lid 5: toiletruimte 7 / badruimte 14 dm³/s (alle functies).
+ * **Grondslag:** Bbl art. 4.122 en tabel 4.121 (geldend, toestand 2026-09-24).
+ *   - lid 1, alleen aangewezen voor de woonfunctie: verblijfsgebied 0,9 en
+ *     verblijfsruimte 0,7 dm³/(s·m²), minimaal 7 dm³/s;
+ *   - lid 2, alle andere functies met een eis: `personDm3s` per persoon;
+ *   - lid 3: opstelplaats kooktoestel 21 dm³/s;
+ *   - lid 5: toiletruimte 7 en badruimte 14 dm³/s.
+ *
+ * Voor de overige gebruiksfunctie wijst de tabel lid 1 noch lid 2 aan. Lid 6
+ * (alcoholgebruik, 3,8 dm³/(s·m²) mechanisch) zit niet in dit model.
  */
 export const BBL_REQUIREMENTS = {
-  bijeenkomstfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 4 },
-  "bijeenkomstfunctie (kinderopvang)": { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
-  kantoorfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
-  industriefunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
-  onderwijsfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 8.5 },
-  sportfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
-  winkelfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 4 },
+  bijeenkomstfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 4 },
+  "bijeenkomstfunctie (kinderopvang)": { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 6.5 },
+  "celfunctie (cel)": { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 12 },
+  celfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 6.5 },
+  kantoorfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 6.5 },
+  industriefunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 6.5 },
+  onderwijsfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 8.5 },
+  sportfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 6.5 },
+  winkelfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 4 },
   woonfunctie: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply" },
-  gezondheidszorgfunctie: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 6.5 },
-  "gezondheidszorgfunctie (bedgebied)": { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply", personDm3s: 12 },
-  logiesfunctie: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply", personDm3s: 12 },
+  gezondheidszorgfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 6.5 },
+  "gezondheidszorgfunctie (bedgebied)": { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 12 },
+  logiesfunctie: { dm3PerM2: 0, minimumDm3s: 0, type: "supply", personDm3s: 12 },
   verblijfsgebied: { dm3PerM2: 0.9, minimumDm3s: 7, type: "supply" },
   verblijfsruimte: { dm3PerM2: 0.7, minimumDm3s: 7, type: "supply" },
-  "overige gebruiksfunctie": { dm3PerM2: 0.7, minimumDm3s: 7, type: "exhaust" },
+  "overige gebruiksfunctie": { dm3PerM2: 0, minimumDm3s: 0, type: "none" },
   toiletruimte: { dm3PerM2: 0, minimumDm3s: 7, type: "exhaust" },
   badruimte: { dm3PerM2: 0, minimumDm3s: 14, type: "exhaust" },
   keuken: { dm3PerM2: 0, minimumDm3s: 21, type: "exhaust" },
@@ -416,66 +419,82 @@ export function bblRequirementFor(fn: string): BblRequirement {
 export const DEFAULT_OCCUPANCY_DM3S_PER_PERSON = 4.0;
 
 /**
- * Is de afgeleide BBL-eis voor deze functie+bezetting **indicatief**?
- *
- * `true` voor een persoon-gebaseerde gebruiksfunctie (Bbl 4.122 lid 2,
- * `personDm3s` gezet) zónder ingevulde bezetting: {@link bblDemandDm3s} valt
- * dan terug op de m²-benadering, terwijl de wettelijke eis per persoon geldt.
- * UI en rapport markeren dit als "indicatief — bezetting invullen".
+ * Bezettingsdichtheid in m² per persoon, per gebruiksfunctie. Een eigen
+ * uitgangspunt van het project; het Bbl geeft geen dichtheden.
  */
-export function isBblDemandIndicative(
+export type OccupancyDensities = Partial<Record<BblFunctionKey, number>>;
+
+/**
+ * Herkomst van het aantal personen bij een eis per persoon: ingevuld bij de
+ * ruimte, afgeleid uit de projectdichtheid, of onbekend.
+ */
+export type OccupancySource = "room" | "density" | "missing";
+
+/** Gebruiksfuncties met een eis per persoon (Bbl art. 4.122 lid 2). */
+export const PERSON_BASED_FUNCTIONS = (
+  Object.keys(BBL_REQUIREMENTS) as BblFunctionKey[]
+).filter((fn) => bblRequirementFor(fn).personDm3s !== undefined);
+
+/**
+ * Aantal personen voor een functie met een eis per persoon. Volgorde: invoer
+ * bij de ruimte, dan de projectdichtheid (naar boven afgerond, minimaal 1).
+ * `undefined` voor functies zonder eis per persoon.
+ */
+export function resolveOccupancy(
+  areaM2: number,
   fn: string,
-  occupancy?: number,
-): boolean {
-  const req = bblRequirementFor(fn);
-  return (
-    req.personDm3s !== undefined && !(occupancy !== undefined && occupancy > 0)
-  );
+  occupancy?: number | null,
+  densities?: OccupancyDensities,
+): { persons: number; source: OccupancySource } | undefined {
+  if (bblRequirementFor(fn).personDm3s === undefined) return undefined;
+  if (occupancy != null && occupancy > 0) {
+    return { persons: occupancy, source: "room" };
+  }
+  const m2PerPerson = densities?.[fn as BblFunctionKey];
+  if (m2PerPerson !== undefined && m2PerPerson > 0) {
+    // 1e-9: 30 m² bij 10 m² per persoon mag door afronding geen 4 worden.
+    const persons = Math.max(1, Math.ceil(areaM2 / m2PerPerson - 1e-9));
+    return { persons, source: "density" };
+  }
+  return { persons: 0, source: "missing" };
 }
 
 /**
- * Per-ruimte BBL-eis in dm³/s.
+ * Bbl-eis per ruimte in dm³/s (art. 4.122), of `null` als de eis per persoon
+ * geldt en het aantal personen onbekend is.
  *
- * **Eis-formule per functie-type (Bbl artikel 4.122, geverifieerd via iplo.nl
- * 2026-06-10):**
- *   - **Oppervlakte-gebaseerd** (lid 1 — woonfunctie, verblijfsruimte/-gebied,
- *     logies; en de afvoerruimtes uit lid 3/5):
- *     `eis = max(oppervlak × dm3PerM2, personen × pp-toeslag, minimum)` —
- *     de optionele personen-toeslag van 4,0 dm³/s pp is de plugin-conventie
- *     uit `_bereken_ventilatie_eis` (`VentilatieBalans.pushbutton/
- *     script.py:282-289`), geen wettelijke eis.
- *   - **Persoon-gebaseerd** (lid 2 — utiliteitsfuncties met `personDm3s`):
- *     `eis = max(personen × personDm3s, minimum)`. Zonder ingevulde bezetting
- *     valt de berekening terug op de m²-benadering
- *     (`max(oppervlak × dm3PerM2, minimum)`) — die uitkomst is **indicatief**
- *     (zie {@link isBblDemandIndicative}; UI/rapport markeren dit).
- *
- * @param areaM2 vloeroppervlak in m²
- * @param fn gebruiksfunctie-sleutel
- * @param occupancy aantal personen (`undefined`/0 = geen bezetting)
- * @param dm3sPerPerson woonfunctie-pp-toeslag in dm³/s (default
- *   {@link DEFAULT_OCCUPANCY_DM3S_PER_PERSON}); persoon-gebaseerde functies
- *   negeren deze parameter en gebruiken hun eigen `personDm3s`.
+ * - Eis per persoon (lid 2): `personen × personDm3s`.
+ * - Overig: `max(oppervlak × dm3PerM2, personen × toeslag, minimum)`. De
+ *   toeslag per persoon is een ontwerpkeuze uit de pyRevit-plugin, geen
+ *   wettelijke eis.
  */
 export function bblDemandDm3s(
   areaM2: number,
   fn: string,
-  occupancy?: number,
-  dm3sPerPerson: number = DEFAULT_OCCUPANCY_DM3S_PER_PERSON,
-): number {
+  occupancy?: number | null,
+  densities?: OccupancyDensities,
+): number | null {
   const req = bblRequirementFor(fn);
-  const hasOccupancy = occupancy !== undefined && occupancy > 0;
-
-  // Persoon-gebaseerde utiliteitsfunctie (Bbl 4.122 lid 2).
-  if (req.personDm3s !== undefined && hasOccupancy) {
-    return Math.max(occupancy * req.personDm3s, req.minimumDm3s);
+  const resolved = resolveOccupancy(areaM2, fn, occupancy, densities);
+  if (req.personDm3s !== undefined && resolved) {
+    return resolved.source === "missing"
+      ? null
+      : resolved.persons * req.personDm3s;
   }
+  const surcharge = (occupancy ?? 0) * DEFAULT_OCCUPANCY_DM3S_PER_PERSON;
+  return Math.max(areaM2 * req.dm3PerM2, surcharge, req.minimumDm3s);
+}
 
-  // Oppervlakte-gebaseerd (lid 1) — óf de indicatieve m²-fallback voor een
-  // persoon-gebaseerde functie zonder bezetting.
-  let demand = areaM2 * req.dm3PerM2;
-  if (req.personDm3s === undefined && hasOccupancy && dm3sPerPerson > 0) {
-    demand = Math.max(demand, occupancy * dm3sPerPerson);
+/**
+ * Stroomrichting van een ruimte. Een ruimte waarvan het aantal personen
+ * ontbreekt heeft nog geen eis in dm³/s, maar is wel een toevoerruimte.
+ */
+export function ventilationTypeOf(
+  vr: VentilationRoomState | undefined,
+): BblRequirementType {
+  if (!vr) return "none";
+  if (vr.requiredSupplyDm3s > 0 || vr.occupancySource === "missing") {
+    return "supply";
   }
-  return Math.max(demand, req.minimumDm3s);
+  return vr.requiredExhaustDm3s > 0 ? "exhaust" : "none";
 }

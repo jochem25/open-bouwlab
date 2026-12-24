@@ -30,10 +30,14 @@ import type {
 } from "../types/projectV2";
 import { DEFAULT_SHARED_EXTRA } from "../types/projectV2";
 import type {
+  OccupancyDensities,
   VentilationState,
   VentilationSystemKey,
 } from "../types/ventilation";
-import { VENTILATION_SYSTEMS } from "../types/ventilation";
+import {
+  PERSON_BASED_FUNCTIONS,
+  VENTILATION_SYSTEMS,
+} from "../types/ventilation";
 import type { IfcImportOrigin } from "../types/ifcImport";
 import {
   type BengEnvelope,
@@ -725,7 +729,8 @@ function isMeaningfulVentilation(v: VentilationState | undefined): boolean {
     Object.keys(v.rooms).length > 0 ||
     v.system !== undefined ||
     (v.units?.length ?? 0) > 0 ||
-    (v.unitAssignments?.length ?? 0) > 0
+    (v.unitAssignments?.length ?? 0) > 0 ||
+    Object.keys(v.occupancyDensities ?? {}).length > 0
   );
 }
 
@@ -768,12 +773,24 @@ function readVentilationEnvelope(raw: unknown): VentilationState | undefined {
   const unitAssignments = Array.isArray(o.unitAssignments)
     ? (o.unitAssignments as NonNullable<VentilationState["unitAssignments"]>)
     : undefined;
+  const occupancyDensities: OccupancyDensities = {};
+  if (o.occupancyDensities && typeof o.occupancyDensities === "object") {
+    const raw = o.occupancyDensities as Record<string, unknown>;
+    for (const fn of PERSON_BASED_FUNCTIONS) {
+      const value = raw[fn];
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        occupancyDensities[fn] = value;
+      }
+    }
+  }
+  const hasDensities = Object.keys(occupancyDensities).length > 0;
   if (
     terminals.length === 0 &&
     Object.keys(rooms).length === 0 &&
     system === undefined &&
     (units?.length ?? 0) === 0 &&
-    (unitAssignments?.length ?? 0) === 0
+    (unitAssignments?.length ?? 0) === 0 &&
+    !hasDensities
   ) {
     return undefined;
   }
@@ -785,6 +802,7 @@ function readVentilationEnvelope(raw: unknown): VentilationState | undefined {
     ...(unitAssignments && unitAssignments.length > 0
       ? { unitAssignments }
       : {}),
+    ...(hasDensities ? { occupancyDensities } : {}),
   };
 }
 

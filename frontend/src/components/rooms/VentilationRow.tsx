@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { getHeatingSystemLabels, ROOM_FUNCTION_TEMPERATURES } from "../../lib/constants";
 import {
-  isso53BblMinimumDm3s,
+  isso53BblMinimum,
   isso53BezettingMinimumDm3s,
 } from "../../lib/isso53Ventilation";
 import { bblMinimumVentilationRate } from "../../lib/roomDefaults";
@@ -27,8 +27,7 @@ interface VentilationRowProps {
  * Uitklapbare rij met ventilatie-instellingen per vertrek.
  *
  * Velden: q_v [dm³/s], mech. afvoer, mech. toevoer, f_buitenlucht.
- * Als q_v leeg is, wordt het BBL minimum als placeholder getoond
- * en door de Rust core automatisch berekend.
+ * Als q_v leeg is, bepaalt de Rust core het debiet.
  */
 export function VentilationRow({
   room,
@@ -41,37 +40,36 @@ export function VentilationRow({
   const norm = useProjectStore((s) => s.norm);
   const isIsso53 = norm === "isso53";
 
-  // BBL-minimum als placeholder/auto-waarde voor q_v. ISSO 53 hanteert een
-  // uniforme verblijfsgebied-eis van 0,9 dm³/s·m²; ISSO 51 de functie-
-  // afhankelijke woning-eis uit roomDefaults.
-  const bblMinimum = useMemo(
-    () =>
-      isIsso53
-        ? isso53BblMinimumDm3s(room.floor_area)
-        : bblMinimumVentilationRate(room.function, room.floor_area),
-    [isIsso53, room.function, room.floor_area],
+  const isso53Room =
+    useProjectStore((s) => s.isso53Rooms[room.id]) ?? DEFAULT_ISSO53_ROOM;
+  const occupancyDensities = useProjectStore(
+    (s) => s.ventilation.occupancyDensities,
   );
 
-  // ISSO 53 sidecar (gebruiksFunctie/ruimteType/personen) voor de
-  // referentie-minimums in de onderste balk. Fallback op de default-sidecar
-  // als de ruimte nog geen expliciete state heeft.
-  const isso53Room = useProjectStore((s) => s.isso53Rooms[room.id]);
+  // Leeg q_v-veld: ISSO 51 rekent met het Bbl-minimum van de ruimte. ISSO 53
+  // rekent met de bezetting uit tabel 4.10/4.11, dus daar geen getal tonen.
+  const bblMinimum = isIsso53
+    ? 0
+    : bblMinimumVentilationRate(room.function, room.floor_area);
+  const placeholder = (factor: number) =>
+    isIsso53 ? "auto" : bblMinimum > 0 ? (bblMinimum * factor).toFixed(1) : "0";
 
-  // BBL-min (oppervlakte-eis) en bezettings-min (personen × tabel 4.10-tarief),
-  // beide read-only referentiewaarden naast het gekozen q_v-veld. Alleen
-  // relevant in ISSO 53-modus.
-  const isso53BblMin = isIsso53 ? bblMinimum : null;
-  const isso53PersMin = useMemo(() => {
-    if (!isIsso53) {
-      return null;
-    }
-    const sidecar = isso53Room ?? DEFAULT_ISSO53_ROOM;
-    return isso53BezettingMinimumDm3s(
-      sidecar.gebruiksFunctie,
-      sidecar.ruimteType,
-      sidecar.personen,
-    );
-  }, [isIsso53, isso53Room]);
+  // Referentiewaarden naast het q_v-veld, alleen bij ISSO 53.
+  const isso53Bbl = isso53BblMinimum(
+    isso53Room.gebruiksFunctie,
+    isso53Room.ruimteType,
+    room.floor_area,
+    isso53Room.personen,
+    occupancyDensities,
+  );
+  const isso53BblMin = isIsso53 ? isso53Bbl.dm3s : null;
+  const isso53PersMin = isIsso53
+    ? isso53BezettingMinimumDm3s(
+        isso53Room.gebruiksFunctie,
+        isso53Room.ruimteType,
+        isso53Room.personen,
+      )
+    : null;
 
   // =max = hoogste van de beschikbare minimums (null als beide null zijn).
   const isso53MaxMin = useMemo(() => {
@@ -186,7 +184,7 @@ export function VentilationRow({
               value={room.ventilation_rate ?? ""}
               onCommit={handleQvChange}
               className="w-16 rounded border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-1.5 py-0.5 text-right text-xs text-on-surface tabular-nums focus:border-primary focus:outline-none"
-              placeholder={bblMinimum > 0 ? bblMinimum.toFixed(1) : "0"}
+              placeholder={placeholder(1)}
             />
             <span className="text-[10px] text-on-surface-muted">dm³/s</span>
             <span className="text-on-surface-muted">↔</span>
@@ -198,7 +196,7 @@ export function VentilationRow({
               }
               onCommit={handleQvM3hChange}
               className="w-16 rounded border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-1.5 py-0.5 text-right text-xs text-on-surface tabular-nums focus:border-primary focus:outline-none"
-              placeholder={bblMinimum > 0 ? (bblMinimum * 3.6).toFixed(1) : "0"}
+              placeholder={placeholder(3.6)}
             />
             <span className="text-[10px] text-on-surface-muted">m³/h</span>
             {bblMinimum > 0 && room.ventilation_rate == null && (
@@ -213,7 +211,11 @@ export function VentilationRow({
             <div className="flex items-center gap-3 text-[10px] text-on-surface-muted">
               <span className="tabular-nums">
                 {t("isso53.room.vent.bblMin")}:{" "}
-                {isso53BblMin != null ? `${isso53BblMin.toFixed(1)} dm³/s` : "—"}
+                {isso53BblMin != null
+                  ? `${isso53BblMin.toFixed(1)} dm³/s`
+                  : isso53Bbl.source === "missing"
+                    ? t("ventilation.occupancy.missing")
+                    : "—"}
               </span>
               <span className="tabular-nums">
                 {t("isso53.room.vent.persMin")}:{" "}
