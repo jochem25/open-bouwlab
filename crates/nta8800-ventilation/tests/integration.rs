@@ -144,7 +144,7 @@ fn full_year_dwelling_plausible_energy_scale() {
 
     // Plausibiliteit:
     // - Q_V zonder WTW zou ~8000 MJ zijn; met η=0,8 → ~1600 MJ
-    // - W_fan jaarlijks: P = 0,125 × 2 × 150 = 37,5 W, continu → 37,5 × 8760 × 3600 / 10⁶ ≈ 1183 MJ
+    // - W_fan jaarlijks: P = 0,125 × 2 × 150 = 37,5 W, continu → 37,5 × 8760 × 3600 / 10⁶ / 0,9 = 1314 MJ
     assert!(
         r.annual_q_v > 500.0 && r.annual_q_v < 3000.0,
         "Q_V_an buiten plausibel bereik: {}",
@@ -311,9 +311,9 @@ fn systeem_b_en_c_hebben_ventilator_energie() {
         r_c.annual_w_fan
     );
 
-    // Forfait-verificatie: W_fan = f_SFP x f_systype x q_mech x 8760 h
-    // = 0,125 x 1 x 150 x 8760 x 3600 / 1e6 = 591,3 MJ/jaar.
-    let expected = 0.125 * 150.0 * 8760.0 * 3600.0 / 1.0e6;
+    // Forfait-verificatie: W_fan = f_SFP x f_systype x q_mech x 8760 h / f_prac;vent
+    // = 0,125 x 1 x 150 x 8760 x 3600 / 1e6 / 0,9 = 657,0 MJ/jaar.
+    let expected = 0.125 * 150.0 * 8760.0 * 3600.0 / 1.0e6 / 0.9;
     assert!(
         (r_c.annual_w_fan - expected).abs() < 1.0,
         "systeem C forfait-W_fan ~{expected:.1} MJ (was {})",
