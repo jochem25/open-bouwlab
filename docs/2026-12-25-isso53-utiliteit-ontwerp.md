@@ -39,13 +39,28 @@ met h 3-6 m 16511 W (+450 W), met h 6-20 m 17043 W.
 
 | Stap | Wat | Keuze |
 |---|---|---|
-| A | Veld gebouwhoogte bij de projectwaarden, naar `Building.building_height` | uit het IFC: bovenste vloer met een verwarmde ruimte min maaiveld. Leeg: rekenen zoals nu, met een zichtbare waarschuwing |
+| A | Veld gebouwhoogte bij de projectwaarden, naar `Building.building_height` | uit het IFC: `KBA_Gebouw.gebouwhoogte_m`, anders bovenste vloer met een verwarmde ruimte min maaiveld. Leeg: rekenen zoals nu, met een zichtbare waarschuwing |
 | B | z voorstellen uit de richting van de buitengevels per ruimte | een ingevulde waarde blijft staan; zonder richting blijft z = 1 (veilige kant); label naar tabel 4.4 |
 | C | Factor 0 voor verwarmde vlakken naar buiten, onverwarmd en buurpand, **samen met** Phi_verlies1-3 | niet los bouwen: alleen de factor maakt het aansluitvermogen te laag |
 
 - Volgorde: A en B samen uitbrengen. Alleen B verlaagt de uitkomst terwijl gat 1 open staat.
 - `RESULT_REVISION` een omhoog bij A+B en bij C; opgeslagen ISSO 53-uitkomsten vragen dan om herberekening.
 - ISSO 51 verandert niet. Toets: 3017, 3076 en 5004 gelijk; 2786 en het kantoor vooraf voorspeld.
+
+De twee referentiemodellen dragen `gebouwhoogte_m` al op `IfcBuilding`: 5,1 m (2786, kolom 3-6 m) en
+6,52 m (kantoor, kolom 6-20 m). Beide komen overeen met de bovenste vloer met ruimten boven maaiveld.
+De engine leest het veld nog niet; stap A raakt dus ook ifc-ruimtebalans en het importcontract.
+
+Geen gat: Delta U_TB. De ISSO 53-kern rekent al `A x (U + Delta U_TB) x f_k` (formule 4.3).
+
+## Schatting
+
+Doorlooptijd voor de agent, inclusief tests en review, zonder wachten op akkoord en uitrol. Grove schatting.
+
+| Stap | Raakt | Tijd |
+|---|---|---|
+| A + B | engine, importcontract, projectscherm, mapper, tests | 1 tot 1,5 uur |
+| C | ISSO 53-kern, resultaatscherm, rapport, tests | 1 tot 2 uur |
 
 ## Te beslissen
 
