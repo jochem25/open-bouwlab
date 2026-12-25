@@ -363,6 +363,7 @@ describe("toIsso53LegacyProject", () => {
 
   it("laat f_k weg bij een bekende temperatuur, tenzij er een factor is ingesteld", () => {
     const base = makeProject();
+    let rooms: Record<string, Isso53RoomState> = rooms53;
     const map = (extra: Partial<Project["rooms"][0]["constructions"][0]>) => {
       const proj: Project = {
         ...base,
@@ -385,12 +386,18 @@ describe("toIsso53LegacyProject", () => {
           },
         ],
       };
-      const o = toIsso53LegacyProject(proj, building53, rooms53);
+      const o = toIsso53LegacyProject(proj, building53, rooms);
       return (o.rooms as Array<{ constructions: Array<Record<string, unknown>> }>)[0]
         .constructions[0];
     };
     expect(map({})).toMatchObject({ temperatureFactor: null, adjacentTemperature: 5 });
     expect(map({ temperature_factor: 0.8 }).temperatureFactor).toBe(0.8);
+    // adjacent_room naar een als onverwarmd gemarkeerde ruimte blijft forfaitair.
+    rooms = { ...rooms53, K02: { ...rooms53.K01!, isUnheated: true } };
+    expect(map({ boundary_type: "adjacent_room", adjacent_room_id: "K02" })).toMatchObject({
+      boundaryType: "unheated",
+      temperatureFactor: 0.5,
+    });
   });
 
   it("valt terug op 0.5 als de DOEL-ruimte-sidecar geen unheatedFactor heeft", () => {

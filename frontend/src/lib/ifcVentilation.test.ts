@@ -93,6 +93,10 @@ describe("checklist ventilatie uit het model", () => {
       "room-2: verblijfsruimte met toevoer 0",
       "room-2: lucht uit andere ruimten, telt niet mee als verlies",
     ]);
+    p.rooms[1]!.function = "hallway";
+    expect(items(p, { ...summary, overflow_room_ids: [] })[0]!.details).toEqual([
+      "room-2: toevoer 0 in het model, geen ventilatieverlies",
+    ]);
     p.rooms[1]!.ventilation_rate = 7;
     expect(items(p, summary)[0]!.aantal).toBe(1);
   });

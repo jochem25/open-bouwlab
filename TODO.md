@@ -51,6 +51,8 @@
 - [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
 - [x] ISSO 53-kern: vloer boven buitenlucht met Δθ2 (4.5); onverwarmde ruimte met bekende temperatuur en aangrenzend pand met Δθ (4.15, 4.16, 4.19, 4.20) (G-33)
 - [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand telt nog mee; par. 4.2, 4.4 en 4.5 zeggen factor 0. Nu alleen bij grond en verwarmde ruimte toegepast
+- [ ] Grafiek met verlies per constructie (scherm en rapport) rekent zonder Δθ: een plafond tussen even warme ruimten ontbreekt, een plat dak staat te laag. De rapportgrafiek kent ook de ISSO 53-factor van de onverwarmde ruimte niet
+- [ ] ISSO 53: onverwarmde ruimten tellen mee in het gebouwtotaal, en hun vlak naar een verwarmde ruimte krijgt Δθ terwijl de andere kant forfaitair rekent
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
 - [x] B' uit de ruimtecontouren bij import (G-31)
 - [ ] B' per woning als een IFC meer woningen bevat (ISSO 51 par. 2.5.5); nu één waarde per model

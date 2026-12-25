@@ -161,7 +161,8 @@ function mapConstruction(
             ? isso53Rooms[c.adjacent_room_id]?.unheatedFactor
             : undefined) ??
           // Bekende temperatuur: de kern leidt f_k zelf af (formule 4.14 t/m 4.16).
-          (c.adjacent_temperature != null ? null : DEFAULT_UNHEATED_FACTOR)
+          // Niet bij een omgezette adjacent_room: die gaat juist forfaitair.
+          (c.adjacent_temperature != null && !targetsUnheatedRoom ? null : DEFAULT_UNHEATED_FACTOR)
         : null),
     adjacentRoomId: c.adjacent_room_id ?? null,
     adjacentTemperature: c.adjacent_temperature ?? null,

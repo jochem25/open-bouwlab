@@ -91,6 +91,8 @@ export function computeDeltaT(
   thetaI: number,
   thetaE: number,
   ce: {
+    /** Eigen grensvlaktype; wijkt af van `boundaryType` bij een ruimte die als onverwarmd is gemarkeerd. */
+    boundary_type?: BoundaryType;
     temperature_factor?: number | null;
     adjacent_temperature?: number | null;
     adjacent_room_id?: string | null;
@@ -115,7 +117,12 @@ export function computeDeltaT(
       const factor =
         ce.temperature_factor ??
         ctx?.resolveUnheatedFactor?.(ce.adjacent_room_id);
-      if (factor == null && ctx?.resolveUnheatedFactor && ce.adjacent_temperature != null) {
+      if (
+        factor == null &&
+        ctx?.resolveUnheatedFactor &&
+        ce.boundary_type !== "adjacent_room" &&
+        ce.adjacent_temperature != null
+      ) {
         return thetaI - ce.adjacent_temperature;
       }
       return (factor ?? 0.5) * (thetaI - thetaE);

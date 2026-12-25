@@ -467,6 +467,9 @@ export function buildIfcImportChecklist(
           `Controleer het ventilatiesysteem bij de instellingen; dat komt niet uit het model.`,
         details: [
           ...zeroLiving.map((r) => `${r.name}: verblijfsruimte met toevoer 0`),
+          ...current
+            .filter((r) => r.ventilation_rate === 0 && !zeroLiving.includes(r) && !overflow.includes(r))
+            .map((r) => `${r.name}: toevoer 0 in het model, geen ventilatieverlies`),
           ...rooms
             .filter((r) => vent.empty_room_ids.includes(r.id) && r.ventilation_rate == null)
             .map((r) => `${r.name}: toevoer niet ingevuld in het model, standaardwaarde gebruikt`),
