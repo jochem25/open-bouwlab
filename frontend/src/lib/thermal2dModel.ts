@@ -156,6 +156,37 @@ export function markeerRand(detail: Detail, s: OmtrekSegment, soort: RandSoort):
   return { ...detail, randen };
 }
 
+/** Lengte [mm] waarover twee evenwijdige segmenten op dezelfde lijn elkaar overlappen. */
+function overlapLengte(a: OmtrekSegment, b: OmtrekSegment): number {
+  const deel = (a1: number, a2: number, b1: number, b2: number) =>
+    Math.min(Math.max(a1, a2), Math.max(b1, b2)) - Math.max(Math.min(a1, a2), Math.min(b1, b2));
+  const dx = deel(a.x1, a.x2, b.x1, b.x2);
+  const dy = deel(a.y1, a.y2, b.y1, b.y2);
+  if (Math.abs(dx) <= EPS && dy > EPS) return dy;
+  if (Math.abs(dy) <= EPS && dx > EPS) return dx;
+  return 0;
+}
+
+export interface DeelsGedekt {
+  segment: OmtrekSegment;
+  lengte: number;
+  /** Lengte [mm] van het stuk dat wel een rand heeft. */
+  gedekt: number;
+}
+
+/**
+ * Rechte omtrekstukken die maar voor een deel een rand hebben. Het onbedekte
+ * deel rekent de kern adiabatisch, zonder waarschuwing; dat gebeurt bijvoorbeeld
+ * als een rechthoek groeit nadat de rand erop gezet is.
+ */
+export function deelsGedekt(detail: Detail): DeelsGedekt[] {
+  return omtrek(detail.rechthoeken).flatMap((segment) => {
+    const lengte = Math.abs(segment.x2 - segment.x1) + Math.abs(segment.y2 - segment.y1);
+    const gedekt = detail.randen.reduce((som, r) => som + overlapLengte(r, segment), 0);
+    return gedekt > EPS && gedekt < lengte - EPS ? [{ segment, lengte, gedekt }] : [];
+  });
+}
+
 /** Verwijder randen die na een geometriewijziging niet meer op de omtrek liggen. */
 export function ruimRandenOp(detail: Detail): Detail {
   const lijn = omtrek(detail.rechthoeken);

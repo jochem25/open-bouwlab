@@ -18,6 +18,7 @@ import { Input } from "../components/ui/Input";
 import { berekenThermal2d } from "../lib/thermal2dClient";
 import {
   type Detail,
+  deelsGedekt,
   leegDetail,
   markeerRand,
   naarInvoer,
@@ -51,6 +52,7 @@ export function Detail2d() {
   useEffect(() => () => lopend.current?.abort(), []);
 
   const actueel = stand?.detail === detail ? stand : null;
+  const onvolledig = deelsGedekt(detail);
 
   const reken = async () => {
     lopend.current?.abort();
@@ -110,6 +112,25 @@ export function Detail2d() {
         <div role="note" className="oa-warning-box rounded-md border px-3 py-2 text-sm font-medium">
           {t("detail2d.melding")}
         </div>
+        {onvolledig.length > 0 && (
+          <div role="alert" data-testid="deels-gedekt" className="oa-warning-box rounded-md border px-3 py-2 text-sm">
+            <p className="font-medium">{t("detail2d.deelsGedekt.kop")}</p>
+            <ul className="mt-1 list-disc pl-5 tabular-nums">
+              {onvolledig.map(({ segment: s, lengte, gedekt }) => (
+                <li key={`${s.x1}-${s.y1}-${s.x2}-${s.y2}`}>
+                  {t("detail2d.deelsGedekt.regel", {
+                    x1: s.x1,
+                    y1: s.y1,
+                    x2: s.x2,
+                    y2: s.y2,
+                    gedekt: Math.round(gedekt),
+                    lengte: Math.round(lengte),
+                  })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <Card>

@@ -1132,6 +1132,10 @@
     "melding": "Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit)",
     "voorbeeld": "Voorbeeld: hoek",
     "voorbeeldDagkant": "Voorbeeld: dagkant",
+    "deelsGedekt": {
+      "kop": "Omtrekstukken met maar deels een rand (de rest rekent adiabatisch):",
+      "regel": "van ({{x1}}, {{y1}}) naar ({{x2}}, {{y2}}): rand over {{gedekt}} van {{lengte}} mm. Zet de rand opnieuw of kort de rechthoek in."
+    },
     "nieuw": "Leeg detail",
     "bereken": "Berekenen",
     "bezig": "Bezig met rekenen...",

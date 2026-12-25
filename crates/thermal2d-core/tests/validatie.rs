@@ -380,6 +380,12 @@ fn dagkant_h001_1d_controle_psi_en_frsi() {
     let psi = uit.psi.unwrap();
     assert!(psi > 0.0 && psi < 0.19, "psi {psi}");
     assert!(v.verschil_psi.unwrap().abs() < 0.02);
-    // Bbl art. 4.119 met tabel 4.117: woonfunctie f >= 0,65.
-    assert!(uit.f_rsi.unwrap() >= 0.65);
+    // fRsi alleen ter informatie en als regressie: geen toets aan Bbl art. 4.119
+    // (die eis geldt voor constructies met een Rc-eis, niet voor kozijn en glas,
+    // en NEN 2778 rekent met een andere Rsi; die norm staat niet in het corpus).
+    // Het koudste punt ligt hier op de glasrand van het vereenvoudigde paneel.
+    let f = uit.f_rsi.unwrap();
+    assert!((0.65..0.75).contains(&f), "fRsi {f}");
+    let dagkant = uit.meetpunten.iter().find(|m| m.naam == "kozijn_mdf").unwrap();
+    assert!((14.0..14.5).contains(&dagkant.t), "dagkant {}", dagkant.t);
 }

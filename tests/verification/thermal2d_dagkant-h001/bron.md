@@ -8,8 +8,8 @@ tegen de forfaitaire psi van NTA 8800 bijlage I. Status: indicatief (ISO 10211 n
 
 | Gegeven | Vindplaats |
 |---|---|
-| Detail H001, horizontale snede kozijn-gevel, schaal 1:5, wijz. B 14-12-2026, status Definitief | projectmap 2459, `21_post_UIT/261217_TO+_wijzB/PVG_TO-400_detailboek_wijzB.pdf`, pagina 81 (laatste uitgifte 17-12-2026) |
-| Eerdere losse bladen 14-12 en 16-12 (`90_AI/tmp/detailboek_vergelijk/A_261214` en `B_261216`, `PVG_TO-4201_H001.pdf`) | tekstlaag identiek aan de uitgifte van 17-12 (alleen een oppervlakte-afronding 15,81 -> 15,8 m2 tussen A en B); geometrie gelijk |
+| Detail H001, horizontale snede kozijn-gevel, schaal 1:5, wijz. B 14-12-2026, status Definitief | projectmap 2459, uitgifte 17-12-2026 (map `21_post_UIT`), gebundeld detailboek wijz. B, pagina 81 |
+| Eerdere losse bladen H001 van 14-12 en 16-12 (`90_AI/tmp/detailboek_vergelijk`, mappen A en B) | tekstlaag identiek aan de uitgifte van 17-12 (alleen een oppervlakte-afronding 15,81 -> 15,8 m2 tussen A en B); geometrie gelijk |
 | Renvooi (pagina 13 van hetzelfde boek) | "Buitenwanden: > Rc 4.7", "isolatie, Rc > 4.7 m2K/W", isolatiesoorten mineralewol/PIR/EPS/Kooltherm/XPS "dikte volgens tekening", "Beglazing: triple glas HR+++ U=1.1 / 1.2" |
 | Opschrift op het detail | "Aluminium kozijnen (U waarde: 1.1W/m2K)", "MDF dagkantafwerking 120x12mm", "stucwerk dagkantafwerking", "metselwerk basissteen", "kitvoeg", "2de dichting: vuile kitvoeg", "luchtdichting", "(bat-anker) luchtdicht afwerken" |
 
@@ -84,9 +84,13 @@ stuchoek). De koude plek zit bij het kozijn zelf. Forfaitair geeft NTA 8800 tabe
 van het kozijn buiten het buitengrensvlak van de isolatie ligt. De berekende 0,064 ligt daaronder, wat
 past bij een forfait dat voor de ongunstigste gevelopbouw is afgeleid, en in de orde van de 0,10 van
 NPR 2068:2002 tabel (positie 8, houten kozijnen met stelkozijn; die editie is vervangen).
-De eis voor de factor van de temperatuur voor een woonfunctie is 0,65 (Bbl art. 4.119 met tabel 4.117,
-wet/bbl__afdeling-4-3-paragraaf-4-3-1-tot-4-3-9.md, artikel_status geldend, toestand 2026-09-24;
-bepaling volgens NEN 2778, die niet in het corpus staat).
+De factor van de temperatuur is NIET aan het Bbl getoetst. Bbl art. 4.119 met tabel 4.117
+(wet/bbl__afdeling-4-3-paragraaf-4-3-1-tot-4-3-9.md, artikel_status geldend, toestand 2026-09-24) vraagt
+0,65 voor een woonfunctie, maar alleen voor scheidingsconstructies met een Rc-eis (art. 4.152); kozijn en
+glas vallen erbuiten en de bepaling volgt NEN 2778, die met een andere Rsi rekent en niet in het corpus
+staat. De waarden hierboven zijn met Rsi 0,13 (NTA 8800) en alleen ter informatie. Met Rsi 0,25 op alle
+binnenranden (review 25-12) wordt fRsi 0,59 op de glasrand en ongeveer 0,61 op de dagkanthoek.
 
-Een hogere Rsi voor de schimmeltoets (bijvoorbeeld 0,25) geeft een lagere f; dat is apart door te
-rekenen door Rsi op de binnenranden aan te passen.
+Gevoeligheid (review 25-12): psi hangt aan de keuze van de referentielengte van het kozijn. Met het kozijn
+over 65 mm (alleen het profiel) en de gevel tot 2032 mm wordt psi ongeveer 0,11 W/(m·K) in plaats van 0,064.
+Bij verfijning 1, 2, 4 en 8 gaat psi van 0,0638 naar 0,0645 en fRsi van 0,698 naar 0,700.

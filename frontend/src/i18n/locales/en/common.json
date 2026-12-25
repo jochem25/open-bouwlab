@@ -1132,6 +1132,10 @@
     "melding": "Indicative, not validated against the standard (ISO 10211 not held)",
     "voorbeeld": "Example: corner",
     "voorbeeldDagkant": "Example: window reveal",
+    "deelsGedekt": {
+      "kop": "Perimeter pieces with only a partial edge (the rest is treated as adiabatic):",
+      "regel": "from ({{x1}}, {{y1}}) to ({{x2}}, {{y2}}): edge over {{gedekt}} of {{lengte}} mm. Set the edge again or shorten the rectangle."
+    },
     "nieuw": "Empty detail",
     "bereken": "Calculate",
     "bezig": "Calculating...",

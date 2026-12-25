@@ -172,7 +172,7 @@ export function RechthoekenTabel({
           anchorRect={kiezer.rect}
           onClose={() => setKiezer(null)}
           onSelect={(m) => {
-            zet(kiezer.id, { materiaalId: m.id, lambdaEigen: null });
+            zet(kiezer.id, { materiaalId: m.id, lambdaEigen: null, naam: undefined });
             setKiezer(null);
           }}
         />

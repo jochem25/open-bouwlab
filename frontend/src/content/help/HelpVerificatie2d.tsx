@@ -109,8 +109,6 @@ function Geval({ id, invoer, verwacht }: (typeof GEVALLEN_2D)[number]) {
 
 /** Forfaitaire psi voor 'Gevel, zijstijl kozijn' zonder voorwaarden (NTA 8800 tabel I.1, positie 6, kolom B). */
 const PSI_FORFAIT_ZIJSTIJL_B = 0.19;
-/** Factor van de temperatuur, woonfunctie (Bbl art. 4.119 met tabel 4.117). */
-const F_EIS_WOONFUNCTIE = 0.65;
 
 /**
  * Test d: dagkant uit een detailboek (project 2459, detail H001). Geen externe
@@ -141,8 +139,8 @@ export function GevalDagkant() {
     afwijkingU !== null &&
     afwijkingU < 0.005 &&
     psiOk &&
-    (uit.verdubbeling?.verschil_psi ?? 1) < 0.02 &&
-    (uit.f_rsi ?? 0) >= F_EIS_WOONFUNCTIE;
+    (uit.verdubbeling?.verschil_psi ?? 1) < 0.02;
+  const dagkant = uit?.meetpunten.find((m) => m.naam === "kozijn_mdf");
   const f3 = (v: number | null | undefined) => (v === null || v === undefined ? "-" : v.toFixed(3));
 
   return (
@@ -189,22 +187,31 @@ export function GevalDagkant() {
               <td>2 %</td>
             </tr>
             <tr>
-              <td>fRsi (Rsi 0,13)</td>
-              <td>≥ {F_EIS_WOONFUNCTIE} (Bbl art. 4.119, woonfunctie)</td>
+              <td>fRsi (Rsi 0,13), ter informatie</td>
+              <td>geen eis getoetst</td>
               <td>
                 {f3(uit?.f_rsi)}
-                {uit?.tsi_min && ` (${uit.tsi_min.t.toFixed(2)} °C op x ${uit.tsi_min.x}, y ${uit.tsi_min.y})`}
+                {uit?.tsi_min && ` (${uit.tsi_min.t.toFixed(2)} °C op x ${uit.tsi_min.x}, y ${uit.tsi_min.y}, glasrand)`}
               </td>
-              <td>{F_EIS_WOONFUNCTIE}</td>
+              <td>-</td>
+            </tr>
+            <tr>
+              <td>Dagkant, hoek kozijn-MDF (Rsi 0,13), ter informatie</td>
+              <td>geen eis getoetst</td>
+              <td>{dagkant ? `${dagkant.t.toFixed(2)} °C, f = ${((dagkant.t - invoer.t_buiten) / dt).toFixed(3)}` : "-"}</td>
+              <td>-</td>
             </tr>
           </tbody>
         </table>
         <p className="text-on-surface-muted">
           Geen externe referentiewaarde: het detail is handmatig overgenomen uit een detailboek (maten op schaal
           gemeten, kozijn als blok met equivalente λ uit Uf 1,6, glas als homogeen paneel met Ug 0,7, beide
-          aannames). Het koudste punt ligt daardoor op de glasrand en is alleen indicatief. Maten, λ-bronnen en
-          aannames: <code className="font-mono">tests/verification/thermal2d_dagkant-h001/bron.md</code>; in het
-          scherm te laden met "Voorbeeld: dagkant".
+          aannames). Het koudste punt ligt daardoor op de glasrand en is alleen indicatief. De factor van de
+          temperatuur is hier niet aan het Bbl getoetst: art. 4.119 geldt voor constructies met een Rc-eis (kozijn en
+          glas vallen erbuiten) en de bepaling volgens NEN 2778 gebruikt een andere Rsi; die norm is niet in bezit.
+          Met Rsi 0,25 op alle binnenranden komt de dagkanthoek op ongeveer 0,61. Maten, λ-bronnen en aannames:{" "}
+          <code className="font-mono">tests/verification/thermal2d_dagkant-h001/bron.md</code>; in het scherm te
+          laden met "Voorbeeld: dagkant".
         </p>
       </div>
     </Card>

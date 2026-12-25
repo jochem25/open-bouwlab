@@ -14,6 +14,7 @@ import { isotherm, isothermNiveaus, kleurCss, labelPlaats, rasterVerschil, tempe
 import { laadKern, Thermal2dFout, type Thermal2dKern } from "./thermal2dKern";
 import {
   type Detail,
+  deelsGedekt,
   leegDetail,
   markeerRand,
   naarInvoer,
@@ -69,7 +70,27 @@ describe("WASM-kern", () => {
     expect(uit.psi!).toBeGreaterThan(0);
     expect(uit.psi!).toBeLessThan(0.19);
     expect(Math.abs(uit.verdubbeling!.verschil_psi!)).toBeLessThan(0.02);
-    expect(uit.f_rsi!).toBeGreaterThanOrEqual(0.65);
+    // fRsi ter informatie (geen Bbl-toets: kozijn en glas vallen buiten art. 4.119, NEN 2778 niet in het corpus)
+    expect(uit.f_rsi!).toBeGreaterThan(0.65);
+    expect(uit.f_rsi!).toBeLessThan(0.75);
+  });
+
+  it("meldt omtrekstukken die na het vergroten van een rechthoek maar deels een rand hebben", () => {
+    const detail = wandDetail([{ materialId: "metselwerk-kalkzandsteen", thickness: 200, lambdaOverride: 0.05 }], { rSi: 0.13, rSe: 0.04 });
+    expect(deelsGedekt(detail)).toEqual([]);
+    const groter = ruimRandenOp({ ...detail, rechthoeken: detail.rechthoeken.map((r) => ({ ...r, h: 2000 })) });
+    const melding = deelsGedekt(groter);
+    expect(melding.map((m) => [m.lengte, m.gedekt])).toEqual([
+      [2000, 200],
+      [2000, 200],
+    ]);
+    // De kern rekent het onbedekte deel adiabatisch en waarschuwt niet; met de
+    // randen over de volle 2000 mm is L2D ruwweg tien keer zo groot.
+    let volledig = markeerRand(groter, { x1: 0, y1: 0, x2: 0, y2: 2000 }, "binnen");
+    volledig = markeerRand(volledig, { x1: 200, y1: 0, x2: 200, y2: 2000 }, "buiten");
+    const uit = kern(naarInvoer(groter));
+    expect(uit.waarschuwingen).toEqual([]);
+    expect(uit.l2d).toBeLessThan(0.2 * kern(naarInvoer(volledig)).l2d);
   });
 
   it("voorbeeld dagkant is dezelfde invoer als het verificatiebestand", () => {
