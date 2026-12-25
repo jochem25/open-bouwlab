@@ -208,6 +208,7 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                         u_equivalent: gp.u_equivalent,
                         ground_water_factor: gp.ground_water_factor,
                         fg2: gp.fg2,
+                        b_prime: gp.b_prime,
                     },
                 );
             }

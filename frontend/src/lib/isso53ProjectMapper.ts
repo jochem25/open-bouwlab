@@ -105,7 +105,9 @@ function mapInfo(info: ProjectInfo): Record<string, unknown> {
  *
  * `groundParams`: alleen voor `boundary_type === "ground"`. Mapt
  * `u_equivalent`→`uEquivalent`, `ground_water_factor`→`groundWaterFactor`.
- * Heeft het grondvlak-element geen (geldige) `ground_params.u_equivalent`,
+ * Ontbreekt `u_equivalent` bij een vloer maar is `b_prime` (B' van het gebouw) bekend, dan
+ * rekent de kern `uEquivalent` zelf uit met z = 0; `perimeter` is de omtrek die
+ * bij dit vlak dezelfde B' geeft. Zijn beide er niet,
  * dan valt `uEquivalent` terug op de construction-`u_value`. Zo levert een
  * grondvlak altijd een positieve equivalente U mee en heeft de ISSO 53-kern
  * geen `perimeter`/`depth` meer nodig (vermijdt "Ground element requires
@@ -116,7 +118,8 @@ function mapInfo(info: ProjectInfo): Record<string, unknown> {
  * `temperatureFactor`: onverwarmd (`unheated_space`) → een expliciete
  * `c.temperature_factor` op de constructie wint altijd; anders de per-DOEL-
  * ruimte ingestelde f_k uit de sidecar van de aangrenzende onverwarmde ruimte
- * (`isso53Rooms[c.adjacent_room_id].unheatedFactor`); anders de norm-default
+ * (`isso53Rooms[c.adjacent_room_id].unheatedFactor`); anders, bij een bekende
+ * `adjacent_temperature`, geen factor; anders de norm-default
  * 0.5 (isso51-consistent, `h_t_unheated_element` unwrap_or(0.5)). Zo telt één
  * f_k per onverwarmde ruimte door op álle wanden die eraan grenzen. Andere
  * grensvlaktypes houden `null` — die vereisen geen f_k.
@@ -156,7 +159,10 @@ function mapConstruction(
       (isUnheatedBoundary
         ? (c.adjacent_room_id != null
             ? isso53Rooms[c.adjacent_room_id]?.unheatedFactor
-            : undefined) ?? DEFAULT_UNHEATED_FACTOR
+            : undefined) ??
+          // Bekende temperatuur: de kern leidt f_k zelf af (formule 4.14 t/m 4.16).
+          // Niet bij een omgezette adjacent_room: die gaat juist forfaitair.
+          (c.adjacent_temperature != null && !targetsUnheatedRoom ? null : DEFAULT_UNHEATED_FACTOR)
         : null),
     adjacentRoomId: c.adjacent_room_id ?? null,
     adjacentTemperature: c.adjacent_temperature ?? null,
@@ -171,8 +177,16 @@ function mapConstruction(
       c.ground_params?.u_equivalent != null && c.ground_params.u_equivalent > 0
         ? c.ground_params.u_equivalent
         : c.u_value; // fallback: gebruik de construction-U als equivalente grond-U
+    const bPrime = c.ground_params?.b_prime;
+    // Alleen vloeren: voor een grondwand telt de diepte z, en die is onbekend.
+    const fromFootprint =
+      c.vertical_position === "floor" && c.area > 0 &&
+      !(c.ground_params && c.ground_params.u_equivalent > 0) &&
+      c.u_value > 0 && bPrime != null && bPrime > 0;
     out.groundParams = {
-      uEquivalent: groundU,
+      ...(fromFootprint
+        ? { uEquivalent: 0, perimeter: (2 * c.area) / bPrime, depth: 0 }
+        : { uEquivalent: groundU }),
       groundWaterFactor: c.ground_params?.ground_water_factor ?? 1.0,
       // fg2 wordt bewust gedropt (geen ISSO 53-veld). fIg/perimeter/depth
       // weggelaten → kern auto-berekent f_ig zodra uEquivalent > 0.

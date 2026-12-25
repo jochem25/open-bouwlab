@@ -1,0 +1,445 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ventilatie-import-v1",
+  "title": "Ventilatie Import",
+  "description": "Wat een IFC over ventilatie draagt. Leverancier: ifc-ruimtebalans (bron van dit schema); afnemer: Open Bouwlab. null = het model zegt het niet; nooit een aanname.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "source",
+    "exported_at",
+    "project_name",
+    "installatie_bestand",
+    "ruimten",
+    "terminals",
+    "roosters",
+    "deuren",
+    "units",
+    "meldingen"
+  ],
+  "properties": {
+    "format": {
+      "const": "ventilatie-import"
+    },
+    "version": {
+      "const": "1.0"
+    },
+    "source": {
+      "type": "string"
+    },
+    "exported_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "project_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "installatie_bestand": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Naam van het tweede IFC (installaties), als dat meeging."
+    },
+    "ruimten": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Ruimte"
+      }
+    },
+    "terminals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Terminal"
+      }
+    },
+    "roosters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Rooster"
+      }
+    },
+    "deuren": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Deur"
+      }
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Unit"
+      }
+    },
+    "meldingen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Melding"
+      }
+    }
+  },
+  "definitions": {
+    "Ruimte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "naam",
+        "nummer",
+        "is_gebied",
+        "gebruiksfunctie",
+        "ruimtefunctie",
+        "zone",
+        "oppervlak_m2",
+        "personen",
+        "qv_toevoer_dm3s",
+        "qv_afvoer_dm3s",
+        "kooktoestel",
+        "gasmeter",
+        "gemeenschappelijk",
+        "bron"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^room-",
+          "description": "Gelijk aan rooms[].id in thermal-import."
+        },
+        "naam": {
+          "type": "string"
+        },
+        "nummer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_gebied": {
+          "type": "boolean",
+          "description": "true = zone of Area, geen vertrek; niet meetellen in de balans."
+        },
+        "gebruiksfunctie": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ruimtefunctie": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oppervlak_m2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "personen": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "qv_toevoer_dm3s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Ontwerpdebiet dat het model per ruimte noemt; los van de som van de ventielen."
+        },
+        "qv_afvoer_dm3s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Ontwerpdebiet dat het model per ruimte noemt; los van de som van de ventielen."
+        },
+        "kooktoestel": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "gasmeter": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "gemeenschappelijk": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "bron": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Per gevuld veld waar het vandaan komt: 'Pset.Veld' of de meetwijze."
+        }
+      }
+    },
+    "Terminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ruimte_id",
+        "naam",
+        "richting",
+        "debiet_dm3s",
+        "systeem",
+        "bron"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ruimte_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^room-"
+        },
+        "naam": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "richting": {
+          "enum": [
+            "toevoer",
+            "afvoer",
+            "overstroom",
+            null
+          ]
+        },
+        "debiet_dm3s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "systeem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bron": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Per gevuld veld waar het vandaan komt: 'Pset.Veld' of de meetwijze."
+        }
+      }
+    },
+    "Rooster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ruimte_id",
+        "naam",
+        "debiet_dm3s",
+        "bron"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ruimte_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^room-"
+        },
+        "naam": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "debiet_dm3s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bron": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Per gevuld veld waar het vandaan komt: 'Pset.Veld' of de meetwijze."
+        }
+      },
+      "description": "Ventilatierooster in een kozijn."
+    },
+    "Deur": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ruimte_a",
+        "ruimte_b",
+        "spleet_cm2",
+        "bron"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ruimte_a": {
+          "type": "string",
+          "pattern": "^room-"
+        },
+        "ruimte_b": {
+          "type": "string",
+          "pattern": "^room-"
+        },
+        "spleet_cm2": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "bron": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Per gevuld veld waar het vandaan komt: 'Pset.Veld' of de meetwijze."
+        }
+      },
+      "description": "Binnendeur tussen twee vertrekken."
+    },
+    "Unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ruimte_id",
+        "naam",
+        "richting",
+        "debiet_dm3s",
+        "systeem",
+        "bron",
+        "soort"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ruimte_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^room-"
+        },
+        "naam": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "richting": {
+          "enum": [
+            "toevoer",
+            "afvoer",
+            "overstroom",
+            null
+          ]
+        },
+        "debiet_dm3s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "systeem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bron": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Per gevuld veld waar het vandaan komt: 'Pset.Veld' of de meetwijze."
+        },
+        "soort": {
+          "type": "string"
+        }
+      }
+    },
+    "Melding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "ernst",
+        "tekst",
+        "aantal",
+        "betreft"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^VENT-[A-Z-]+$"
+        },
+        "ernst": {
+          "enum": [
+            "blokkerend",
+            "waarschuwing",
+            "info"
+          ]
+        },
+        "tekst": {
+          "type": "string"
+        },
+        "aantal": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "betreft": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

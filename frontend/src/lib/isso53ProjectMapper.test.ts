@@ -361,6 +361,45 @@ describe("toIsso53LegacyProject", () => {
     expect(cons[0].temperatureFactor).toBe(0.17);
   });
 
+  it("laat f_k weg bij een bekende temperatuur, tenzij er een factor is ingesteld", () => {
+    const base = makeProject();
+    let rooms: Record<string, Isso53RoomState> = rooms53;
+    const map = (extra: Partial<Project["rooms"][0]["constructions"][0]>) => {
+      const proj: Project = {
+        ...base,
+        rooms: [
+          {
+            ...base.rooms[0],
+            constructions: [
+              {
+                id: "vloer-garage",
+                description: "Vloer boven garage",
+                area: 5,
+                u_value: 0.5,
+                boundary_type: "unheated_space",
+                material_type: "masonry",
+                vertical_position: "floor",
+                adjacent_temperature: 5,
+                ...extra,
+              },
+            ],
+          },
+        ],
+      };
+      const o = toIsso53LegacyProject(proj, building53, rooms);
+      return (o.rooms as Array<{ constructions: Array<Record<string, unknown>> }>)[0]
+        .constructions[0];
+    };
+    expect(map({})).toMatchObject({ temperatureFactor: null, adjacentTemperature: 5 });
+    expect(map({ temperature_factor: 0.8 }).temperatureFactor).toBe(0.8);
+    // adjacent_room naar een als onverwarmd gemarkeerde ruimte blijft forfaitair.
+    rooms = { ...rooms53, K02: { ...rooms53.K01!, isUnheated: true } };
+    expect(map({ boundary_type: "adjacent_room", adjacent_room_id: "K02" })).toMatchObject({
+      boundaryType: "unheated",
+      temperatureFactor: 0.5,
+    });
+  });
+
   it("valt terug op 0.5 als de DOEL-ruimte-sidecar geen unheatedFactor heeft", () => {
     const base = makeProject();
     const proj: Project = {
@@ -548,6 +587,37 @@ describe("toIsso53LegacyProject", () => {
     expect((floor.groundParams as Record<string, unknown>).fg2).toBeUndefined();
     // fIg / perimeter / depth weggelaten → auto-bepaling door de kern
     expect((floor.groundParams as Record<string, unknown>).fIg).toBeUndefined();
+  });
+
+  it("geeft B' van het gebouw door als er geen uEquivalent is", () => {
+    const project = makeProject();
+    const vloer = project.rooms[0].constructions.find((c) => c.id === "floor")!;
+    vloer.ground_params = { u_equivalent: 0, ground_water_factor: 1.0, fg2: 1.0, b_prime: 5 };
+    const rooms = toIsso53LegacyProject(project, building53, rooms53).rooms as Array<Record<string, unknown>>;
+    const cons = rooms[0].constructions as Array<Record<string, unknown>>;
+    // Omtrek 10 m bij 25 m² geeft 2 x 25 / 10 = 5.
+    expect(cons.find((c) => c.id === "floor")!.groundParams).toEqual({
+      uEquivalent: 0,
+      perimeter: 10,
+      depth: 0,
+      groundWaterFactor: 1.0,
+    });
+  });
+
+  it.each([
+    ["grondwand", { vertical_position: "wall" as const }],
+    ["vloer zonder oppervlak", { area: 0 }],
+  ])("gebruikt B' niet voor een %s", (_naam, wijziging) => {
+    const project = makeProject();
+    const vlak = project.rooms[0].constructions.find((c) => c.id === "floor")!;
+    vlak.ground_params = { u_equivalent: 0, ground_water_factor: 1.0, fg2: 1.0, b_prime: 5 };
+    Object.assign(vlak, wijziging);
+    const rooms = toIsso53LegacyProject(project, building53, rooms53).rooms as Array<Record<string, unknown>>;
+    const cons = rooms[0].constructions as Array<Record<string, unknown>>;
+    expect(cons.find((c) => c.id === "floor")!.groundParams).toEqual({
+      uEquivalent: 0.22,
+      groundWaterFactor: 1.0,
+    });
   });
 
   it("zet groundParams null voor niet-ground elementen", () => {

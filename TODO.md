@@ -43,12 +43,20 @@
 - [ ] Formulier projectwaarden visueel controleren in de draaiende app (alleen SSR-test en productiebuild gedaan)
 - [x] Schemacontrole op `/import/thermal` en het sidecar-antwoord; ontwerp-U met 10 %-melding; IFC-GlobalId per element
 - [x] Ventilatie uit IFC, stap 14: ventilatie-import v1 in ifc-ruimtebalans (bron van het schema)
-- [ ] Ventilatie uit IFC, stap 16: `/import/ventilatie` en de proxy (`uitvoer=ventilatie` wordt nu geweigerd); daarna 18-20. Stap 15 en 17 lopen elders
+- [x] Ventilatie uit IFC, stap 16: `uitvoer=ventilatie` in de proxy met schemacontrole (geen los `/import/ventilatie`: het document komt alleen uit de analyse). Stap 18-20 open; 15 en 17 lopen elders
 - [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
 - [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep- en toepassing-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
-- [ ] ISSO 53 bij IFC-import (G-8): gebruiksfunctie, personen en debiet per ruimte uit ventilatie-import v1 overnemen. De ISSO 53-kern en normkeuze bestaan; afstemmen met `feat/obl-herstel`
+- [x] Ventilatie bij IFC-import (G-8, G-27): toevoer, gebruiksfunctie, ruimtetype en personen per ruimte
+- [ ] ISSO 51: lucht uit een andere ruimte (overstroom) telt na IFC-import niet mee; bron en temperatuur staan niet in het model
+- [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
+- [x] ISSO 53-kern: vloer boven buitenlucht met Δθ2 (4.5); onverwarmde ruimte met bekende temperatuur en aangrenzend pand met Δθ (4.15, 4.16, 4.19, 4.20) (G-33)
+- [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand telt nog mee; par. 4.2, 4.4 en 4.5 zeggen factor 0. Nu alleen bij grond en verwarmde ruimte toegepast
+- [ ] Grafiek met verlies per constructie (scherm en rapport) rekent zonder Δθ: een plafond tussen even warme ruimten ontbreekt, een plat dak staat te laag. De rapportgrafiek kent ook de ISSO 53-factor van de onverwarmde ruimte niet
+- [ ] ISSO 53: onverwarmde ruimten tellen mee in het gebouwtotaal, en hun vlak naar een verwarmde ruimte krijgt Δθ terwijl de andere kant forfaitair rekent
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
-- [ ] Omtrek van de woning (en grondwaterstand) invoeren, zodat B' niet op de ondergrens 2 staat
+- [x] B' uit de ruimtecontouren bij import (G-31)
+- [ ] B' per woning als een IFC meer woningen bevat (ISSO 51 par. 2.5.5); nu één waarde per model
+- [ ] Omtrek van de woning (en grondwaterstand) invoeren bij handmatige invoer: B' staat daar op de ondergrens 2
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
 - [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)
 - [x] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge (25-12)

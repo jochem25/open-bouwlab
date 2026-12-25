@@ -21,6 +21,10 @@
 
 ## Bekende afwijkingen
 
+- Tot 25-12-2026 stond de ruimte erboven op 17,5 °C om de temperatuurgelaagdheid van 4 K na te bootsen.
+  De kern rekent die nu zelf (formule 4.12: Δθ₁ − Δθ₂ = 3 + 1 = 4 K bij luchtverwarming); de ruimte staat op 21,5 °C.
+  De uitkomst blijft gelijk. De 21,5 °C is afgeleid uit die 4 K, niet uit het rapport overgenomen.
+
 - f_ig auto-berekening (§4.6) was historische bug — opgelost sessie 2026-05-24.
 - Unknown-pad infiltratie vereist `InfiltrationMethod::UnknownVabiCompat` (NEN 8088-1 Tabel 9/10 + NTA 8800 Tabel 11.13). Norm-strikt pad geeft Φ_I = 177 W.
 

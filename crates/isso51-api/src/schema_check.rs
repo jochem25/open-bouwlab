@@ -26,6 +26,16 @@ static THERMAL: LazyLock<Validator> = LazyLock::new(|| {
         .expect("thermal-import.schema.json compileert")
 });
 
+static VENTILATION: LazyLock<Validator> = LazyLock::new(|| {
+    let schema: Value =
+        serde_json::from_str(include_str!("../../../schemas/v1/ventilatie-import.schema.json"))
+            .expect("ventilatie-import.schema.json is JSON");
+    jsonschema::options()
+        .should_validate_formats(false)
+        .build(&schema)
+        .expect("ventilatie-import.schema.json compileert")
+});
+
 /// `/rooms/3/type` wordt `rooms[3].type`, zoals de beng-import het schrijft.
 fn dotted(pointer: &str) -> String {
     let mut out = String::new();
@@ -45,7 +55,7 @@ fn dotted(pointer: &str) -> String {
     out
 }
 
-fn summarize(errors: Vec<String>) -> Result<(), String> {
+fn summarize(name: &str, errors: Vec<String>) -> Result<(), String> {
     if errors.is_empty() {
         return Ok(());
     }
@@ -54,7 +64,19 @@ fn summarize(errors: Vec<String>) -> Result<(), String> {
     if rest > 0 {
         text.push_str(&format!("; en nog {rest}"));
     }
-    Err(format!("thermal-import klopt niet met het schema: {text}"))
+    Err(format!("{name} klopt niet met het schema: {text}"))
+}
+
+fn schema_errors(schema: &Validator, doc: &Value) -> Vec<String> {
+    schema
+        .iter_errors(doc)
+        .map(|e| format!("{}: {e}", dotted(&e.instance_path.to_string())))
+        .collect()
+}
+
+/// Toets een ventilatie-import-document (ifc-ruimtebalans is de bron van het schema).
+pub fn check_ventilation(doc: &Value) -> Result<(), String> {
+    summarize("ventilatie-import", schema_errors(&VENTILATION, doc))
 }
 
 /// De lijsten in het document en hun definitie in het schema.
@@ -92,15 +114,10 @@ fn without_optional_nulls(doc: &Value) -> Value {
 /// Toets een thermal-import-document en lees het in.
 pub fn parse_thermal(doc: &Value) -> Result<ThermalImport, String> {
     let doc = without_optional_nulls(doc);
-    summarize(
-        THERMAL
-            .iter_errors(&doc)
-            .map(|e| format!("{}: {e}", dotted(&e.instance_path.to_string())))
-            .collect(),
-    )?;
+    summarize("thermal-import", schema_errors(&THERMAL, &doc))?;
     let import: ThermalImport = serde_json::from_value(doc)
         .map_err(|e| format!("thermal-import niet te lezen: {e}"))?;
-    summarize(check_references(&import))?;
+    summarize("thermal-import", check_references(&import))?;
     Ok(import)
 }
 

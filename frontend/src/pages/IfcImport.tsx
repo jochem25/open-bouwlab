@@ -15,6 +15,7 @@ import {
   type AnalyseProgress,
   type IfcAnalyseResponse,
 } from "../lib/ifcAnalyse";
+import { applyIfcVentilation } from "../lib/ifcVentilation";
 import type { FilteredImport } from "../lib/ifcImportFilter";
 import { importThermal, type ThermalImportResult } from "../lib/thermalImport";
 import { useModellerStore } from "../components/modeller/modellerStore";
@@ -56,6 +57,7 @@ export function IfcImport() {
   const existingRoomCount = useProjectStore((s) => s.project.rooms.length);
   const replaceRoomsFromImport = useProjectStore((s) => s.replaceRoomsFromImport);
   const setIfcImport = useProjectStore((s) => s.setIfcImport);
+  const updateIsso53Room = useProjectStore((s) => s.updateIsso53Room);
   const origin = useProjectStore((s) => s.ifcImport);
   const [projectForm, setProjectForm] = useState<IfcProjectForm>(() => ({
     ...EMPTY_PROJECT_FORM,
@@ -174,10 +176,18 @@ export function IfcImport() {
         },
       );
       // Alleen in dit overnamepad: functie uit model, naam, default (wizard blijft ongemoeid).
-      const project = applyRoomFunctions(applied.project, importFile.rooms, loaded.response.rooms_extra);
+      const withFunctions = applyRoomFunctions(applied.project, importFile.rooms, loaded.response.rooms_extra);
+      const ventilation = loaded.response.ventilatie
+        ? applyIfcVentilation(withFunctions, loaded.response.ventilatie)
+        : null;
+      const project = ventilation?.project ?? withFunctions;
       // Alleen de ruimten vervangen: projectgegevens, klimaat, instellingen en
       // serverkoppeling blijven behouden.
       replaceRoomsFromImport(project);
+      // Na het vervangen: dat ruimt de ISSO 53-gegevens van de oude ruimten op.
+      for (const [id, fields] of Object.entries(ventilation?.isso53Rooms ?? {})) {
+        updateIsso53Room(id, fields);
+      }
       setImportedBoundaries(applied.boundaries);
       setImportGeometry(applied.importGeometry);
       // Defaults uit het BEHOUDEN project (niet uit de mapper-defaults).
@@ -208,6 +218,7 @@ export function IfcImport() {
         project_form: loaded.projectForm,
         destinations,
         ...(bengOrigin ? { beng: bengOrigin } : {}),
+        ...(ventilation ? { ventilation: ventilation.summary } : {}),
         design_u_values: Object.fromEntries(
           importResult.construction_catalog
             .filter((e) => (e.design_u_values ?? []).length > 0)
@@ -219,6 +230,8 @@ export function IfcImport() {
             .map((s) => [s.element_id, s.ifc_global_ids]),
         ),
       });
+      const supplyCount = Object.keys(ventilation?.summary.supply ?? {}).length;
+      if (supplyCount > 0) messages.unshift(`ventilatietoevoer van ${supplyCount} ruimten`);
       messages.unshift(`${approvedIds.length} ruimten`);
       addToast(`${messages.join(" en ")} overgenomen uit ${loaded.response.source_filename}`, "success");
       navigate(routeAfterImport(chosen));
@@ -232,6 +245,7 @@ export function IfcImport() {
       setImportedBoundaries,
       setImportGeometry,
       setIfcImport,
+      updateIsso53Room,
       addToast,
       navigate,
     ],

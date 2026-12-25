@@ -6,7 +6,7 @@
 |---|---|---|
 | `POST /import/thermal` | `schemas/v1/thermal-import.schema.json` plus verwijzingen (ruimte, vlak, dubbele id's) | 422 `import_error`, met JSON-pad |
 | `POST /import/beng` | serde, onbekend veld geweigerd (bestond al) | 422 `beng_import_error` |
-| `POST /ifc/analyse`, antwoord van de sidecar | beide controles hierboven op `thermal` en `beng` | 502 `analyse_error`, met JSON-pad |
+| `POST /ifc/analyse`, antwoord van de sidecar | beide controles hierboven op `thermal` en `beng`; `schemas/v1/ventilatie-import.schema.json` op `ventilatie` | 502 `analyse_error`, met JSON-pad |
 
 - Ontbrekend verplicht veld, onbekende keuzewaarde en verkeerd type zijn een fout.
 - `null` in een optioneel veld is hetzelfde als weglaten: de Revit-export schrijft lege velden zo.

@@ -225,6 +225,11 @@ pub struct GroundParameters {
     /// Accounts for seasonal ground temperature variation.
     #[serde(default = "default_fg2")]
     pub fg2: f64,
+
+    /// Geometric factor B' = 2·A_vl/O of the whole building in m (formule 2.29).
+    /// Only used when `u_equivalent` is 0; absent = lower bound 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_prime: Option<f64>,
 }
 
 fn default_vertical_position() -> VerticalPosition {

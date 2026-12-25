@@ -37,6 +37,9 @@ pub mod ns {
     /// Ventilation config on project/building.
     pub const VENTILATION: &str = "isso51::ventilation";
 
+    /// Meldingen bij het inlezen, lijst van teksten op het IfcProject.
+    pub const CALC_WARNINGS: &str = "isso51::calc::warnings";
+
     /// Transmission result per space.
     pub const CALC_TRANSMISSION: &str = "isso51::calc::transmission";
 
@@ -164,6 +167,9 @@ pub struct Isso51GroundParams {
     pub ground_water_factor: f64,
     /// Temperature correction factor f_g2 (dimensionless).
     pub fg2: f64,
+    /// Geometric factor B' of the whole building in m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_prime: Option<f64>,
 }
 
 /// Project metadata stored on the IfcProject entry.

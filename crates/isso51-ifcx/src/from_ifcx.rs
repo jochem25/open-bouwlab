@@ -27,6 +27,13 @@ use crate::namespace::{
 /// - One or more IfcSpace entries with `isso51::room` (room properties)
 /// - Construction elements as children of IfcSpace with `isso51::construction`
 pub fn project_from_ifcx(doc: &IfcxDocument) -> Result<Project> {
+    project_from_ifcx_with_warnings(doc).map(|(project, _)| project)
+}
+
+/// Als [`project_from_ifcx`], met de meldingen over waarden die niet zijn
+/// overgenomen en waarvoor de rekenkern een voorzichtige aanname heeft.
+pub fn project_from_ifcx_with_warnings(doc: &IfcxDocument) -> Result<(Project, Vec<String>)> {
+    let mut warnings = Vec::new();
     // Find the project entry
     let project_entries = doc.find_by_class(ifc_class::PROJECT);
     let project_entry = project_entries
@@ -153,11 +160,11 @@ pub fn project_from_ifcx(doc: &IfcxDocument) -> Result<Project> {
         },
         building: map_building(&building_data, &building_entry.path)?,
         climate: map_conditions(&conditions),
-        ventilation: map_ventilation(&ventilation_data, &ventilation_entry.path)?,
+        ventilation: map_ventilation(&ventilation_data, &ventilation_entry.path, &mut warnings)?,
         rooms,
     };
 
-    Ok(project)
+    Ok((project, warnings))
 }
 
 fn space_to_room(
@@ -235,6 +242,7 @@ fn map_construction(
             u_equivalent: gp.u_equivalent,
             ground_water_factor: gp.ground_water_factor,
             fg2: gp.fg2,
+            b_prime: gp.b_prime,
         });
 
     Ok(ConstructionElement {
@@ -303,15 +311,24 @@ fn map_conditions(data: &Isso51Conditions) -> DesignConditions {
     dc
 }
 
-fn map_ventilation(data: &Isso51Ventilation, path: &str) -> Result<VentilationConfig> {
+fn map_ventilation(
+    data: &Isso51Ventilation,
+    path: &str,
+    warnings: &mut Vec<String>,
+) -> Result<VentilationConfig> {
+    // Onbekend is hier geen fout: de kern kent "type onbekend" en rekent dan met
+    // de laagste toevoertemperatuur. Het mag alleen niet stil gebeuren.
+    let frost_protection =
+        parse_enum_opt(path, "ventilation.frost_protection", data.frost_protection.as_deref())
+            .unwrap_or_else(|e| {
+                warnings.push(format!("{e}. Gerekend met onbekende vorstbeveiliging."));
+                None
+            });
     Ok(VentilationConfig {
         system_type: parse_enum(path, "ventilation.system_type", &data.system_type)?,
         has_heat_recovery: data.has_heat_recovery,
         heat_recovery_efficiency: data.heat_recovery_efficiency,
-        frost_protection: data
-            .frost_protection
-            .as_ref()
-            .and_then(|name| serde_json::from_value(name.as_str().into()).ok()),
+        frost_protection,
         supply_temperature: None,
         has_preheating: false,
         preheating_temperature: None,

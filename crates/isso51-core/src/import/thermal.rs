@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::sfb::build_sfb_name;
+use super::footprint::ground_footprint;
 use crate::model::{
     BoundaryType, Building, BuildingType, ConstructionElement, DesignConditions, GroundParameters,
     HeatingSystem, InfiltrationMethod, MaterialType, Project, ProjectInfo, Room, RoomFunction,
@@ -543,6 +544,19 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     let mut warnings: Vec<String> = Vec::new();
     let mut rooms_without_function: Vec<String> = Vec::new();
 
+    // B' geldt voor de hele woning (ISSO 51 par. 2.5.5) of het hele gebouw (ISSO 53
+    // par. 4.6). Het model zegt niet welke ruimte bij welke woning hoort.
+    let ground_b_prime = ground_footprint(&input).map(|f| {
+        warnings.push(format!(
+            "Vloer op de grond: B' = {:.2} m, uit de ruimtecontouren (vloer {:.1} m², buitenrand {:.1} m). \
+             Bevat het model meer woningen, dan rekent ISSO 51 dit per woning",
+            f.b_prime(),
+            f.area_m2,
+            f.perimeter_m,
+        ));
+        f.b_prime()
+    });
+
     // Build lookup: room_id → ThermalRoom
     let room_map: HashMap<&str, &ThermalRoom> =
         input.rooms.iter().map(|r| (r.id.as_str(), r)).collect();
@@ -918,6 +932,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                         u_equivalent: 0.0,
                         ground_water_factor: 1.0,
                         fg2: 1.0,
+                        b_prime: ground_b_prime,
                     })
                 } else {
                     None

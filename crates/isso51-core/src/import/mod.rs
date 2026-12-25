@@ -2,6 +2,7 @@
 //!
 //! Supports importing from Revit thermal exports (via PyRevit ThermalExport).
 
+pub mod footprint;
 pub mod sfb;
 pub mod thermal;
 

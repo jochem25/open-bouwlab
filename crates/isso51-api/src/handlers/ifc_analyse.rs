@@ -47,10 +47,15 @@ const SIDECAR_BUSY_CODE: &str = "BEZET";
 /// Multipart-veld met de gevraagde uitvoer (sidecar: `uitvoer`).
 const UITVOER_FIELD: &str = "uitvoer";
 
-/// Enige toegestane niet-default uitvoer: thermal plus beng-import v1 en het
-/// BENG-schilmodel (`beng`, `beng_ifc` in de respons). Zonder veld vraagt de
-/// sidecar alleen thermal.
+/// Toegestane niet-default uitvoer. `beng` geeft beng-import v1 en het
+/// BENG-schilmodel (`beng`, `beng_ifc`), `ventilatie` geeft ventilatie-import v1.
+/// Zonder veld vraagt de sidecar alleen thermal.
 const UITVOER_THERMAL_BENG: &str = "thermal,beng";
+const UITVOER_THERMAL_VENTILATIE: &str = "thermal,ventilatie";
+const UITVOER_ALLES: &str = "thermal,beng,ventilatie";
+
+/// Naam van de ventilatie-uitvoer: in `uitvoer` en als veld in de respons.
+const VENTILATIE: &str = "ventilatie";
 
 /// Multipart-veld met de projectwaarden (JSON, zie [`ProjectContext`]).
 const PROJECT_FIELD: &str = "project";
@@ -319,12 +324,12 @@ pub async fn analyse_ifc(
 }
 
 /// Lees het optionele `uitvoer`-veld. Leeg of `thermal` = default (niets
-/// doorsturen); een set met `beng` (komma of spatie, met of zonder `thermal`)
-/// wordt [`UITVOER_THERMAL_BENG`]. Al het andere is een 400: wij sturen alleen
+/// doorsturen); `beng` en `ventilatie` (komma of spatie, met of zonder
+/// `thermal`) geven een van de vaste sets hierboven. Al het andere is een 400: wij sturen alleen
 /// bekende waarden door.
 fn parse_uitvoer(raw: Option<&str>) -> Result<Option<&'static str>, String> {
     let Some(raw) = raw else { return Ok(None) };
-    let mut beng = false;
+    let (mut beng, mut ventilatie) = (false, false);
     for deel in raw
         .split(|c: char| c == ',' || c.is_whitespace())
         .filter(|d| !d.is_empty())
@@ -332,15 +337,21 @@ fn parse_uitvoer(raw: Option<&str>) -> Result<Option<&'static str>, String> {
         match deel.to_ascii_lowercase().as_str() {
             "thermal" => {}
             "beng" => beng = true,
+            VENTILATIE => ventilatie = true,
             _ => {
                 return Err(format!(
-                    "uitvoer kent alleen thermal en beng, kreeg '{}'",
+                    "uitvoer kent alleen thermal, beng en ventilatie, kreeg '{}'",
                     truncate_chars(deel, MAX_SOURCE_FILENAME_CHARS)
                 ))
             }
         }
     }
-    Ok(beng.then_some(UITVOER_THERMAL_BENG))
+    Ok(match (beng, ventilatie) {
+        (false, false) => None,
+        (true, false) => Some(UITVOER_THERMAL_BENG),
+        (false, true) => Some(UITVOER_THERMAL_VENTILATIE),
+        (true, true) => Some(UITVOER_ALLES),
+    })
 }
 
 fn too_large(len: usize) -> Response {
@@ -397,7 +408,7 @@ fn truncate_chars(s: &str, max: usize) -> String {
 /// Er worden bewust GEEN extra multipart-velden meegestuurd (`profile`,
 /// `surfaces_ifc`, `exported_at`): de sidecar hanteert dan zijn eigen
 /// defaults (profiel `kba`, geen vlakken-IFC). Uitzonderingen: `uitvoer`, alleen
-/// als de client BENG vraagt (zie [`parse_uitvoer`]), en `project`, de
+/// als de client BENG of ventilatie vraagt (zie [`parse_uitvoer`]), en `project`, de
 /// projectwaarden (zie [`ProjectContext`]). Bevestigt de sidecar die niet, dan is
 /// dat een 502 en geen uitkomst zonder die waarden.
 ///
@@ -574,6 +585,9 @@ fn check_documents(map: &Map<String, Value>) -> Result<(), String> {
     if let Some(beng) = map.get("beng").filter(|v| !v.is_null()) {
         openaec_project_shared::beng_import::import_beng(beng)
             .map_err(|e| format!("beng-import: {e}"))?;
+    }
+    if let Some(ventilatie) = map.get(VENTILATIE).filter(|v| !v.is_null()) {
+        crate::schema_check::check_ventilation(ventilatie)?;
     }
     Ok(())
 }
@@ -930,6 +944,26 @@ mod tests {
         assert!(v["detail"].as_str().unwrap().contains("beng-import"), "{v}");
     }
 
+    #[tokio::test]
+    async fn ventilatie_wordt_tegen_het_schema_getoetst() {
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/ventilatie-import-v1.json"
+        ))
+        .unwrap();
+        let base = sidecar_with(StatusCode::OK, json!({"ventilatie": doc}), None).await;
+        let (status, v) = call(&base, TEST_TIMEOUT).await;
+        assert_eq!(status, StatusCode::OK, "{v}");
+        assert_eq!(v["ventilatie"], doc);
+
+        doc["ruimten"][0]["qv_toevoer_dm3s"] = json!("21");
+        let base = sidecar_with(StatusCode::OK, json!({"ventilatie": doc}), None).await;
+        let (status, v) = call(&base, TEST_TIMEOUT).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        let detail = v["detail"].as_str().unwrap();
+        assert!(detail.contains("ventilatie-import"), "{detail}");
+        assert!(detail.contains("ruimten[0].qv_toevoer_dm3s"), "{detail}");
+    }
+
     #[test]
     fn parse_project_is_een_gesloten_lijst() {
         assert_eq!(parse_project(None), Ok(None));
@@ -948,7 +982,9 @@ mod tests {
     }
 
     #[test]
-    fn parse_uitvoer_kent_alleen_thermal_en_beng() {
+    fn parse_uitvoer_is_een_gesloten_lijst() {
+        assert_eq!(parse_uitvoer(Some("ventilatie")), Ok(Some(UITVOER_THERMAL_VENTILATIE)));
+        assert_eq!(parse_uitvoer(Some("ventilatie,beng,thermal")), Ok(Some(UITVOER_ALLES)));
         assert_eq!(parse_uitvoer(None), Ok(None));
         assert_eq!(parse_uitvoer(Some("")), Ok(None));
         assert_eq!(parse_uitvoer(Some("thermal")), Ok(None));

@@ -11,8 +11,8 @@ pub const THETA_ME: f64 = 10.5;
 ///
 /// Is `ground_params.u_equivalent` groter dan 0, dan gelden de opgegeven
 /// waarden. Ontbreekt hij (0 of geen `ground_params`), dan rekent de kern zelf:
-/// - vloer: formule 2.29 met z = 0 en B' = 2. De omtrek van de woning zit niet
-///   in het model; de ondergrens van B' geeft de hoogste U_equiv;
+/// - vloer: formule 2.29 met z = 0 en `b_prime`. Is die er niet, dan B' = 2: de
+///   ondergrens geeft de hoogste U_equiv;
 /// - wand: U_equiv = U_k + ΔU_TB, want de diepte z is niet bekend;
 /// - f_ig volgens formule 2.27 (wand) of 2.28 (vloer), 0 bij een verwarmd vlak.
 ///
@@ -42,8 +42,12 @@ pub fn h_t_ground_element(
     let (u_equivalent, delta) = if is_wall {
         (u_k, 0.0)
     } else {
-        // A = O geeft B' = 2·A/O = B_PRIME_MIN.
-        let u_e = u_equivalent_ground_floor(1.0, 2.0 / B_PRIME_MIN, u_k).unwrap_or(u_k);
+        let b_prime = given
+            .and_then(|gp| gp.b_prime)
+            .filter(|b| b.is_finite() && *b > 0.0)
+            .unwrap_or(B_PRIME_MIN);
+        // A = 1 en O = 2/B' geven B' = 2·A/O; begrensd op 2 tot en met 50.
+        let u_e = u_equivalent_ground_floor(1.0, 2.0 / b_prime, u_k).unwrap_or(u_k);
         (u_e, delta_2)
     };
     let f_ig = ((theta_i + delta - THETA_ME) / denom).max(0.0);
@@ -144,6 +148,21 @@ mod tests {
             let h = h_t_ground_element(&e, 20.0, -10.0, -1.0);
             assert!((h - expected).abs() < 0.01, "{h} != {expected}");
         }
+    }
+
+    /// ISSO 53 par. 6: B' 12,07 en U_k 0,31 geven U_equiv 0,177.
+    #[test]
+    fn floor_uses_the_b_prime_of_the_building() {
+        let h = |b_prime: serde_json::Value| {
+            let e = element(json!({ "u_value": 0.21, "ground_params":
+                { "u_equivalent": 0.0, "b_prime": b_prime } }));
+            h_t_ground_element(&e, 20.0, -10.0, -1.0)
+        };
+        let expected = 1.45 * 18.65 * 0.1774 * 8.5 / 30.0;
+        assert!((h(json!(12.07)) - expected).abs() < 0.01, "{}", h(json!(12.07)));
+        assert_eq!(h(json!(0.0)), h(json!(null)));
+        assert_eq!(h(json!(1.0)), h(json!(2.0)));
+        assert!(h(json!(12.07)) < h(json!(2.0)));
     }
 
     #[test]
