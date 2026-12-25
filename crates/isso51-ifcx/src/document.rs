@@ -6,7 +6,9 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+
+use crate::error::{IfcxError, Result};
 
 /// Top-level IFCX document.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -14,7 +16,7 @@ pub struct IfcxDocument {
     pub header: IfcxHeader,
     pub imports: Vec<IfcxImport>,
     #[serde(default)]
-    pub schemas: HashMap<String, serde_json::Value>,
+    pub schemas: BTreeMap<String, serde_json::Value>,
     pub data: Vec<IfcxDataEntry>,
 }
 
@@ -38,17 +40,19 @@ pub struct IfcxImport {
 /// A single data entry in the IFCX flat list.
 ///
 /// Each entry is identified by a unique `path` (typically a UUID).
-/// `children` maps named slots to other entry paths.
+/// `children` maps named slots to other entry paths. De maps zijn `BTreeMap`s:
+/// de volgorde (en dus de nummering van constructies bij inlezen) is stabiel
+/// over runs (review D-16).
 /// `attributes` holds namespaced data (e.g. `bsi::ifc::class`, `isso51::calc::result`).
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct IfcxDataEntry {
     pub path: String,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub children: HashMap<String, String>,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub inherits: HashMap<String, String>,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub attributes: HashMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub children: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inherits: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attributes: BTreeMap<String, serde_json::Value>,
 }
 
 // ---------------------------------------------------------------------------
@@ -100,7 +104,7 @@ impl IfcxDocument {
                         .to_string(),
                 },
             ],
-            schemas: HashMap::new(),
+            schemas: BTreeMap::new(),
             data: Vec::new(),
         }
     }
@@ -130,9 +134,9 @@ impl IfcxDataEntry {
     pub fn new(path: &str) -> Self {
         Self {
             path: path.to_string(),
-            children: HashMap::new(),
-            inherits: HashMap::new(),
-            attributes: HashMap::new(),
+            children: BTreeMap::new(),
+            inherits: BTreeMap::new(),
+            attributes: BTreeMap::new(),
         }
     }
 
@@ -141,6 +145,21 @@ impl IfcxDataEntry {
         self.attributes
             .get(key)
             .and_then(|v| serde_json::from_value(v.clone()).ok())
+    }
+
+    /// Als [`get_attr`](Self::get_attr), maar een aanwezig en onleesbaar
+    /// attribuut is een fout in plaats van "ontbreekt".
+    pub fn try_attr<T: serde::de::DeserializeOwned>(&self, key: &'static str) -> Result<Option<T>> {
+        self.attributes
+            .get(key)
+            .map(|v| {
+                serde_json::from_value(v.clone()).map_err(|e| IfcxError::InvalidAttribute {
+                    path: self.path.clone(),
+                    key,
+                    detail: e.to_string(),
+                })
+            })
+            .transpose()
     }
 
     /// Set a typed attribute value.
@@ -171,22 +190,26 @@ impl IfcxDataEntry {
 
 /// Compose multiple IFCX documents into a single flat entry list.
 ///
-/// Later entries override earlier ones (layer composition).
+/// Later entries override earlier ones (layer composition). De uitvoer staat in
+/// volgorde van eerste voorkomen, dus gelijk bij elke run.
 /// This is the Rust equivalent of the TypeScript `composeIfcxDocuments()`.
 pub fn compose(docs: &[&IfcxDocument]) -> Vec<IfcxDataEntry> {
-    let mut merged: HashMap<String, IfcxDataEntry> = HashMap::new();
+    let mut merged: Vec<IfcxDataEntry> = Vec::new();
+    let mut index_by_path: HashMap<&str, usize> = HashMap::new();
 
     for doc in docs {
         for entry in &doc.data {
-            if let Some(existing) = merged.get_mut(&entry.path) {
+            if let Some(&i) = index_by_path.get(entry.path.as_str()) {
+                let existing = &mut merged[i];
                 existing.children.extend(entry.children.clone());
                 existing.inherits.extend(entry.inherits.clone());
                 existing.attributes.extend(entry.attributes.clone());
             } else {
-                merged.insert(entry.path.clone(), entry.clone());
+                index_by_path.insert(entry.path.as_str(), merged.len());
+                merged.push(entry.clone());
             }
         }
     }
 
-    merged.into_values().collect()
+    merged
 }

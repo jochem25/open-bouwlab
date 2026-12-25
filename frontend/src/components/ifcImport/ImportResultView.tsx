@@ -23,7 +23,8 @@ import {
   roomVolume,
   totalFloorArea,
 } from "../../lib/ifcImportView";
-import type { ThermalImportResult, ThermalRoom } from "../../lib/thermalImport";
+import { catalogDesignUDifferences, catalogEntryUValue, designUText } from "../../lib/designU";
+import type { CatalogEntry, ThermalImportResult, ThermalRoom } from "../../lib/thermalImport";
 import { qcCodeText } from "../../lib/qcCodeTexts";
 import { openingTypeLabel } from "../../lib/thermalImport";
 import { Card } from "../ui/Card";
@@ -51,6 +52,28 @@ const VERDICT_LABEL: Record<string, string> = {
 
 const ENVELOPE_HINT =
   "Som van het bruto oppervlak van alle vlakken naar buiten, grond, water en onverwarmde ruimten.";
+
+/** Melding bij opbouwen waarvan de berekende U meer dan 10 % van het model afwijkt. */
+function DesignUNote({ catalog }: { catalog: CatalogEntry[] }) {
+  const differences = catalogDesignUDifferences(catalog);
+  if (differences.length === 0) return null;
+  return (
+    <div
+      className="mb-3 rounded-md border border-amber-500 px-3 py-2 text-sm text-on-surface-secondary"
+      data-testid="design-u-note"
+    >
+      <p className="font-medium text-amber-500">
+        Berekende U wijkt meer dan 10 % af van de ontwerp-U in het model. De berekening gebruikt de
+        berekende U.
+      </p>
+      <ul className="mt-1 list-disc pl-5 text-xs">
+        {differences.map((d, i) => (
+          <li key={i}>{designUText(d)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 interface Props {
   response: IfcAnalyseResponse;
@@ -333,11 +356,14 @@ export function ImportResultView({
       </div>
 
       <Card title="Constructies">
+        <DesignUNote catalog={importResult.construction_catalog} />
         <table className="w-full text-left text-sm" data-testid="constructions-table">
           <thead className="text-xs text-on-surface-muted">
             <tr>
               <th className="py-1 pr-3">Beschrijving</th>
               <th className="pr-3">Lagen</th>
+              <th className="pr-3 text-right">U uit lagen</th>
+              <th className="pr-3 text-right">Ontwerp-U model</th>
               <th className="pr-3 text-right">Vlakken</th>
               <th className="text-right">m²</th>
             </tr>
@@ -350,6 +376,10 @@ export function ImportResultView({
                   {e.layers.length === 0
                     ? "-"
                     : e.layers.map((l) => `${l.material} ${fmt(l.thickness_mm, 0)} mm`).join(", ")}
+                </td>
+                <td className="pr-3 text-right">{fmt(catalogEntryUValue(e) ?? undefined, 3)}</td>
+                <td className="pr-3 text-right">
+                  {(e.design_u_values ?? []).map((d) => fmt(d.u_value, 3)).join(" / ") || "-"}
                 </td>
                 <td className="pr-3 text-right">{e.surface_count}</td>
                 <td className="text-right">{fmt(e.total_area_m2)}</td>

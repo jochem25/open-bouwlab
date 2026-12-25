@@ -4,6 +4,7 @@
 //! the multi-table joins needed to extract project, building, climate, ventilation,
 //! and room data.
 
+use crate::calc::ground::u_equivalent_ground_floor;
 use crate::error::{Isso51Error, Result};
 use crate::model::*;
 use crate::model::enums::*;
@@ -774,73 +775,6 @@ pub fn map_constructions_per_room_with_warnings(
 // Grondparameters (ISSO 51:2023 §2.5.5, formule 4.18)
 // ---------------------------------------------------------------------------
 
-/// Ondergrens voor de equivalente warmtedoorgangscoëfficiënt U_e,k.
-/// ISSO 53 §4.6 — `U_equiv,k ≥ 0,1 W/(m²·K)` (zelfde grondmodel als
-/// ISSO 51:2023 Figuur 4.2).
-const U_EQUIV_MIN: f64 = 0.1;
-
-/// Clamp-grenzen voor de geometrische hulpwaarde B' = 2·A/O.
-/// ISSO 53 §4.6: `2 ≤ B' ≤ 50`.
-const B_PRIME_MIN: f64 = 2.0;
-const B_PRIME_MAX: f64 = 50.0;
-
-/// Equivalente U-waarde U_e voor een grondvloer op maaiveld (z = 0).
-///
-/// Norm-vorm van ISSO 53 formule 4.24 / tabel 4.3 (vloer-parameterset),
-/// PDF p.44 — visueel geverifieerd (PM-verificatie 2026-06-10):
-///
-/// ```text
-/// U_e = a / ( b + (c₁ + B')^n₁ + (c₂ + z)^n₂ + (c₃ + U_k)^n₃ ) + d
-/// ```
-///
-/// Zelfde implementatie als `crates/isso53-core/src/calc/ground.rs`
-/// (`calculate_u_equivalent`); ISSO 51 en ISSO 53 delen hetzelfde grondmodel
-/// (`H_T,ig = 1,45 × …`, formule 4.18 resp. 4.21 / Figuur 4.2,
-/// [`crate::formulas::ISSO_51_2023_FIGUUR4_2`]). Norm-ijkpunten (zie tests):
-/// schilvoorbeeld ISSO 53 p.59 (B' = 14,29, U_k = 0,36954 → 0,181) en
-/// detailvoorbeeld p.65 (B' = 12,07, U_k = 0,31 → 0,177).
-///
-/// `z = 0` omdat de geparste Vabi-structuren geen vloerdiepte onder maaiveld
-/// bevatten; voor een reguliere grondvloer is dat de norm-aanname. De z-term
-/// reduceert dan tot de constante `c₂^n₂`.
-///
-/// # Arguments
-/// * `area` — vloeroppervlak A in m²
-/// * `perimeter` — omtrek O in m
-/// * `u_construction` — U_k inclusief ΔU_TB in W/(m²·K)
-///
-/// # Returns
-/// `Some(U_e)` (geclampt op minimaal 0,1), of `None` bij ongeldige invoer.
-fn u_equivalent_ground_floor(area: f64, perimeter: f64, u_construction: f64) -> Option<f64> {
-    if area <= 0.0 || perimeter <= 0.0 || u_construction <= 0.0 {
-        return None;
-    }
-
-    let b_prime = (2.0 * area / perimeter).clamp(B_PRIME_MIN, B_PRIME_MAX);
-
-    // Vloer-parameterset (ISSO 53 tabel 4.3, PDF p.44) — letterlijk.
-    const A: f64 = 0.9671;
-    const B: f64 = -7.455;
-    const C1: f64 = 10.76;
-    const N1: f64 = 0.5532;
-    const C2: f64 = 9.773;
-    const N2: f64 = 0.6027;
-    const C3: f64 = 0.0265;
-    const N3: f64 = -0.9296;
-    const D: f64 = -0.0203;
-
-    // Norm-vorm 4.24 met z = 0: noemer b + (c₁+B')^n₁ + c₂^n₂ + (c₃+U_k)^n₃.
-    let denom =
-        B + (C1 + b_prime).powf(N1) + C2.powf(N2) + (C3 + u_construction).powf(N3);
-    if denom <= 1e-9 {
-        // Buiten het geldigheidsdomein (alleen bij fysisch onzinnige invoer);
-        // voor de import-context: geen U_e bepaalbaar → caller-fallback U_k.
-        return None;
-    }
-
-    Some((A / denom + D).max(U_EQUIV_MIN))
-}
-
 /// Leid [`GroundParameters`] af voor een grondvlak uit de beschikbare
 /// Vabi-data (vloerafmetingen, U_k, winter-grondtemperatuur).
 ///
@@ -1321,8 +1255,9 @@ mod tests {
     //! gitignored referentiebestanden ontbreken).
 
     use super::*;
+    use crate::calc::ground::h_t_ground_element;
     use crate::calc::transmission::{
-        h_t_adjacent_room_element, h_t_ground_element, h_t_unheated_element,
+        h_t_adjacent_room_element, h_t_unheated_element,
     };
     use rusqlite::params;
 
@@ -1670,7 +1605,7 @@ mod tests {
 
         // De kern-formule 4.18 levert nu daadwerkelijk warmteverlies:
         // 1.45 × 1.0 × 50 × 0.5333 × 0.2662 ≈ 10.29 W/K.
-        let h = h_t_ground_element(floor);
+        let h = h_t_ground_element(floor, 20.0, -10.0, 0.0);
         assert!(h > 0.0, "grondvloer mag geen stil 0 W meer zijn");
         assert!(
             (h - 10.29).abs() < 0.3,
@@ -1700,7 +1635,7 @@ mod tests {
             "U_e = {}, verwacht U_k-fallback {u_k}",
             gp.u_equivalent
         );
-        assert!(h_t_ground_element(wall) > 0.0);
+        assert!(h_t_ground_element(wall, 20.0, -10.0, 0.0) > 0.0);
         assert!(
             warnings.iter().any(|w| w.contains("Grondwand")),
             "fallback moet een warning geven: {warnings:?}"
@@ -1723,7 +1658,7 @@ mod tests {
 
         assert_eq!(floor.boundary_type, BoundaryType::Ground);
         assert!(floor.ground_params.is_some());
-        assert!(h_t_ground_element(floor) > 0.0);
+        assert!(h_t_ground_element(floor, 20.0, -10.0, 0.0) > 0.0);
     }
 
     // ------------------------------------------------------------------

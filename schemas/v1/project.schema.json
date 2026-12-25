@@ -597,7 +597,7 @@
           "type": "number"
         },
         "u_equivalent": {
-          "description": "Equivalent U-value for the ground element U_e,k in W/(m²·K).",
+          "description": "Equivalent U-value for the ground element U_e,k in W/(m²·K). 0 = not given: the core derives U_e,k and f_ig itself (`calc::ground`).",
           "format": "double",
           "type": "number"
         }

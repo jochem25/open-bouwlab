@@ -66,6 +66,32 @@
           "enum": ["heated", "unheated", "outside", "ground", "water"],
           "description": "Thermal zone type. 'outside', 'ground', 'water' are pseudo-rooms."
         },
+        "function": {
+          "type": ["string", "null"],
+          "description": "Optional: room function term from the model (Bbl/pset, e.g. toiletruimte). Mapped to RoomFunction for heated rooms; unknown terms fall back to living_room with a warning."
+        },
+        "function_source": {
+          "type": ["string", "null"],
+          "description": "Optional: where `function` came from (pset/property)."
+        },
+        "design_temperature_c": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "maximum": 50,
+          "description": "Optional: indoor design temperature from the model in degrees Celsius. Takes precedence over the default of `function` for heated rooms."
+        },
+        "design_temperature_source": {
+          "type": ["string", "null"],
+          "description": "Optional: where `design_temperature_c` came from (pset/property)."
+        },
+        "zone": {
+          "type": "string",
+          "description": "Optional: zone name (Revit export); becomes a zone in the project."
+        },
+        "thermal_requirements": {
+          "type": "object",
+          "description": "Optional: Pset_SpaceThermalRequirements as found in the IFC. Informative."
+        },
         "level": {
           "type": "string",
           "description": "Revit level name"
@@ -149,6 +175,21 @@
           "type": "string",
           "pattern": "^p-[0-9a-f]{16}$",
           "description": "v1.2: room-pair id ('p-' + 16 hex, e.g. sha256 of the two sorted room ids). Constructions measured from BOTH sides carry the same pair_id, each with room_a = its own room. A construction with pair_id belongs to room_a only and is NOT mirrored to room_b (room_b stays the neighbour for its temperature); openings are delivered per side. Without pair_id the v1.1 rule applies (deliver once, receiver mirrors). Only honoured when version is 1.2."
+        },
+        "ifc_global_id": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z_$]{22}$",
+          "description": "Optional (24-12-2026): GlobalId of the IFC element this item was derived from, for traceability into the result."
+        },
+        "design_u_value": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10,
+          "description": "Optional (24-12-2026): design U-value in W/(m²·K) stated by the model for the whole assembly. NOT used in the calculation: the receiver calculates U from `layers` and reports a difference of more than 10 %."
+        },
+        "design_u_source": {
+          "type": "string",
+          "description": "Optional: property `design_u_value` was read from, e.g. KBA_Bouwfysica.u_w_m2k or Pset_WallCommon.ThermalTransmittance."
         }
       }
     },
@@ -212,6 +253,23 @@
           "type": "number",
           "minimum": 0,
           "description": "U-value in W/(m²·K) if known (e.g. curtain walls)"
+        },
+        "g_value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional (24-12-2026): total solar energy transmittance g of the glazing, from Pset_DoorWindowGlazingType.SolarHeatGainTransmittance. Omitted when the IFC does not carry it."
+        },
+        "frame_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Optional (24-12-2026): measured frame fraction F_fr = 1 - A_gl/A_w (NTA 8800 7.6.6.2 method A, A_gl per K.2.1). Omitted when no glazing could be measured."
+        },
+        "ifc_global_id": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z_$]{22}$",
+          "description": "Optional (24-12-2026): GlobalId of the IFC element this item was derived from, for traceability into the result."
         },
         "revit_element_id": {
           "type": "integer"

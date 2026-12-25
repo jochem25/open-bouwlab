@@ -34,6 +34,24 @@
 - [ ] Interne winst industrie en overig: 3,5 W/m² is een projectwaarde, geen normwaarde
 - [ ] Stubtabellen bijlage F, G, H, I en L dragen een normbron die niet klopt (geen rekeneffect)
 - [ ] Reviewpunten middel/laag: A2-04/06/07, A3-02, A5-05/07, A6-03/04/07, A7-02/05, C-opslag-06/07/08/10-13, C-veiligheid-01, C-rekenlibs-06, C-rc-6
+## IFC-keten na review D (2026-12-24, branch `feat/obl-ifc`, O-2026-12-24-06)
+- [x] Stap 1-6: matcher, enum-parsers, projectwaarden, BENG-vloer, ruimtefunctie, U/g/kozijnfractie
+- [x] Uitrolvolgorde: eerst ifc-ruimtebalans (projectwaarden, `project_context`, `maaiveld_tov_peil_m`), dan deze repo (25-12, O-2026-12-25-01)
+- [ ] Contractwijziging `schemas/v1/thermal-import.schema.json`: na merge de main-commit in de pin van ifc-ruimtebalans zetten
+- [ ] IFCX-roundtrip verliest nog velden (review H-2, D-17)
+- [ ] Wizard: ruimte van onverwarmd naar verwarmd omzetten laat de functie op berging (15 °C) staan
+- [ ] Formulier projectwaarden visueel controleren in de draaiende app (alleen SSR-test en productiebuild gedaan)
+- [x] Schemacontrole op `/import/thermal` en het sidecar-antwoord; ontwerp-U met 10 %-melding; IFC-GlobalId per element
+- [x] Ventilatie uit IFC, stap 14: ventilatie-import v1 in ifc-ruimtebalans (bron van het schema)
+- [ ] Ventilatie uit IFC, stap 16: `/import/ventilatie` en de proxy (`uitvoer=ventilatie` wordt nu geweigerd); daarna 18-20. Stap 15 en 17 lopen elders
+- [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
+- [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep- en toepassing-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
+- [ ] ISSO 53 bij IFC-import (G-8): gebruiksfunctie, personen en debiet per ruimte uit ventilatie-import v1 overnemen. De ISSO 53-kern en normkeuze bestaan; afstemmen met `feat/obl-herstel`
+- [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
+- [ ] Omtrek van de woning (en grondwaterstand) invoeren, zodat B' niet op de ondergrens 2 staat
+- [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
+- [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)
+- [x] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge (25-12)
 
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)

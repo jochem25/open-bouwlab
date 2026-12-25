@@ -157,6 +157,7 @@ describe("analyseIfc", () => {
     FakeXhr.last.respond(200, ok);
     await p2;
     expect(form2.has("uitvoer")).toBe(false);
+    expect(form2.has("project")).toBe(false);
   });
 
   it("mapt een 503 naar de nette melding", async () => {

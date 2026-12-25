@@ -11,7 +11,7 @@ use axum::extract::{Multipart, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::auth::AuthClaims;
@@ -52,6 +52,12 @@ const UITVOER_FIELD: &str = "uitvoer";
 /// sidecar alleen thermal.
 const UITVOER_THERMAL_BENG: &str = "thermal,beng";
 
+/// Multipart-veld met de projectwaarden (JSON, zie [`ProjectContext`]).
+const PROJECT_FIELD: &str = "project";
+
+/// Maximale omvang van het projectveld (bytes); gelijk aan de sidecar.
+const MAX_PROJECT_BYTES: usize = 64 * 1024;
+
 /// Fallback-bestandsnaam als de client er geen meestuurt.
 const DEFAULT_CLIENT_FILENAME: &str = "upload.ifc";
 
@@ -59,6 +65,107 @@ const DEFAULT_CLIENT_FILENAME: &str = "upload.ifc";
 struct ErrorBody {
     error: String,
     detail: String,
+}
+
+/// Projectwaarden die met de analyse mee mogen: een gesloten lijst. Een
+/// onbekend veld is een fout, zodat niemand via deze weg toleranties of paden
+/// van de engine verzet. De grenzen van de waarden toetst de sidecar.
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectContext {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    maaiveld_m: Option<f64>,
+    /// Maaiveld ten opzichte van peil; de engine weigert hem naast `maaiveld_m`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    maaiveld_tov_peil_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vloer_op_maaiveld: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    true_north_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    rekenzones: Vec<ProjectZone>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    constructies: Vec<ProjectConstructie>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    kozijnen: Vec<ProjectKozijn>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectZone {
+    id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    naam: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ruimten: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rest: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gebruiksfunctie: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectConstructie {
+    patroon: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rc: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    u: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectKozijn {
+    patroon: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    soort: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    u_w: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ggl: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    frame_fraction: Option<f64>,
+}
+
+/// Lees het optionele projectveld: genormaliseerde JSON, of `None` als er geen
+/// enkele waarde in staat.
+fn parse_project(raw: Option<&str>) -> Result<Option<String>, String> {
+    let Some(raw) = raw.map(str::trim).filter(|r| !r.is_empty()) else {
+        return Ok(None);
+    };
+    if raw.len() > MAX_PROJECT_BYTES {
+        return Err("projectwaarden zijn te groot".to_string());
+    }
+    // serde leest een struct ook uit een lijst (velden op volgorde); dat is hier
+    // altijd een vergissing.
+    if !raw.starts_with('{') {
+        return Err("projectwaarden ongeldig: geen object".to_string());
+    }
+    let context: ProjectContext = serde_json::from_str(raw)
+        .map_err(|e| truncate_chars(&format!("projectwaarden ongeldig: {e}"), MAX_DETAIL_CHARS))?;
+    let json = serde_json::to_string(&context).map_err(|e| e.to_string())?;
+    Ok((json != "{}").then_some(json))
+}
+
+/// Heeft de sidecar alle meegestuurde projectwaarden gebruikt?
+///
+/// Een oudere sidecar kent het veld niet en slaat het stil over; de uitkomst
+/// zou dan zonder maaiveld en Rc zijn terwijl de gebruiker die invulde.
+fn project_applied(sent: &str, body: &Map<String, Value>) -> bool {
+    let Ok(Value::Object(sent)) = serde_json::from_str::<Value>(sent) else {
+        return false;
+    };
+    let Some(applied) = body
+        .get("project_context")
+        .and_then(|c| c.get("applied"))
+        .and_then(Value::as_array)
+    else {
+        return false;
+    };
+    sent.keys().all(|k| applied.iter().any(|a| a == k))
 }
 
 fn error_response(status: StatusCode, error: &str, detail: impl Into<String>) -> Response {
@@ -129,6 +236,7 @@ pub async fn analyse_ifc(
 
     let mut file_data: Option<(String, bytes::Bytes)> = None;
     let mut uitvoer_raw: Option<String> = None;
+    let mut project_raw: Option<String> = None;
     loop {
         let field = match multipart.next_field().await {
             Ok(Some(f)) => f,
@@ -150,6 +258,10 @@ pub async fn analyse_ifc(
                 Ok(t) => uitvoer_raw = Some(t),
                 Err(e) => return upload_error(&e),
             },
+            Some(PROJECT_FIELD) => match field.text().await {
+                Ok(t) => project_raw = Some(t),
+                Err(e) => return upload_error(&e),
+            },
             _ => continue,
         }
     }
@@ -158,6 +270,13 @@ pub async fn analyse_ifc(
         Ok(u) => u,
         Err(detail) => {
             return error_response(StatusCode::BAD_REQUEST, "invalid_uitvoer", detail)
+        }
+    };
+
+    let project = match parse_project(project_raw.as_deref()) {
+        Ok(p) => p,
+        Err(detail) => {
+            return error_response(StatusCode::BAD_REQUEST, "invalid_project", detail)
         }
     };
 
@@ -194,6 +313,7 @@ pub async fn analyse_ifc(
         data,
         state.ifc_analyse_token.as_deref(),
         uitvoer,
+        project.as_deref(),
     )
     .await
 }
@@ -276,8 +396,10 @@ fn truncate_chars(s: &str, max: usize) -> String {
 ///
 /// Er worden bewust GEEN extra multipart-velden meegestuurd (`profile`,
 /// `surfaces_ifc`, `exported_at`): de sidecar hanteert dan zijn eigen
-/// defaults (profiel `kba`, geen vlakken-IFC). Uitzondering: `uitvoer`, alleen
-/// als de client BENG vraagt (zie [`parse_uitvoer`]).
+/// defaults (profiel `kba`, geen vlakken-IFC). Uitzonderingen: `uitvoer`, alleen
+/// als de client BENG vraagt (zie [`parse_uitvoer`]), en `project`, de
+/// projectwaarden (zie [`ProjectContext`]). Bevestigt de sidecar die niet, dan is
+/// dat een 502 en geen uitkomst zonder die waarden.
 ///
 /// Timeout: de caller geeft de waarde uit `IFC_ANALYSE_TIMEOUT_S` (default
 /// 300 s). Ter referentie: een middelgroot utiliteitsmodel duurt ca. 46 s lokaal; de harde grens
@@ -287,6 +409,7 @@ fn truncate_chars(s: &str, max: usize) -> String {
 /// 413 `file_too_large`; 503 `BEZET` naar 503 `analyse_busy` (+ `Retry-After`);
 /// 504 naar 504 `analyse_timeout`; 401, 500 en overige statussen naar 502
 /// `analyse_error`. `stderr` van de sidecar gaat nooit naar de client.
+#[allow(clippy::too_many_arguments)]
 async fn forward_to_sidecar(
     client: &reqwest::Client,
     base_url: &str,
@@ -296,6 +419,7 @@ async fn forward_to_sidecar(
     data: bytes::Bytes,
     token: Option<&str>,
     uitvoer: Option<&str>,
+    project: Option<&str>,
 ) -> Response {
     let url = format!("{}{SIDECAR_ANALYSE_PATH}", base_url.trim_end_matches('/'));
     let size = data.len();
@@ -304,6 +428,9 @@ async fn forward_to_sidecar(
     let mut form = reqwest::multipart::Form::new().part(FILE_FIELD, part);
     if let Some(u) = uitvoer {
         form = form.text(UITVOER_FIELD, u.to_string());
+    }
+    if let Some(p) = project {
+        form = form.text(PROJECT_FIELD, p.to_string());
     }
 
     tracing::info!(size_bytes = size, "IFC-analyse: doorgifte naar sidecar");
@@ -354,7 +481,15 @@ async fn forward_to_sidecar(
 
     if status.is_success() {
         return match json {
+            Some(Value::Object(map)) if project.is_some_and(|p| !project_applied(p, &map)) => {
+                tracing::error!("IFC-analyse: sidecar bevestigt de projectwaarden niet (oudere versie?)");
+                bad_gateway("De analyse-service heeft de projectwaarden niet verwerkt")
+            }
             Some(Value::Object(mut map)) => {
+                if let Err(detail) = check_documents(&map) {
+                    tracing::error!("IFC-analyse: sidecar-antwoord afgekeurd: {detail}");
+                    return bad_gateway(&truncate_chars(&detail, MAX_DETAIL_CHARS));
+                }
                 map.insert(
                     SOURCE_FILENAME_FIELD.to_string(),
                     Value::String(source_filename.to_string()),
@@ -430,6 +565,19 @@ fn extract_detail(v: &Value) -> Option<String> {
     })
 }
 
+/// Toets de importdocumenten in het sidecar-antwoord tegen hun contract, zodat
+/// een afwijkende engineversie hier stopt en niet half in een project belandt.
+fn check_documents(map: &Map<String, Value>) -> Result<(), String> {
+    if let Some(thermal) = map.get("thermal").filter(|v| !v.is_null()) {
+        crate::schema_check::parse_thermal(thermal)?;
+    }
+    if let Some(beng) = map.get("beng").filter(|v| !v.is_null()) {
+        openaec_project_shared::beng_import::import_beng(beng)
+            .map_err(|e| format!("beng-import: {e}"))?;
+    }
+    Ok(())
+}
+
 fn bad_gateway(detail: &str) -> Response {
     error_response(StatusCode::BAD_GATEWAY, "analyse_error", detail)
 }
@@ -466,6 +614,25 @@ mod tests {
         call_uitvoer(base, timeout, token, None).await
     }
 
+    async fn call_project(base: &str, project: &str) -> (StatusCode, Value) {
+        let project = parse_project(Some(project)).unwrap();
+        let resp = forward_to_sidecar(
+            &reqwest::Client::new(),
+            base,
+            TEST_TIMEOUT,
+            "model.ifc",
+            "upload.ifc",
+            bytes::Bytes::from_static(b"ISO-10303-21;"),
+            None,
+            None,
+            project.as_deref(),
+        )
+        .await;
+        let status = resp.status();
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+        (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+    }
+
     async fn call_uitvoer(
         base: &str,
         timeout: Duration,
@@ -481,6 +648,7 @@ mod tests {
             bytes::Bytes::from_static(b"ISO-10303-21;"),
             token,
             uitvoer,
+            None,
         )
         .await;
         let status = resp.status();
@@ -621,6 +789,7 @@ mod tests {
             bytes::Bytes::from_static(b"x"),
             None,
             None,
+            None,
         )
         .await;
         assert_eq!(resp.status(), StatusCode::BAD_GATEWAY);
@@ -693,6 +862,89 @@ mod tests {
         let (_, _, v) = call_uitvoer(&base, TEST_TIMEOUT, None, None).await;
         assert_eq!(v["velden"], json!(["file"]));
         assert_eq!(v["uitvoer"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn projectwaarden_gaan_mee_en_moeten_bevestigd_worden() {
+        let app = Router::new().route(
+            "/analyse",
+            post(|mut mp: Multipart| async move {
+                let mut project = Value::Null;
+                while let Ok(Some(f)) = mp.next_field().await {
+                    if f.name() == Some(PROJECT_FIELD) {
+                        project = serde_json::from_str(&f.text().await.unwrap()).unwrap();
+                    } else {
+                        let _ = f.bytes().await;
+                    }
+                }
+                let applied: Vec<String> = project
+                    .as_object()
+                    .map(|o| o.keys().cloned().collect())
+                    .unwrap_or_default();
+                Json(json!({"project": project, "project_context": {"applied": applied}}))
+            }),
+        );
+        let base = spawn_sidecar(app).await;
+        let (status, v) = call_project(
+            &base,
+            r#"{"maaiveld_tov_peil_m": -0.5, "kozijnen": [{"patroon": ".", "u_w": 1.2}], "rekenzones": []}"#,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            v["project"],
+            json!({"maaiveld_tov_peil_m": -0.5, "kozijnen": [{"patroon": ".", "u_w": 1.2}]})
+        );
+
+        // Een oudere sidecar zwijgt over de projectwaarden: geen stille uitkomst.
+        let oud = sidecar_with(StatusCode::OK, json!({"rooms_extra": {}}), None).await;
+        let (status, v) = call_project(&oud, r#"{"maaiveld_m": 1.0}"#).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert_eq!(v["error"], "analyse_error");
+        // Zonder waarden is er niets te bevestigen.
+        let (status, _) = call_project(&oud, "{}").await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn sidecar_antwoord_wordt_tegen_het_schema_getoetst() {
+        let goed: Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/thermal-import-v12-ongelijke-hoogte.json"
+        ))
+        .unwrap();
+        let base = sidecar_with(StatusCode::OK, json!({"thermal": goed}), None).await;
+        assert_eq!(call(&base, TEST_TIMEOUT).await.0, StatusCode::OK);
+
+        let mut fout = goed.clone();
+        fout["rooms"][0]["type"] = json!("lauw");
+        let base = sidecar_with(StatusCode::OK, json!({"thermal": fout}), None).await;
+        let (status, v) = call(&base, TEST_TIMEOUT).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(v["detail"].as_str().unwrap().contains("rooms[0].type"), "{v}");
+
+        let base =
+            sidecar_with(StatusCode::OK, json!({"thermal": goed, "beng": {"format": "x"}}), None)
+                .await;
+        let (status, v) = call(&base, TEST_TIMEOUT).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert!(v["detail"].as_str().unwrap().contains("beng-import"), "{v}");
+    }
+
+    #[test]
+    fn parse_project_is_een_gesloten_lijst() {
+        assert_eq!(parse_project(None), Ok(None));
+        assert_eq!(parse_project(Some(" ")), Ok(None));
+        assert_eq!(parse_project(Some(r#"{"kozijnen": []}"#)), Ok(None));
+        for fout in [
+            "{",
+            "[1]",
+            r#"{"toleranties": {}}"#,
+            r#"{"maaiveld_m": "4,56"}"#,
+            r#"{"kozijnen": [{"patroon": ".", "uw": 1}]}"#,
+        ] {
+            assert!(parse_project(Some(fout)).is_err(), "{fout}");
+        }
+        assert!(parse_project(Some(&"x".repeat(MAX_PROJECT_BYTES + 1))).is_err());
     }
 
     #[test]

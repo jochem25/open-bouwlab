@@ -1,4 +1,6 @@
+import type { DesignUValue } from "../lib/designU";
 import type { IfcAnalyseStored } from "../lib/ifcAnalyse";
+import type { IfcProjectForm } from "../lib/ifcProjectContext";
 
 export type RoomFunctionSource = "model" | "naam" | "default";
 
@@ -82,8 +84,17 @@ export interface IfcImportOrigin {
    * nieuwere versie niet stuk gaat.
    */
   destinations?: string[];
+  /** Ingevulde projectwaarden bij deze analyse; vult het formulier bij een volgende import. */
+  project_form?: IfcProjectForm;
   /** BENG-overname uit deze import (alleen als "beng" gekozen is). */
   beng?: IfcImportBengOrigin;
+  /** Ontwerp-U uit het model per `catalog_ref`; toets naast de berekende U. */
+  design_u_values?: Record<string, DesignUValue[]>;
+  /**
+   * Per rekenelement (`ConstructionElement.id`) de IFC-GlobalIds waar het uit
+   * komt. Hiermee is een regel in de uitkomst terug te vinden in het model.
+   */
+  element_ifc_ids?: Record<string, string[]>;
 }
 
 /** Herkomst van de BENG-geometrie uit een IFC-import. */

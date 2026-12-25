@@ -1,0 +1,23 @@
+{
+  "Toiletruimte": "toilet",
+  "Badruimte": "bathroom",
+  "badkamer": "bathroom",
+  " verkeersruimte ": "hallway",
+  "bergruimte": "storage",
+  "afval": "storage",
+  "meterruimte": "storage",
+  "technische ruimte": "storage",
+  "keuken": "kitchen",
+  "kookruimte": "kitchen",
+  "slaapvertrek": "bedroom",
+  "slaapruimte": "bedroom",
+  "slaapkamer": "bedroom",
+  "verblijfsruimte": "living_room",
+  "woonkamer": "living_room",
+  "zolder": "attic",
+  "bijeenkomstfunctie": null,
+  "woonfunctie": null,
+  "overige gebruiksfunctie": null,
+  "onzin": null,
+  "": null
+}

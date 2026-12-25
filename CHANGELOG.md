@@ -8,6 +8,7 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 - feat/obl-herstel naar main; `RESULT_REVISION` 1 -> 2, zodat een opgeslagen uitkomst van voor deze uitrol als verouderd wordt gemeld en eenmaal opnieuw berekend moet worden
 - test.yml draait alleen nog op main en als poort in Build & Push
+- feat/obl-ifc naar main; `RESULT_REVISION` 2 -> 3: het grondverlies (G-30) raakt de rekenkern, een uitkomst van voor deze stap wordt als verouderd gemeld
 
 ### 🐛 Hersteld na review (O-2026-12-24-05): uitkomsten kunnen verschuiven
 
@@ -75,6 +76,21 @@ Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen 
 
 **Pakketten**
 - cargo audit 33 -> 3 kwetsbaarheden, npm audit frontend en mcp-server 0. MCP-server compileert weer (SDK 1.32, zod 4)
+### 🐛 IFC-keten hersteld (OBL-3, O-2026-12-24-06)
+
+- **Water en andere grenstypen uit IFCX**: een onbekende of niet-ondersteunde waarde geeft een fout in plaats van stil een standaardwaarde. Water werd als ander grenstype gerekend: testgeval 883,2 W via IFCX tegen 823,2 W direct, nu gelijk
+- **Materialen uit IFC**: een onbekende NAA.K.T.-naam valt niet meer stil terug op een gelijkend materiaal; hij wordt gemeld en blokkeert de berekening tot er een materiaal is gekozen. **Bestaande projecten met zo'n materiaal blokkeren ook**
+- **Ruimtefunctie uit het model** bij `/import/thermal` (dus ook de importwizard): toilet 18, badruimte 22, verkeersruimte 20, berging/techniek 15 °C (ISSO 51 tabel 2.11) in plaats van alles woonkamer 22 °C. Onbekend blijft woonkamer, nu met melding. De IFC-tab deed dit al
+- **Projectwaarden bij de IFC-analyse**: maaiveld, vloer op maaiveldhoogte, noorden, Rc, U, ggl en rekenzones zijn in te vullen en gaan mee naar de analyse-service. Verwerkt de service ze niet, dan volgt een fout (502)
+- **thermal-import**: optioneel `g_value` en `frame_fraction` op openingen, `function` en `function_source` op ruimten. Versie blijft 1.2
+- **Strenge controle bij `/import/thermal`**: het document wordt getoetst aan het schema, inclusief verwijzingen tussen ruimten, vlakken en openingen. Fout = 422 met het JSON-pad (was 400 of een stille standaardwaarde: een onbekende buurruimte rekende als buitenlucht). Onbekende velden staan in de waarschuwingen. Het antwoord van de analyse-service krijgt dezelfde controle (502). Zie `docs/2026-12-24-schemacontrole-import.md`
+- **Ontwerp-U uit het IFC naast de berekende U**: nieuw optioneel `design_u_value` en `design_u_source` op constructies. Wijkt de berekende U meer dan 10 % af, dan volgt een melding in de IFC-import, de importwizard en de checklist. De berekening blijft met de berekende U rekenen
+- **Geen ontwerp-U-toets tussen twee verwarmde ruimten**: de melding geldt alleen voor vlakken naar buiten, grond, water of een onverwarmde ruimte
+- **Ontwerptemperatuur uit het IFC**: nieuw optioneel `design_temperature_c` en `design_temperature_source` op ruimten. De waarde gaat voor de temperatuur die bij de ruimtefunctie hoort
+- **Maaiveld ten opzichte van peil** in de projectwaarden van de IFC-analyse, in plaats van een hoogte in het IFC. **Vereist een analyse-service die `maaiveld_tov_peil_m` kent**; een oudere geeft een fout
+- **NAA.K.T.-namen met een onbekend kenmerk**: hout, kunststof, metaal en glas vallen terug op een materiaal van de hoofdgroep, zichtbaar als aanname in de checklist. Minerale wol, voorgespannen beton, gevelsteen en bitumen krijgen ook een aanname, op de toepassing in de naam. Andere isolatie, beton en steenachtig blijven open, net als een naam die zichzelf tegenspreekt (`hout_.._dubbel_helder` is een ruit). `hout_hardhout`, `hout_iroko` en `hout_frake` zijn gekoppeld aan tropisch hardhout
+- **Grondvloer rekende 0 W**: een grondvlak zonder equivalente U-waarde telde in ISSO 51 stil niet mee, ook na een Revit- of IFC-import. De kern bepaalt U_equiv en f_ig nu zelf (ISSO 51 formule 2.26 t/m 2.29). De omtrek van de woning is niet bekend, dus geldt de ondergrens B' = 2: het verlies valt daardoor eerder te hoog dan te laag uit. **Bestaande projecten met zo'n vloer krijgen een hoger vermogen**; opgegeven grondwaarden (Vabi) blijven gelden
+- **Herleidbaar naar het model**: optioneel `ifc_global_id` op constructies en openingen; `/import/thermal` geeft per rekenelement de IFC-GlobalIds terug (`element_sources`) en het project bewaart ze
 
 ### 🔄 Gewijzigd
 

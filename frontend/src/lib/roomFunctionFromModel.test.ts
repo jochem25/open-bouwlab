@@ -1,3 +1,4 @@
+import terms from "../../../tests/fixtures/room_function_terms.json";
 import { describe, expect, it } from "vitest";
 
 import { ifcAnalyseMock, MOCK_ROOM_HOOG } from "./__fixtures__/ifcAnalyseMock";
@@ -75,5 +76,11 @@ describe("applyRoomFunctions", () => {
     );
     const viaExtra = applyRoomFunctions(plain.project, ifcAnalyseMock.thermal.rooms, extra);
     expect(viaExtra.rooms.find((r) => r.id === MOCK_ROOM_HOOG)?.function).toBe("kitchen");
+  });
+});
+
+describe("zelfde termen als de Rust-kern", () => {
+  it.each(Object.entries(terms))("%s", (term, expected) => {
+    expect(roomFunctionFromModel(term)).toBe(expected);
   });
 });
