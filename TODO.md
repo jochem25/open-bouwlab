@@ -51,7 +51,9 @@
 - [ ] ISSO 51: lucht uit een andere ruimte (overstroom) telt na IFC-import niet mee; bron en temperatuur staan niet in het model
 - [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
 - [x] ISSO 53-kern: vloer boven buitenlucht met Δθ2 (4.5); onverwarmde ruimte met bekende temperatuur en aangrenzend pand met Δθ (4.15, 4.16, 4.19, 4.20) (G-33)
-- [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand telt nog mee; par. 4.2, 4.4 en 4.5 zeggen factor 0. Nu alleen bij grond en verwarmde ruimte toegepast
+- [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand hoort factor 0 te krijgen (par. 4.2, 4.4, 4.5), maar alleen samen met Φ_verlies1-3 (formule 3.29 en 3.30); die ontbreken nu, ook bij vloerverwarming op grond. Zie `docs/2026-12-25-isso53-utiliteit-ontwerp.md`, stap C
+- [ ] ISSO 53: gebouwhoogte (tabel 4.5) wordt niet gevraagd en niet doorgegeven; de kern rekent altijd met h ≤ 3 m, dus te weinig infiltratie bij hogere gebouwen. Zelfde notitie, stap A
+- [ ] ISSO 53: reductiefactor z (tabel 4.4) per ruimte uit de gevelrichtingen; staat nu standaard op 1 en het label noemt tabel 5.1. Zelfde notitie, stap B
 - [ ] Grafiek met verlies per constructie (scherm en rapport) rekent zonder Δθ: een plafond tussen even warme ruimten ontbreekt, een plat dak staat te laag. De rapportgrafiek kent ook de ISSO 53-factor van de onverwarmde ruimte niet
 - [ ] ISSO 53: onverwarmde ruimten tellen mee in het gebouwtotaal, en hun vlak naar een verwarmde ruimte krijgt Δθ terwijl de andere kant forfaitair rekent
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
@@ -59,7 +61,7 @@
 - [ ] B' per woning als een IFC meer woningen bevat (ISSO 51 par. 2.5.5); nu één waarde per model
 - [ ] Omtrek van de woning (en grondwaterstand) invoeren bij handmatige invoer: B' staat daar op de ondergrens 2
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
-- [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)
+- [x] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7); zit in ifc-ruimtebalans, live zodra die is uitgerold
 - [x] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge (25-12)
 
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
