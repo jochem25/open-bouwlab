@@ -235,6 +235,7 @@ fn map_construction(
             u_equivalent: gp.u_equivalent,
             ground_water_factor: gp.ground_water_factor,
             fg2: gp.fg2,
+            b_prime: gp.b_prime,
         });
 
     Ok(ConstructionElement {

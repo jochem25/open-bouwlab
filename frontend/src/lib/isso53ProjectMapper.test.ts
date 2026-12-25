@@ -550,6 +550,21 @@ describe("toIsso53LegacyProject", () => {
     expect((floor.groundParams as Record<string, unknown>).fIg).toBeUndefined();
   });
 
+  it("geeft B' van het gebouw door als er geen uEquivalent is", () => {
+    const project = makeProject();
+    const vloer = project.rooms[0].constructions.find((c) => c.id === "floor")!;
+    vloer.ground_params = { u_equivalent: 0, ground_water_factor: 1.0, fg2: 1.0, b_prime: 5 };
+    const rooms = toIsso53LegacyProject(project, building53, rooms53).rooms as Array<Record<string, unknown>>;
+    const cons = rooms[0].constructions as Array<Record<string, unknown>>;
+    // Omtrek 10 m bij 25 m² geeft 2 x 25 / 10 = 5.
+    expect(cons.find((c) => c.id === "floor")!.groundParams).toEqual({
+      uEquivalent: 0,
+      perimeter: 10,
+      depth: 0,
+      groundWaterFactor: 1.0,
+    });
+  });
+
   it("zet groundParams null voor niet-ground elementen", () => {
     const rooms = out.rooms as Array<Record<string, unknown>>;
     const cons = rooms[0].constructions as Array<Record<string, unknown>>;

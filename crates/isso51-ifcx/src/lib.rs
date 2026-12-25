@@ -399,6 +399,7 @@ mod tests {
                     u_equivalent: 0.25,
                     ground_water_factor: 1.15,
                     fg2: 0.45,
+                    b_prime: Some(5.6),
                 }),
                 has_embedded_heating: false,
                 catalog_ref: None,
@@ -419,6 +420,7 @@ mod tests {
         assert!((gp.u_equivalent - 0.25).abs() < 1e-10);
         assert!((gp.ground_water_factor - 1.15).abs() < 1e-10);
         assert!((gp.fg2 - 0.45).abs() < 1e-10);
+        assert_eq!(gp.b_prime, Some(5.6));
     }
 
     #[test]

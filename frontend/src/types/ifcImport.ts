@@ -1,6 +1,7 @@
 import type { DesignUValue } from "../lib/designU";
 import type { IfcAnalyseStored } from "../lib/ifcAnalyse";
 import type { IfcProjectForm } from "../lib/ifcProjectContext";
+import type { IfcVentilationSummary } from "../lib/ifcVentilation";
 
 export type RoomFunctionSource = "model" | "naam" | "default";
 
@@ -95,6 +96,8 @@ export interface IfcImportOrigin {
    * komt. Hiermee is een regel in de uitkomst terug te vinden in het model.
    */
   element_ifc_ids?: Record<string, string[]>;
+  /** Ventilatie uit het model zoals die op de vertrekken is gezet. */
+  ventilation?: IfcVentilationSummary;
 }
 
 /** Herkomst van de BENG-geometrie uit een IFC-import. */

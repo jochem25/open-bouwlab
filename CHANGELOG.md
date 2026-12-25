@@ -4,6 +4,12 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Ventilatie en omtrek uit het IFC (O-2026-12-24-06, branch `feat/obl-ventilatie-qv`, nog niet live)
+
+- IFC-import neemt de toevoer per ruimte (dm³/s) uit het model over in het vertrek; ISSO 51 en ISSO 53 rekenen ermee. Alleen toevoer telt: een ruimte met afvoer en zonder toevoer krijgt 0. Staat de toevoer overal op 0, dan geldt het veld als niet ingevuld
+- Voor ISSO 53 gaan ook gebruiksfunctie, ruimtetype en personen mee, voor zover het model ze noemt. Norm, ventilatiesysteem en luchtdichtheid blijven een keuze in het project
+- Grondvloer bij Revit- en IFC-import: B' komt uit de ruimtecontouren in plaats van de ondergrens 2. Bestaande projecten veranderen pas na een nieuwe import
+
 ### Uitrol 25-12-2026 (O-2026-12-25-01, obl-deploy)
 
 - feat/obl-herstel naar main; `RESULT_REVISION` 1 -> 2, zodat een opgeslagen uitkomst van voor deze uitrol als verouderd wordt gemeld en eenmaal opnieuw berekend moet worden

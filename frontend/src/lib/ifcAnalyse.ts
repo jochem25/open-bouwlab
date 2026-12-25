@@ -9,6 +9,7 @@
 import { API_PREFIX } from "./constants";
 import { SessionExpiredError } from "./backend";
 import type { IfcProjectContext } from "./ifcProjectContext";
+import type { IfcVentilationDocument } from "./ifcVentilation";
 import type { ThermalImportFile } from "./thermalImport";
 
 /** Maximale uploadgrootte (bytes) — gelijk aan de backend-limiet. */
@@ -121,6 +122,8 @@ export interface IfcAnalyseResponse {
   beng?: unknown;
   /** BENG-schilmodel `<naam>_beng.ifc` (alleen met BENG-uitvoer), of null. */
   beng_ifc?: EmbeddedIfc | null;
+  /** ventilatie-import v1; door onze API tegen het schema getoetst. */
+  ventilatie?: IfcVentilationDocument | null;
 }
 
 /** Een IFC-bestand in de respons (base64). */
@@ -132,15 +135,23 @@ export interface EmbeddedIfc {
 
 /**
  * De analyse zoals die in het project wordt bewaard (envelope + sessie):
- * ZONDER `report` en `surfaces_ifc`. Die zijn groot (report ~0,9 MB, vlakken tot
+ * ZONDER `report`, `surfaces_ifc` en `ventilatie` (die staat al in de vertrekken).
+ * De eerste twee zijn groot (report ~0,9 MB, vlakken tot
  * ~3 MB bij een groot model), staan niet in de ventilatie/BENG-bron en worden
  * bij elke opslag naar server en bestand meegeschreven. `thermal`, `qc`,
  * `rooms_extra`, engine, `thermal_sha256` en stats blijven.
  */
-export type IfcAnalyseStored = Omit<IfcAnalyseResponse, "report" | "surfaces_ifc" | "beng" | "beng_ifc">;
+export type IfcAnalyseStored = Omit<IfcAnalyseResponse, "report" | "surfaces_ifc" | "beng" | "beng_ifc" | "ventilatie">;
 
 export function stripAnalyse(response: IfcAnalyseResponse): IfcAnalyseStored {
-  const { report: _report, surfaces_ifc: _surfaces, beng: _beng, beng_ifc: _bengIfc, ...stored } = response;
+  const {
+    report: _report,
+    surfaces_ifc: _surfaces,
+    beng: _beng,
+    beng_ifc: _bengIfc,
+    ventilatie: _ventilatie,
+    ...stored
+  } = response;
   return stored;
 }
 
@@ -284,7 +295,7 @@ export function analyseIfc(
     };
 
     const form = new FormData();
-    if (options.beng) form.append("uitvoer", "thermal,beng");
+    form.append("uitvoer", options.beng ? "thermal,beng,ventilatie" : "thermal,ventilatie");
     if (options.project) form.append("project", JSON.stringify(options.project));
     form.append("file", file);
     xhr.send(form);

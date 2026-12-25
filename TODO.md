@@ -43,12 +43,15 @@
 - [ ] Formulier projectwaarden visueel controleren in de draaiende app (alleen SSR-test en productiebuild gedaan)
 - [x] Schemacontrole op `/import/thermal` en het sidecar-antwoord; ontwerp-U met 10 %-melding; IFC-GlobalId per element
 - [x] Ventilatie uit IFC, stap 14: ventilatie-import v1 in ifc-ruimtebalans (bron van het schema)
-- [ ] Ventilatie uit IFC, stap 16: `/import/ventilatie` en de proxy (`uitvoer=ventilatie` wordt nu geweigerd); daarna 18-20. Stap 15 en 17 lopen elders
+- [x] Ventilatie uit IFC, stap 16: `uitvoer=ventilatie` in de proxy met schemacontrole (geen los `/import/ventilatie`: het document komt alleen uit de analyse). Stap 18-20 open; 15 en 17 lopen elders
 - [ ] IFC-GlobalId per element tonen in resultaten en rapport (gegevens staan in `ifcImport.element_ifc_ids`)
 - [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep- en toepassing-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
-- [ ] ISSO 53 bij IFC-import (G-8): gebruiksfunctie, personen en debiet per ruimte uit ventilatie-import v1 overnemen. De ISSO 53-kern en normkeuze bestaan; afstemmen met `feat/obl-herstel`
+- [x] Ventilatie bij IFC-import (G-8, G-27): toevoer, gebruiksfunctie, ruimtetype en personen per ruimte
+- [ ] ISSO 51: lucht uit een andere ruimte (overstroom) telt na IFC-import niet mee; bron en temperatuur staan niet in het model
+- [ ] ISSO 53-kern: vloer of plafond naar een ruimte met dezelfde temperatuur geeft 0 W; formule 4.11 en 4.12 rekenen met Δθ1 en Δθ2 (G-32). Verandert bestaande uitkomsten
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
-- [ ] Omtrek van de woning (en grondwaterstand) invoeren, zodat B' niet op de ondergrens 2 staat
+- [x] B' uit de ruimtecontouren bij import (G-31)
+- [ ] Omtrek van de woning (en grondwaterstand) invoeren bij handmatige invoer: B' staat daar op de ondergrens 2
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
 - [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)
 - [x] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge (25-12)

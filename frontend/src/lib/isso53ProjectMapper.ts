@@ -105,7 +105,9 @@ function mapInfo(info: ProjectInfo): Record<string, unknown> {
  *
  * `groundParams`: alleen voor `boundary_type === "ground"`. Mapt
  * `u_equivalent`→`uEquivalent`, `ground_water_factor`→`groundWaterFactor`.
- * Heeft het grondvlak-element geen (geldige) `ground_params.u_equivalent`,
+ * Ontbreekt `u_equivalent` maar is `b_prime` (B' van het gebouw) bekend, dan
+ * rekent de kern `uEquivalent` zelf uit met z = 0; `perimeter` is de omtrek die
+ * bij dit vlak dezelfde B' geeft. Zijn beide er niet,
  * dan valt `uEquivalent` terug op de construction-`u_value`. Zo levert een
  * grondvlak altijd een positieve equivalente U mee en heeft de ISSO 53-kern
  * geen `perimeter`/`depth` meer nodig (vermijdt "Ground element requires
@@ -171,8 +173,14 @@ function mapConstruction(
       c.ground_params?.u_equivalent != null && c.ground_params.u_equivalent > 0
         ? c.ground_params.u_equivalent
         : c.u_value; // fallback: gebruik de construction-U als equivalente grond-U
+    const bPrime = c.ground_params?.b_prime;
+    const fromFootprint =
+      !(c.ground_params && c.ground_params.u_equivalent > 0) &&
+      c.u_value > 0 && bPrime != null && bPrime > 0;
     out.groundParams = {
-      uEquivalent: groundU,
+      ...(fromFootprint
+        ? { uEquivalent: 0, perimeter: (2 * c.area) / bPrime, depth: 0 }
+        : { uEquivalent: groundU }),
       groundWaterFactor: c.ground_params?.ground_water_factor ?? 1.0,
       // fg2 wordt bewust gedropt (geen ISSO 53-veld). fIg/perimeter/depth
       // weggelaten → kern auto-berekent f_ig zodra uEquivalent > 0.

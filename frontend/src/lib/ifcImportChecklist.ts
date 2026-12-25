@@ -447,6 +447,42 @@ export function buildIfcImportChecklist(
     });
   }
 
+  // --- Ventilatie uit het model ----------------------------------------------
+  const vent = origin.ventilation;
+  if (vent) {
+    const current = rooms.filter((r) => r.id in vent.supply && r.ventilation_rate === vent.supply[r.id]);
+    const zeroLiving = current.filter(
+      (r) => r.ventilation_rate === 0 && ["living_room", "bedroom", "kitchen"].includes(r.function),
+    );
+    const overflow = current.filter((r) => vent.overflow_room_ids.includes(r.id));
+    if (current.length > 0) {
+      const total = current.reduce((sum, r) => sum + (r.ventilation_rate ?? 0), 0);
+      items.push({
+        id: "ventilatie-model",
+        severity: "default",
+        aantal: current.length,
+        link: "/rooms",
+        tekst:
+          `${current.length} vertrekken: toevoer uit het model overgenomen (samen ${fmt1(total)} dm³/s). ` +
+          `Controleer het ventilatiesysteem bij de instellingen; dat komt niet uit het model.`,
+        details: [
+          ...zeroLiving.map((r) => `${r.name}: verblijfsruimte met toevoer 0`),
+          ...overflow.map((r) => `${r.name}: lucht uit andere ruimten, telt niet mee als verlies`),
+        ],
+      });
+    } else if (vent.all_zero) {
+      items.push({
+        id: "ventilatie-model-leeg",
+        severity: "default",
+        aantal: 1,
+        link: "/rooms",
+        tekst:
+          "De toevoer staat in het model bij alle ruimten op 0 en is niet overgenomen. " +
+          "De berekening gebruikt de standaardwaarde per ruimte.",
+      });
+    }
+  }
+
   // --- Projectdefaults -------------------------------------------------------
   const d = origin.defaults;
   if (d) {

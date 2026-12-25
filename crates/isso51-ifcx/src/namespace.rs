@@ -164,6 +164,9 @@ pub struct Isso51GroundParams {
     pub ground_water_factor: f64,
     /// Temperature correction factor f_g2 (dimensionless).
     pub fg2: f64,
+    /// Geometric factor B' of the whole building in m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_prime: Option<f64>,
 }
 
 /// Project metadata stored on the IfcProject entry.

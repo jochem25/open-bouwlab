@@ -164,6 +164,8 @@ export interface GroundParameters {
   u_equivalent: number;
   ground_water_factor?: number;
   fg2?: number;
+  /** B' van het hele gebouw in m; alleen gebruikt als `u_equivalent` 0 is. */
+  b_prime?: number | null;
 }
 
 export interface ConstructionElementLayer {

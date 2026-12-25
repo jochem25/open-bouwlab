@@ -856,6 +856,7 @@ fn derive_ground_params(
         u_equivalent,
         ground_water_factor: 1.0,
         fg2,
+        b_prime: None,
     }
 }
 
