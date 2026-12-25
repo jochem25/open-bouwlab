@@ -16,7 +16,7 @@
 - [x] Rapport: vertrektabel na te rekenen (review B9)
 - [x] test.yml: branch feat/obl-herstel weer uit de push-trigger halen bij de merge (25-12, O-2026-12-25-01)
 - [x] Deploy-pad: Build & Push bouwt pas na groene tests en verzet `latest` niet meer; dat doet alleen de handmatige workflow "Live zetten" (`release.yml`)
-- [ ] Na de merge: "Live zetten" een keer proefdraaien (kan pas als hij op main staat)
+- [x] Na de merge: "Live zetten" een keer proefdraaien (25-12: build.34 en build.35 live gezet, watchtower volgde binnen 5 min; O-2026-12-25-01)
 - [x] D-29: ventilatie-eis per persoon buiten de woonfunctie (Bbl tabel 4.121)
 - [x] Standaardbezetting (m² per persoon) per gebruiksfunctie: aanname uit ISSO 53 (2017) tabel 4.11
 - [ ] Alcoholgebruik (Bbl art. 4.122 lid 6, 3,8 dm³/s per m²) zit niet in de ventilatiebalans

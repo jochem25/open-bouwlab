@@ -9,6 +9,7 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 - feat/obl-herstel naar main; `RESULT_REVISION` 1 -> 2, zodat een opgeslagen uitkomst van voor deze uitrol als verouderd wordt gemeld en eenmaal opnieuw berekend moet worden
 - test.yml draait alleen nog op main en als poort in Build & Push
 - feat/obl-ifc naar main; `RESULT_REVISION` 2 -> 3: het grondverlies (G-30) raakt de rekenkern, een uitkomst van voor deze stap wordt als verouderd gemeld
+- Live: 0.2.0-build.34 (herstel, 09:23 UTC) en 0.2.0-build.35 (herstel + IFC-keten, 09:38 UTC); engine ifc-ruimtebalans b799f29. Verslag: %KBA_SHARED%/uitvoer/open-bouwlab/OBL-deploy-25-12/OBL-deploy-levering.md
 
 ### 🐛 Hersteld na review (O-2026-12-24-05): uitkomsten kunnen verschuiven
 
