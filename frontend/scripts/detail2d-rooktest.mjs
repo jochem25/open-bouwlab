@@ -50,6 +50,36 @@ controleer(/fRsi\s+0\.955/.test(hoek), "voorbeeldhoek: fRsi 0,955");
 const vlak = page.getByRole("img", { name: "Tekenvlak van het 2D-detail" });
 controleer((await vlak.locator("image").count()) === 1, "kleurenkaart getekend");
 controleer((await vlak.locator("text").count()) >= 8, "isothermen met label");
+controleer((await vlak.getByTestId("koudste-punt").locator("text").innerText()).includes("°C"), "koudste punt gemarkeerd met temperatuur");
+controleer((await vlak.getByTestId("assen").locator("text").count()) >= 4, "assen met maten");
+// Zoomen en pannen.
+const zichtVooraf = await vlak.getAttribute("viewBox");
+await knop("Naar koudste punt").click();
+const zichtKoudst = await vlak.getAttribute("viewBox");
+controleer(zichtKoudst !== zichtVooraf, "naar koudste punt verandert het zicht");
+await foto("1b-ingezoomd-koudste-punt");
+const kaderZoom = await vlak.boundingBox();
+await page.mouse.move(kaderZoom.x + kaderZoom.width / 2, kaderZoom.y + kaderZoom.height / 2);
+await page.mouse.wheel(0, 300);
+await page.waitForTimeout(200);
+controleer((await vlak.getAttribute("viewBox")) !== zichtKoudst, "muiswiel zoomt");
+await knop("Passend").click();
+controleer((await vlak.getAttribute("viewBox")) === zichtVooraf, "passend herstelt het zicht");
+// Weergavepaneel: isothermen uit en weer aan, bewaard per gebruiker.
+await knop("Weergave").click();
+const paneel = page.getByTestId("weergave-paneel");
+await paneel.getByLabel("Isothermen", { exact: true }).uncheck();
+controleer((await vlak.locator("path").count()) === 0, "isothermen uit via weergavepaneel");
+await paneel.getByLabel("Materiaalnamen").check();
+await paneel.getByText("Viridis", { exact: false }).click();
+await foto("4-weergavepaneel");
+await page.reload();
+await reken();
+controleer((await vlak.locator("path").count()) === 0, "weergave-instelling blijft bewaard na herladen");
+await knop("Weergave").click();
+await paneel.getByRole("button", { name: "Standaardwaarden" }).click();
+controleer((await vlak.locator("path").count()) > 0, "standaardwaarden zetten isothermen terug");
+await knop("Weergave").click();
 // Het opstartscherm ligt de eerste seconden over de app.
 await page.waitForTimeout(3000);
 await foto("1-voorbeeld");
@@ -118,10 +148,15 @@ await page.reload();
 controleer((await waarde("b [mm]", 1)) === "50", "detail blijft bewaard na herladen");
 await knop("Voorbeeld: hoek").click();
 await knop("Voorbeeld: dagkant").click();
+// Het zicht wordt in de breedte opgerekt tot de beeldverhouding van het vlak; y en hoogte blijven.
+const startZicht = (await vlak.getAttribute("viewBox")).split(" ").map(Number);
+controleer(startZicht[1] === 1720 && startZicht[3] === 650, `voorbeeld dagkant start op de kozijnzone (${startZicht.join(" ")})`);
 await reken();
 const dagkant = await resultaat();
 controleer(/ψ\s+0\.064 W/.test(dagkant), "voorbeeld dagkant: psi 0,064");
-controleer(/fRsi\s+0\.698/.test(dagkant), "voorbeeld dagkant: fRsi 0,698");
+controleer(/fRsi \(Rsi 0\.13\)\s+0\.698/.test(dagkant), "voorbeeld dagkant: fRsi 0,698 met Rsi erbij");
+controleer((await page.getByTestId("frsi-hint").innerText()).includes("0.13"), "hint over Rsi voor de schimmeltoets");
+await foto("1c-dagkant-kozijnzone");
 await knop("Voorbeeld: hoek").click();
 
 await page.goto(`${BASIS}/help`);

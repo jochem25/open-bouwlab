@@ -1185,6 +1185,43 @@
     "warmtestroom": "Warmtestroom binnen naar buiten",
     "controle": "Raster {{cellen}} cellen, fout in warmtebalans {{balans}}.",
     "controleRaster": "Verschil in {{grootheid}} met verdubbeld raster: {{verschil}} W/(m·K) ({{procent}} %).",
-    "rasterGrof": "Het resultaat verandert meer dan 1 % met een fijner raster. Gebruik de waarde niet zonder nadere controle."
+    "rasterGrof": "Het resultaat verandert meer dan 1 % met een fijner raster. Gebruik de waarde niet zonder nadere controle.",
+    "zicht": {
+      "passend": "Passend",
+      "passendUitleg": "Hele detail in beeld",
+      "koudste": "Naar koudste punt",
+      "koudsteUitleg": "Inzoomen op het koudste punt binnen (na een berekening)",
+      "uitleg": "Zoomen: muiswiel. Pannen: slepen met de middelste muisknop, of met Kiezen op leeg vlak."
+    },
+    "weergave": {
+      "knop": "Weergave",
+      "lijnen": "Lijnen",
+      "kleur": "kleur",
+      "dikte": "dikte",
+      "materiaalgrens": "Materiaalgrenzen",
+      "isotherm": "Isothermen",
+      "randBinnen": "Rand binnen",
+      "randBuiten": "Rand buiten",
+      "randAdiabatisch": "Rand adiabatisch",
+      "kleurschaal": "Kleurenschaal temperatuurkaart",
+      "schaal": {
+        "koudwarm": "Koud-warm (blauw-rood)",
+        "viridis": "Viridis (kleurenblind-veilig)",
+        "grijs": "Grijs"
+      },
+      "toon": "Tonen",
+      "toonOptie": {
+        "kleurenkaart": "Kleurenkaart",
+        "isothermen": "Isothermen",
+        "isothermLabels": "Labels bij isothermen",
+        "materiaalLabels": "Materiaalnamen",
+        "randLabels": "Randlabels (soort en Rs)",
+        "koudstePunt": "Koudste punt",
+        "assen": "Assen (mm)"
+      },
+      "standaard": "Standaardwaarden",
+      "uitleg": "Per gebruiker bewaard. Standaard is de oorspronkelijke weergave."
+    },
+    "fRsiHint": "Bepaald met de Rsi van de binnenranden ({{rsi}} m²·K/W). Voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25): zet die op de binnenranden en reken apart."
   }
 }

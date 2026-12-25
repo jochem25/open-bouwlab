@@ -30,6 +30,18 @@ describe("2D-detail", () => {
     expect(html.match(/vector-effect/g)!.length).toBeGreaterThan(10);
   });
 
+  it("heeft zoomknoppen, een weergaveknop en assen in het tekenvlak", () => {
+    const html = renderToString(<Detail2d />);
+    expect(html).toContain(">Passend<");
+    expect(html).toContain("Naar koudste punt");
+    expect(html).toContain('aria-label="Weergave"');
+    expect(html).toContain('data-testid="assen"');
+    // Het weergavepaneel staat dicht tot de knop wordt gebruikt.
+    expect(html).not.toContain('data-testid="weergave-paneel"');
+    // Berekenen staat als één actie in de kop (het lint deelt de status via de store).
+    expect(html.match(/>Berekenen</g)!.length).toBe(1);
+  });
+
   it("heeft dezelfde sleutels in nl en en", () => {
     const sleutels = (o: object, pad = ""): string[] =>
       Object.entries(o).flatMap(([k, v]) =>

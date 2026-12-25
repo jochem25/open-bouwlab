@@ -1185,6 +1185,43 @@
     "warmtestroom": "Heat flow interior to exterior",
     "controle": "Grid {{cellen}} cells, heat balance error {{balans}}.",
     "controleRaster": "Difference in {{grootheid}} with doubled grid: {{verschil}} W/(m·K) ({{procent}} %).",
-    "rasterGrof": "The result changes by more than 1 % with a finer grid. Do not use the value without further checking."
+    "rasterGrof": "The result changes by more than 1 % with a finer grid. Do not use the value without further checking.",
+    "zicht": {
+      "passend": "Fit",
+      "passendUitleg": "Whole detail in view",
+      "koudste": "To coldest point",
+      "koudsteUitleg": "Zoom in on the coldest interior point (after a calculation)",
+      "uitleg": "Zoom: mouse wheel. Pan: drag with the middle mouse button, or with Select on empty space."
+    },
+    "weergave": {
+      "knop": "Display",
+      "lijnen": "Lines",
+      "kleur": "colour",
+      "dikte": "width",
+      "materiaalgrens": "Material boundaries",
+      "isotherm": "Isotherms",
+      "randBinnen": "Interior edge",
+      "randBuiten": "Exterior edge",
+      "randAdiabatisch": "Adiabatic edge",
+      "kleurschaal": "Colour scale of the temperature map",
+      "schaal": {
+        "koudwarm": "Cold-warm (blue-red)",
+        "viridis": "Viridis (colour-blind safe)",
+        "grijs": "Grey"
+      },
+      "toon": "Show",
+      "toonOptie": {
+        "kleurenkaart": "Colour map",
+        "isothermen": "Isotherms",
+        "isothermLabels": "Isotherm labels",
+        "materiaalLabels": "Material names",
+        "randLabels": "Edge labels (type and Rs)",
+        "koudstePunt": "Coldest point",
+        "assen": "Axes (mm)"
+      },
+      "standaard": "Defaults",
+      "uitleg": "Saved per user. The default is the original display."
+    },
+    "fRsiHint": "Determined with the Rsi of the interior edges ({{rsi}} m²·K/W). For a mould or condensation check a higher Rsi usually applies (for example 0.25): set it on the interior edges and calculate separately."
   }
 }

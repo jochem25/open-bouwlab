@@ -1,7 +1,8 @@
 /** Resultaten van het 2D-detail: psi, fRsi, warmtestromen en rekencontrole. */
 import { useTranslation } from "react-i18next";
 
-import { kleurCss, rasterVerschil } from "../../lib/thermal2dBeeld";
+import { rasterVerschil } from "../../lib/thermal2dBeeld";
+import { type KleurschaalNaam, kleurCssVan } from "../../lib/thermal2dWeergave";
 import type { T2dUitvoer } from "../../types/thermal2d";
 import { Card } from "../ui/Card";
 
@@ -21,7 +22,8 @@ function Regel({ label, waarde, hoofd = false }: { label: string; waarde: string
   );
 }
 
-export function ResultaatPaneel({ uitvoer }: { uitvoer: T2dUitvoer }) {
+/** `rsi`: de Rsi-waarden van de binnenranden waarmee fRsi is bepaald (meestal één). */
+export function ResultaatPaneel({ uitvoer, rsi = [] }: { uitvoer: T2dUitvoer; rsi?: number[] }) {
   const { t } = useTranslation();
   const raster = rasterVerschil(uitvoer);
 
@@ -32,7 +34,16 @@ export function ResultaatPaneel({ uitvoer }: { uitvoer: T2dUitvoer }) {
           <Regel hoofd label="ψ" waarde={`${vast(uitvoer.psi, 3)} W/(m·K)`} />
         )}
         {uitvoer.f_rsi !== null && (
-          <Regel hoofd label="fRsi" waarde={vast(uitvoer.f_rsi, 3)} />
+          <>
+            <Regel
+              hoofd
+              label={`fRsi (Rsi ${rsi.length > 0 ? rsi.map((v) => vast(v, 2)).join(" / ") : "?"})`}
+              waarde={vast(uitvoer.f_rsi, 3)}
+            />
+            <p className="text-xs text-on-surface-muted" data-testid="frsi-hint">
+              {t("detail2d.fRsiHint", { rsi: rsi.length > 0 ? rsi.map((v) => vast(v, 2)).join(" / ") : "?" })}
+            </p>
+          </>
         )}
         {uitvoer.tsi_min && (
           <Regel
@@ -96,8 +107,9 @@ export function ResultaatPaneel({ uitvoer }: { uitvoer: T2dUitvoer }) {
 }
 
 /** Legenda van de kleurenkaart. */
-export function KleurLegenda({ tMin, tMax }: { tMin: number; tMax: number }) {
+export function KleurLegenda({ schaal = "koudwarm", tMin, tMax }: { schaal?: KleurschaalNaam; tMin: number; tMax: number }) {
   const stops = [0, 0.25, 0.5, 0.75, 1];
+  const kleurCss = (f: number) => kleurCssVan(schaal, f);
   return (
     <div className="flex items-center gap-2 text-xs tabular-nums text-on-surface-secondary">
       <span>{vast(tMin, 0)} °C</span>

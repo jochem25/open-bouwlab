@@ -8,6 +8,8 @@
 - [ ] Review 25-12 kern: oppervlaktetemperatuur op een rand met rs = 0 (t_in_cel telt het verloop langs de rand mee); fRsi bij Ti < Te neemt het gunstigste punt; twee losse stukken met elk een rand komen door de samenhangcontrole; rasterschatting vooraf gebruikt max_cel (extreme min_cel via JSON is traag)
 - [x] Test e (Febelcem S01-08) als referentiekaart in Help > Verificatie (25-12, expected.json schema 2)
 - [ ] Test e: verschil van 0,0135 in psi navragen bij de bron (ligging raamvlak); knop "Voorbeeld" voor test e
+- [ ] `crypto.randomUUID` zonder terugval in BengGeometryEditor, modellerStore, ifcx, RoomTable, importExport, roomDefaults: crasht via http op een niet-localhost adres (2D-detail heeft sinds 25-12 een terugval)
+- [ ] 2D-detail: weergave-instellingen meenemen zodra er een export of rapport van het detail is; sneltoetsen voor Passend en Naar koudste punt; rooktest draaien zodra playwright-core beschikbaar is
 - [ ] Review 25-12 scherm: uVanSnede precies op een naad valt door naar de onderliggende rechthoek; binnen en buiten op een recht omtrekstuk is niet in te voeren (markeerRand vervangt het hele stuk)
 - [ ] Vergelijking met THERM (niet geinstalleerd)
 - [ ] Review-dual, push, merge en deploy na go

@@ -9,14 +9,17 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "../components/layout/PageHeader";
-import { DetailCanvas, type Gereedschap } from "../components/thermal2d/DetailCanvas";
+import { DetailCanvas, type Gereedschap, type ZichtVerzoek } from "../components/thermal2d/DetailCanvas";
 import { DelenTabel, RandenTabel, RechthoekenTabel } from "../components/thermal2d/DetailTabellen";
 import { KleurLegenda, ResultaatPaneel } from "../components/thermal2d/ResultaatPaneel";
+import { WeergavePaneel } from "../components/thermal2d/WeergavePaneel";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Input } from "../components/ui/Input";
+import { useDetail2dWeergave } from "../hooks/useDetail2dWeergave";
 import { berekenThermal2d } from "../lib/thermal2dClient";
 import {
+  DAGKANT_STARTZICHT,
   type Detail,
   deelsGedekt,
   leegDetail,
@@ -27,6 +30,7 @@ import {
   voorbeeldDagkant,
   voorbeeldHoek,
 } from "../lib/thermal2dModel";
+import { type Kader, koudsteZijde, passend, rondPunt } from "../lib/thermal2dZicht";
 import { useDetail2dStore } from "../store/detail2dStore";
 import type { T2dUitvoer } from "../types/thermal2d";
 
@@ -37,7 +41,10 @@ const START_MATERIAAL = "metselwerk-kalkzandsteen";
 
 export function Detail2d() {
   const { t } = useTranslation();
-  const { detail, wijzig } = useDetail2dStore();
+  const { detail, wijzig, bezig, zetBezig, verzoek, vraagBerekening } = useDetail2dStore();
+  const { weergave, setWeergave, herstel } = useDetail2dWeergave();
+  const [toonWeergave, setToonWeergave] = useState(false);
+  const [zichtVerzoek, setZichtVerzoek] = useState<ZichtVerzoek | null>(null);
   const [gereedschap, setGereedschap] = useState<Gereedschap>("kies");
   const [stap, setStap] = useState(10);
   const [gekozen, setGekozen] = useState<string | null>(null);
@@ -46,8 +53,8 @@ export function Detail2d() {
   const [stand, setStand] = useState<{ detail: Detail; uitvoer?: T2dUitvoer; fout?: string } | null>(
     null,
   );
-  const [bezig, setBezig] = useState(false);
   const lopend = useRef<AbortController | null>(null);
+  const afgehandeld = useRef(verzoek);
 
   useEffect(() => () => lopend.current?.abort(), []);
 
@@ -58,7 +65,7 @@ export function Detail2d() {
     lopend.current?.abort();
     const controller = new AbortController();
     lopend.current = controller;
-    setBezig(true);
+    zetBezig(true);
     try {
       const uitvoer = await berekenThermal2d(naarInvoer(detail), controller.signal);
       setStand({ detail, uitvoer });
@@ -66,13 +73,27 @@ export function Detail2d() {
       if (controller.signal.aborted) return;
       setStand({ detail, fout: err instanceof Error ? err.message : String(err) });
     } finally {
-      if (lopend.current === controller) setBezig(false);
+      if (lopend.current === controller) zetBezig(false);
     }
   };
 
-  const vervang = (nieuw: Detail) => {
+  // Eén bereken-actie: de knop hier en die in het lint zetten allebei `verzoek`.
+  useEffect(() => {
+    if (verzoek === afgehandeld.current) return;
+    afgehandeld.current = verzoek;
+    void reken();
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const zetZicht = (kader: Kader | null) => setZichtVerzoek((z) => ({ kader, n: (z?.n ?? 0) + 1 }));
+  const vervang = (nieuw: Detail, zicht: Kader | null = null) => {
     setGekozen(null);
     wijzig(() => nieuw);
+    zetZicht(zicht);
+  };
+  const naarKoudstePunt = () => {
+    const p = actueel?.uitvoer?.tsi_min;
+    if (!p) return;
+    zetZicht(rondPunt(p, koudsteZijde(passend(detail.rechthoeken))));
   };
   const getal = (sleutel: "tBinnen" | "tBuiten" | "rsi" | "rse", min = -Infinity) => ({
     type: "number" as const,
@@ -95,13 +116,13 @@ export function Detail2d() {
             <Button variant="secondary" size="sm" onClick={() => vervang(voorbeeldHoek())}>
               {t("detail2d.voorbeeld")}
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => vervang(voorbeeldDagkant())}>
+            <Button variant="secondary" size="sm" onClick={() => vervang(voorbeeldDagkant(), { ...DAGKANT_STARTZICHT })}>
               {t("detail2d.voorbeeldDagkant")}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => vervang(leegDetail())}>
               {t("detail2d.nieuw")}
             </Button>
-            <Button size="sm" onClick={() => void reken()} disabled={bezig}>
+            <Button size="sm" onClick={vraagBerekening} disabled={bezig}>
               {bezig ? t("detail2d.bezig") : t("detail2d.bereken")}
             </Button>
           </>
@@ -146,6 +167,29 @@ export function Detail2d() {
                   {t(`detail2d.gereedschap.${g}`)}
                 </Button>
               ))}
+              <span className="mx-1 h-5 border-l border-[var(--oaec-border)]" aria-hidden="true" />
+              <Button size="sm" variant="secondary" onClick={() => zetZicht(null)} title={t("detail2d.zicht.passendUitleg")}>
+                {t("detail2d.zicht.passend")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={naarKoudstePunt}
+                disabled={!actueel?.uitvoer?.tsi_min}
+                title={t("detail2d.zicht.koudsteUitleg")}
+              >
+                {t("detail2d.zicht.koudste")}
+              </Button>
+              <Button
+                size="sm"
+                variant={toonWeergave ? "primary" : "secondary"}
+                aria-pressed={toonWeergave}
+                aria-label={t("detail2d.weergave.knop")}
+                title={t("detail2d.weergave.knop")}
+                onClick={() => setToonWeergave((v) => !v)}
+              >
+                ⚙ {t("detail2d.weergave.knop")}
+              </Button>
               <label className="ml-auto flex items-center gap-2 text-xs text-on-surface-secondary">
                 {t("detail2d.stap")}
                 <select
@@ -161,12 +205,15 @@ export function Detail2d() {
                 </select>
               </label>
             </div>
+            {toonWeergave && <WeergavePaneel weergave={weergave} setWeergave={setWeergave} herstel={herstel} />}
             <DetailCanvas
               detail={detail}
               gereedschap={gereedschap}
               stap={stap}
               gekozen={gekozen}
               uitvoer={actueel?.uitvoer ?? null}
+              weergave={weergave}
+              zichtVerzoek={zichtVerzoek}
               onKies={setGekozen}
               onTeken={(kader) => {
                 const id = nieuwId();
@@ -200,15 +247,17 @@ export function Detail2d() {
               onRand={(segment, soort) => wijzig((d) => markeerRand(d, segment, soort))}
             />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-on-surface-secondary">
-              <LijnUitleg kleur="var(--domain-chart-walls)" tekst={t("detail2d.soort.binnen")} />
-              <LijnUitleg kleur="var(--domain-boundary-exterior)" tekst={t("detail2d.soort.buiten")} />
-              <LijnUitleg gestreept kleur="#78716c" tekst={t("detail2d.soort.adiabatisch")} />
-              {actueel?.uitvoer && (
+              <LijnUitleg kleur={weergave.rand.binnen.kleur} tekst={t("detail2d.soort.binnen")} />
+              <LijnUitleg kleur={weergave.rand.buiten.kleur} tekst={t("detail2d.soort.buiten")} />
+              <LijnUitleg gestreept kleur={weergave.rand.adiabatisch.kleur} tekst={t("detail2d.soort.adiabatisch")} />
+              {actueel?.uitvoer && weergave.toon.kleurenkaart && (
                 <KleurLegenda
+                  schaal={weergave.kleurschaal}
                   tMin={Math.min(detail.tBinnen, detail.tBuiten)}
                   tMax={Math.max(detail.tBinnen, detail.tBuiten)}
                 />
               )}
+              <span className="text-on-surface-muted">{t("detail2d.zicht.uitleg")}</span>
             </div>
           </Card>
 
@@ -240,7 +289,12 @@ export function Detail2d() {
                 {actueel.fout}
               </div>
             )}
-            {actueel?.uitvoer && <ResultaatPaneel uitvoer={actueel.uitvoer} />}
+            {actueel?.uitvoer && (
+              <ResultaatPaneel
+                uitvoer={actueel.uitvoer}
+                rsi={[...new Set(detail.randen.filter((r) => r.soort === "binnen").map((r) => r.rs))]}
+              />
+            )}
           </div>
         </div>
 

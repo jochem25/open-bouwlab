@@ -1,20 +1,11 @@
 /** Kleurschaal en isothermen voor het temperatuurveld van het 2D-detail. */
 import type { T2dUitvoer, T2dVeld } from "../types/thermal2d";
+import { kleurCssVan, kleurVan } from "./thermal2dWeergave";
 
-/** Tweezijdige schaal: koud - neutraal - warm. */
-const KOUD = [33, 102, 172] as const;
-const NEUTRAAL = [240, 239, 236] as const;
-const WARM = [178, 48, 43] as const;
+/** Kleur voor een fractie tussen koudste (0) en warmste (1) temperatuur (schaal koud-warm). */
+export const kleur = (f: number): [number, number, number] => kleurVan("koudwarm", f);
 
-/** Kleur voor een fractie tussen koudste (0) en warmste (1) temperatuur. */
-export function kleur(f: number): [number, number, number] {
-  const g = Math.min(1, Math.max(0, f));
-  const [a, b, k] = g < 0.5 ? [KOUD, NEUTRAAL, g * 2] : [NEUTRAAL, WARM, g * 2 - 1];
-  const meng = (i: 0 | 1 | 2) => Math.round(a[i] + (b[i] - a[i]) * k);
-  return [meng(0), meng(1), meng(2)];
-}
-
-export const kleurCss = (f: number): string => `rgb(${kleur(f).join(",")})`;
+export const kleurCss = (f: number): string => kleurCssVan("koudwarm", f);
 
 /** Index van het interval waarin v ligt, of -1. */
 function interval(lijnen: number[], v: number): number {

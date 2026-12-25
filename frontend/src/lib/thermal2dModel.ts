@@ -65,7 +65,19 @@ const EPS = 1e-6;
  */
 const STANDAARD_RS = surfaceResistances("wall");
 
-export const nieuwId = (): string => crypto.randomUUID();
+/**
+ * Nieuw id. `crypto.randomUUID` bestaat alleen op een beveiligde oorsprong
+ * (https, localhost); via http op een LAN-adres valt dit terug op
+ * `getRandomValues`, zodat het scherm daar niet al bij het laden crasht.
+ */
+export const nieuwId = (): string => {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
 
 /**
  * Lambda waarmee de kern rekent. Een materiaal met een vaste Rd (spouw) krijgt
@@ -327,6 +339,9 @@ const DAGKANT_MATERIAAL: [string, string][] = [
   ["kozijn", "folie-overig-aluminium-pure-folie"],
   ["glas", "plaatmateriaal-cellulair-glas-foamglas"],
 ];
+
+/** Beginzicht van het voorbeeld dagkant: de kozijnzone, niet de hele 2 m snede. */
+export const DAGKANT_STARTZICHT = { x: -150, y: 1720, b: 700, h: 650 } as const;
 
 /**
  * Voorbeeld: dagkant (horizontale kozijnaansluiting) uit een detailboek, test d.
