@@ -389,3 +389,40 @@ fn dagkant_h001_1d_controle_psi_en_frsi() {
     let dagkant = uit.meetpunten.iter().find(|m| m.naam == "kozijn_mdf").unwrap();
     assert!((14.0..14.5).contains(&dagkant.t), "dagkant {}", dagkant.t);
 }
+
+/// Test e: Febelcem-fiche S01-08 (zijaansluiting raamkozijn - spouwmuur,
+/// passief) als externe psi-referentie, zie
+/// `tests/verification/thermal2d_febelcem-s01-08/bron.md`. De fiche geeft
+/// Q 28,79 W (20/-10 °C, 1 m gevel + 1 m raam), psi 0,040 en f 0,85; maten,
+/// hulplambda's, Rs en de ligging van het raamvlak zijn aannames, vandaar de
+/// vooraf vastgelegde tolerantie van 0,015 W/(m·K).
+#[test]
+fn febelcem_s01_08_psi_en_frsi_binnen_tolerantie() {
+    let inv = invoer("febelcem-s01-08");
+    let uit = bereken(&inv).unwrap();
+    let dt = inv.t_binnen - inv.t_buiten;
+    let u_wand = inv.delen_1d[0].u;
+    let l_wand = inv.delen_1d[0].lengte / 1000.0;
+
+    let ver = uit.randen.iter().find(|r| r.naam == "binnen wand ver").unwrap();
+    let q_ver = ver.warmtestroom / (ver.lengte / 1000.0);
+    let afwijking_u = (q_ver / dt - u_wand).abs() / u_wand;
+    // Fiche: 1,00 m gevel; het model heeft 1,5 m, het verschil is zuiver 1D.
+    let l2d_1m = uit.l2d - u_wand * (l_wand - 1.0);
+    let psi = uit.psi.unwrap();
+    let f = uit.f_rsi.unwrap();
+    let v = uit.verdubbeling.as_ref().unwrap();
+    println!(
+        "Febelcem S01-08: L2D(1 m + 1 m) {:.4} tegen 0,9597 W/(m·K), Q {:.2} tegen 28,79 W, \
+         psi {:.4} tegen 0,040 (verdubbeld {:.4}), f {:.3} tegen 0,847 (Tsi,min {:.2} °C), \
+         U ver {:.5} tegen 1D {:.5} ({:.3} %), cellen {} -> {}",
+        l2d_1m, l2d_1m * dt, psi, v.psi.unwrap(), f, uit.tsi_min.as_ref().unwrap().t,
+        q_ver / dt, u_wand, 100.0 * afwijking_u, uit.oplosser.cellen, v.cellen
+    );
+    assert!(afwijking_u < 0.005, "U ver van het raam wijkt {:.3} % af", 100.0 * afwijking_u);
+    assert!(uit.oplosser.balansfout < 1e-6, "balansfout {}", uit.oplosser.balansfout);
+    assert!(v.verschil_psi.unwrap().abs() < 0.02);
+    assert!((l2d_1m - 0.9597).abs() <= 0.015, "L2D {l2d_1m}");
+    assert!((psi - 0.040).abs() <= 0.015, "psi {psi}");
+    assert!((f - 0.847).abs() <= 0.03, "f {f}");
+}

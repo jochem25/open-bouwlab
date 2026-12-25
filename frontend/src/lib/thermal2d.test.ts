@@ -75,6 +75,22 @@ describe("WASM-kern", () => {
     expect(uit.f_rsi!).toBeLessThan(0.75);
   });
 
+  it("test e (Febelcem S01-08): L2D, psi en f binnen de vooraf vastgelegde tolerantie", () => {
+    const invoer = JSON.parse(readFileSync(resolve(ROOT, "tests/verification/thermal2d_febelcem-s01-08/input.json"), "utf8")) as T2dInvoer;
+    const uit = kern(invoer);
+    const dt = invoer.t_binnen - invoer.t_buiten;
+    const gevel = invoer.delen_1d[0]!;
+    const ver = uit.randen.find((r) => r.naam === "binnen wand ver")!;
+    const uVer = ver.warmtestroom / (ver.lengte / 1000) / dt;
+    expect(Math.abs(uVer - gevel.u) / gevel.u).toBeLessThan(0.005);
+    // Fiche: Q 28,79 W bij 1 m gevel + 1 m raam en 30 K; psi 0,040; f 0,85 (Tsi 15,40 °C).
+    const l2d1m = uit.l2d - gevel.u * (gevel.lengte / 1000 - 1);
+    expect(Math.abs(l2d1m - 0.9597)).toBeLessThanOrEqual(0.015);
+    expect(Math.abs(uit.psi! - 0.04)).toBeLessThanOrEqual(0.015);
+    expect(Math.abs(uit.f_rsi! - 0.847)).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(uit.verdubbeling!.verschil_psi!)).toBeLessThan(0.02);
+  });
+
   it("meldt omtrekstukken die na het vergroten van een rechthoek maar deels een rand hebben", () => {
     const detail = wandDetail([{ materialId: "metselwerk-kalkzandsteen", thickness: 200, lambdaOverride: 0.05 }], { rSi: 0.13, rSe: 0.04 });
     expect(deelsGedekt(detail)).toEqual([]);
