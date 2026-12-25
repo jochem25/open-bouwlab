@@ -32,15 +32,17 @@ const MAX_MISSING_PATHS = 10;
 const BENG_IMPORT_BRON_PREFIX = "beng-import:";
 import type { Uniec3CertifiedResults } from "../types/uniec";
 import type {
-  AutomationInput,
   BacsClassInput,
   BengResult,
   CoolingGeneratorType,
   CoolingInput,
   DhwGeneratorType,
+  DwtwConnection,
   DhwInput,
   EnergyVentilationSystemType,
   HeatEmissionType,
+  HeatingControlType,
+  HydraulicBalancingType,
   HeatGeneratorType,
   HeatingInput,
   HrBoilerClass,
@@ -59,6 +61,7 @@ import {
   INPUT_CLASS,
   LabeledField,
   NumberField,
+  RequiredNumberField,
   SelectField,
 } from "../components/beng/fields";
 import { BengGeometryEditor } from "../components/beng/BengGeometryEditor";
@@ -90,6 +93,19 @@ const HEAT_EMISSIONS: Array<{ value: HeatEmissionType; label: string }> = [
   { value: "radiant_panel", label: "Stralingspanelen" },
 ];
 
+const HEATING_CONTROLS: Array<{ value: HeatingControlType; label: string }> = [
+  { value: "unknown", label: "Onbekend of overig" },
+  { value: "main_room_thermostat", label: "Thermostaat in hoofdvertrek" },
+  { value: "central_with_room_valves", label: "Centraal met naregeling per ruimte" },
+  { value: "individual_per_room", label: "Thermostaat in ieder vertrek" },
+];
+
+const HYDRAULIC_BALANCING: Array<{ value: HydraulicBalancingType; label: string }> = [
+  { value: "none_or_unknown", label: "Niet of onbekend" },
+  { value: "static", label: "Statisch" },
+  { value: "dynamic", label: "Dynamisch" },
+];
+
 const DHW_GENERATORS: Array<{ value: DhwGeneratorType; label: string }> = [
   { value: "hr_combi_boiler", label: "HR-combiketel (gas)" },
   { value: "electric_boiler", label: "Elektrische boiler" },
@@ -113,11 +129,24 @@ const COOLING_GENERATORS: Array<{ value: CoolingGeneratorType; label: string }> 
     { value: "free_cooling", label: "Vrije koeling" },
   ];
 
+const DWTW_CONNECTIONS: Array<{ value: DwtwConnection; label: string }> = [
+  { value: "shared_or_unknown", label: "Gezamenlijk of onbekend" },
+  { value: "mixer_and_appliance", label: "Mengkraan en toestel" },
+  { value: "mixer_only", label: "Alleen mengkraan" },
+  { value: "appliance_only", label: "Alleen toestel" },
+];
+
 const BACS_CLASSES: Array<{ value: BacsClassInput; label: string }> = [
-  { value: "A", label: "A — high performance" },
-  { value: "B", label: "B — advanced" },
-  { value: "C", label: "C — standaard (referentie)" },
-  { value: "D", label: "D — niet energiezuinig" },
+  { value: "A", label: "A: hoogste energieprestatie" },
+  { value: "B", label: "B: geavanceerd" },
+  { value: "C", label: "C: standaard" },
+  { value: "D", label: "D: niet energie-efficiënt" },
+];
+
+const SYSTEM_POWERS: Array<{ value: "unknown" | "above" | "below"; label: string }> = [
+  { value: "unknown", label: "Onbekend (telt als > 290 kW)" },
+  { value: "above", label: "> 290 kW" },
+  { value: "below", label: "≤ 290 kW" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -522,7 +551,7 @@ export function Beng() {
         title={t("beng.title", "BENG — NTA 8800 energieprestatie")}
         subtitle={t(
           "beng.subtitle",
-          "BENG 1/2/3 + TOjuli + energielabel op basis van shared + geometrie + installaties",
+          "BENG 1/2/3 + TOjuli + indicatieve labelklasse op basis van shared + geometrie + installaties",
         )}
         actions={
           <div className="flex gap-2">
@@ -669,7 +698,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.heating.cop", "SCOP")}
                   unit="—"
-                  step={0.1}
                   value={heating.cop}
                   onChange={(v) => patchHeating({ cop: v })}
                   hint="Warmtepomp: 3,0–5,5"
@@ -687,7 +715,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.heating.districtFactor", "Grensvlak-factor")}
                   unit="0..1"
-                  step={0.01}
                   value={heating.district_factor}
                   onChange={(v) => patchHeating({ district_factor: v })}
                 />
@@ -698,6 +725,20 @@ export function Beng() {
                 options={HEAT_EMISSIONS}
                 onChange={(v) => patchHeating({ emission: v })}
               />
+              <SelectField
+                label={t("beng.heating.control", "Regeling")}
+                value={heating.control_type ?? "unknown"}
+                options={HEATING_CONTROLS}
+                onChange={(v) => patchHeating({ control_type: v })}
+              />
+              {heating.emission !== "air_heating" && (
+                <SelectField
+                  label={t("beng.heating.balancing", "Waterzijdig inregelen")}
+                  value={heating.hydraulic_balancing ?? "none_or_unknown"}
+                  options={HYDRAULIC_BALANCING}
+                  onChange={(v) => patchHeating({ hydraulic_balancing: v })}
+                />
+              )}
             </div>
             <SourceRow
               source={heating.source}
@@ -730,7 +771,6 @@ export function Beng() {
                       : t("beng.dhw.efficiency", "η_W;gen")
                   }
                   unit="—"
-                  step={0.05}
                   value={dhw.efficiency}
                   onChange={(v) => patchDhw({ efficiency: v })}
                   hint="Leeg = crate-forfait per type"
@@ -752,17 +792,22 @@ export function Beng() {
               {dwtw && (
                 <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <NumberField
+                  <RequiredNumberField
                     label={t("beng.dhw.dwtwEff", "DWTW-rendement η")}
                     unit="0..1"
-                    step={0.05}
                     value={dwtw.efficiency}
                     onChange={(v) =>
                       patchDhw({
-                        dwtw: { ...dwtw, efficiency: v ?? 0 },
+                        dwtw: { ...dwtw, efficiency: v },
                       })
                     }
-                    hint="Typisch 0,25–0,50"
+                    hint="Verklaring of forfait: 0,40 verticaal, 0,20 horizontaal"
+                  />
+                  <SelectField
+                    label={t("beng.dhw.dwtwConnection", "Aansluiting")}
+                    value={dwtw.aansluiting ?? "shared_or_unknown"}
+                    options={DWTW_CONNECTIONS}
+                    onChange={(v) => patchDhw({ dwtw: { ...dwtw, aansluiting: v } })}
                   />
                 </div>
                 <SourceRow
@@ -802,7 +847,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.vent.wtw", "WTW-rendement η_hr")}
                   unit="0..1"
-                  step={0.05}
                   value={ventilation.wtw_efficiency}
                   onChange={(v) => patchVent({ wtw_efficiency: v })}
                   hint="Typisch 0,75–0,95"
@@ -811,7 +855,6 @@ export function Beng() {
               <NumberField
                 label={t("beng.vent.sfp", "SFP")}
                 unit="W/(m³/h)"
-                step={0.01}
                 value={ventilation.sfp_w_per_m3h}
                 onChange={(v) => patchVent({ sfp_w_per_m3h: v })}
                 placeholder="Auto (tab 11.23)"
@@ -820,7 +863,6 @@ export function Beng() {
               <NumberField
                 label={t("beng.vent.supply", "Mech. toevoer")}
                 unit="m³/h"
-                step={1}
                 value={ventilation.mechanical_supply_m3_per_h}
                 onChange={(v) => patchVent({ mechanical_supply_m3_per_h: v })}
                 placeholder="Auto"
@@ -828,7 +870,6 @@ export function Beng() {
               <NumberField
                 label={t("beng.vent.exhaust", "Mech. afvoer")}
                 unit="m³/h"
-                step={1}
                 value={ventilation.mechanical_exhaust_m3_per_h}
                 onChange={(v) => patchVent({ mechanical_exhaust_m3_per_h: v })}
                 placeholder="Auto"
@@ -864,7 +905,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.cooling.seer", "SEER")}
                   unit="—"
-                  step={0.1}
                   value={cooling.seer}
                   onChange={(v) => patchCooling({ seer: v })}
                   hint="Compressie: 3,0–6,0"
@@ -874,7 +914,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.cooling.cop", "COP")}
                   unit="—"
-                  step={0.1}
                   value={cooling.cop}
                   onChange={(v) => patchCooling({ cop: v })}
                   hint="Absorptie: 0,6–1,3"
@@ -884,7 +923,6 @@ export function Beng() {
                 <NumberField
                   label={t("beng.cooling.freeFraction", "Benuttingsfractie")}
                   unit="0..1"
-                  step={0.05}
                   value={cooling.free_cooling_fraction}
                   onChange={(v) => patchCooling({ free_cooling_fraction: v })}
                 />
@@ -913,42 +951,39 @@ export function Beng() {
                 className="space-y-2 rounded-md border border-[var(--oaec-border-subtle)] p-3"
               >
                 <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
-                <NumberField
+                <RequiredNumberField
                   label={t("beng.pv.kwp", "Piekvermogen")}
                   unit="kWp"
-                  step={0.1}
                   value={field.peak_power_kwp}
                   onChange={(v) =>
                     setPv(
                       pv.map((p, i) =>
-                        i === idx ? { ...p, peak_power_kwp: v ?? 0 } : p,
+                        i === idx ? { ...p, peak_power_kwp: v } : p,
                       ),
                     )
                   }
                 />
-                <NumberField
+                <RequiredNumberField
                   label={t("beng.pv.azimuth", "Azimut")}
                   unit="°"
-                  step={1}
                   value={field.azimuth_degrees}
                   onChange={(v) =>
                     setPv(
                       pv.map((p, i) =>
-                        i === idx ? { ...p, azimuth_degrees: v ?? 0 } : p,
+                        i === idx ? { ...p, azimuth_degrees: v } : p,
                       ),
                     )
                   }
                   hint="0=N, 90=O, 180=Z, 270=W"
                 />
-                <NumberField
+                <RequiredNumberField
                   label={t("beng.pv.tilt", "Helling")}
                   unit="°"
-                  step={1}
                   value={field.tilt_degrees}
                   onChange={(v) =>
                     setPv(
                       pv.map((p, i) =>
-                        i === idx ? { ...p, tilt_degrees: v ?? 0 } : p,
+                        i === idx ? { ...p, tilt_degrees: v } : p,
                       ),
                     )
                   }
@@ -990,27 +1025,69 @@ export function Beng() {
           </div>
         </Card>
 
-        {/* -- BACS -- */}
+        {/* -- BACS: alleen utiliteit kent een correctie (NTA 8800 §5.5.8) -- */}
+        {projectV2.shared.building_type.kind === "utiliteit" && (
+        <>
+        <Card title={t("beng.bacs.power", "Vermogen verwarming en koeling")}>
+          <SelectField
+            label={t("beng.bacs.powerLabel", "Grootste verwarmings- of koelsysteem")}
+            value={
+              energy?.system_power_above_290_kw == null
+                ? "unknown"
+                : energy?.system_power_above_290_kw
+                  ? "above"
+                  : "below"
+            }
+            options={SYSTEM_POWERS}
+            onChange={(v) =>
+              updateEnergy({
+                system_power_above_290_kw: v === "unknown" ? null : v === "above",
+              })
+            }
+          />
+        </Card>
         <ToggleCard
-          title={t("beng.bacs.title", "Gebouwautomatisering (H.15)")}
+          title={t("beng.bacs.title", "Gebouwautomatisering (BACS)")}
           enabled={!!automation}
           onToggle={(on) =>
             updateEnergy({
-              automation: on ? ({ bacs_class: "C" } as AutomationInput) : null,
+              automation: on
+                ? { bacs_class: "C", energy_management_class: "C" }
+                : null,
             })
           }
         >
           {automation && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <SelectField
-                label={t("beng.bacs.class", "BACS-klasse")}
+                label={t("beng.bacs.class", "Klasse automatische regelingen")}
                 value={automation.bacs_class}
                 options={BACS_CLASSES}
-                onChange={(v) => updateEnergy({ automation: { bacs_class: v } })}
+                onChange={(v) =>
+                  updateEnergy({
+                    automation: {
+                      energy_management_class: automation.bacs_class,
+                      ...automation,
+                      bacs_class: v,
+                    },
+                  })
+                }
+              />
+              <SelectField
+                label={t("beng.bacs.managementClass", "Klasse energiemanagement")}
+                value={automation.energy_management_class ?? "D"}
+                options={BACS_CLASSES}
+                onChange={(v) =>
+                  updateEnergy({
+                    automation: { ...automation, energy_management_class: v },
+                  })
+                }
               />
             </div>
           )}
         </ToggleCard>
+        </>
+        )}
           </div>
         )}
 
@@ -1057,14 +1134,20 @@ function BengResultView({
             </p>
           </div>
         )}
-        {/* Energielabel prominent */}
+        {/* Labelklasse (indicatief) */}
         <div className="flex items-center gap-4">
           <div className="rounded-md border border-primary/40 bg-primary/10 px-5 py-3">
             <div className="text-xs text-on-surface-muted">
-              {t("beng.result.label", "Energielabel")}
+              {t("beng.result.labelIndicatief", "Labelklasse (indicatief)")}
             </div>
             <div className="text-3xl font-bold text-primary">
               {result.energy_label}
+            </div>
+            <div className="max-w-[14rem] text-xs text-on-surface-muted">
+              {t(
+                "beng.result.labelHint",
+                "Eigen klassengrenzen, niet die van de Regeling energieprestatie gebouwen. Geen geldig energielabel.",
+              )}
             </div>
           </div>
           <div className="grid flex-1 grid-cols-2 gap-3 text-sm sm:grid-cols-4">

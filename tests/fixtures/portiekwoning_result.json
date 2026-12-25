@@ -2,7 +2,7 @@
   "rooms": [
     {
       "basis_heat_loss": 846.5507,
-      "extra_heat_loss": 1144.4445756442028,
+      "extra_heat_loss": 1102.9893366078813,
       "heating_up": {
         "a_g": 28.2,
         "norm_refs": [
@@ -30,9 +30,9 @@
         "phi_wall_loss": 0.0
       },
       "theta_i": 20.0,
-      "total_heat_loss": 1990.9952756442028,
+      "total_heat_loss": 1949.5400366078813,
       "transmission": {
-        "h_t_adjacent_buildings": 16.0606,
+        "h_t_adjacent_buildings": 12.426704,
         "h_t_adjacent_rooms": 1.5095966666666665,
         "h_t_exterior": 23.995800000000003,
         "h_t_ground": 0.0,
@@ -45,7 +45,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": 1246.9799
+        "phi_t": 1137.9630200000001
       },
       "ventilation": {
         "f_v": 1.0,
@@ -63,7 +63,7 @@
     },
     {
       "basis_heat_loss": 383.3772,
-      "extra_heat_loss": 430.3248696612828,
+      "extra_heat_loss": 399.81872175276436,
       "heating_up": {
         "a_g": 14.94,
         "norm_refs": [
@@ -91,9 +91,9 @@
         "phi_wall_loss": 0.0
       },
       "theta_i": 20.0,
-      "total_heat_loss": 813.7020696612828,
+      "total_heat_loss": 783.1959217527644,
       "transmission": {
-        "h_t_adjacent_buildings": 9.258566666666669,
+        "h_t_adjacent_buildings": 7.588329333333334,
         "h_t_adjacent_rooms": -0.70308,
         "h_t_exterior": 12.0692,
         "h_t_ground": 0.0,
@@ -106,7 +106,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": 618.7406000000001
+        "phi_t": 568.6334800000001
       },
       "ventilation": {
         "f_v": 0.0,
@@ -124,7 +124,7 @@
     },
     {
       "basis_heat_loss": 186.3162,
-      "extra_heat_loss": 181.2214943273838,
+      "extra_heat_loss": 166.49873124516597,
       "heating_up": {
         "a_g": 4.77,
         "norm_refs": [
@@ -152,9 +152,9 @@
         "phi_wall_loss": 0.0
       },
       "theta_i": 22.0,
-      "total_heat_loss": 367.5376943273838,
+      "total_heat_loss": 352.814931245166,
       "transmission": {
-        "h_t_adjacent_buildings": 2.794921875,
+        "h_t_adjacent_buildings": 1.6769531249999998,
         "h_t_adjacent_rooms": 5.82238125,
         "h_t_exterior": 0.0,
         "h_t_ground": 0.0,
@@ -167,25 +167,25 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": 275.7537
+        "phi_t": 239.9787
       },
       "ventilation": {
         "f_v": 0.21875,
-        "h_v": 3.675,
+        "h_v": 3.6750000000000003,
         "norm_refs": [
           "ISSO_51_2023_formule4_3_erratum",
           "ISSO_51_2023_formule4_6b_erratum",
           "ISSO_51_2023_formule3_3_erratum"
         ],
-        "phi_v": 117.6,
-        "phi_vent": 117.6,
+        "phi_v": 117.60000000000001,
+        "phi_vent": 117.60000000000001,
         "q_v": 14.0,
         "q_v_minimum": 14.0
       }
     },
     {
       "basis_heat_loss": 614.8773,
-      "extra_heat_loss": 332.009395859575,
+      "extra_heat_loss": 318.7432492446546,
       "heating_up": {
         "a_g": 8.76,
         "norm_refs": [
@@ -200,7 +200,7 @@
           "ISSO_51_2023_formule4_1_erratum",
           "ISSO_51_2023_formule_e5_erratum"
         ],
-        "phi_i": 41.6448,
+        "phi_i": 41.644800000000004,
         "z_i": 1.0
       },
       "room_id": "r4",
@@ -213,9 +213,9 @@
         "phi_wall_loss": 0.0
       },
       "theta_i": 20.0,
-      "total_heat_loss": 946.886695859575,
+      "total_heat_loss": 933.6205492446545,
       "transmission": {
-        "h_t_adjacent_buildings": 4.015,
+        "h_t_adjacent_buildings": 2.5549999999999997,
         "h_t_adjacent_rooms": 3.0271499999999993,
         "h_t_exterior": 14.5974,
         "h_t_ground": 0.0,
@@ -228,7 +228,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": 693.6825
+        "phi_t": 649.8824999999999
       },
       "ventilation": {
         "f_v": 1.0,
@@ -245,8 +245,8 @@
       }
     },
     {
-      "basis_heat_loss": 416.1828,
-      "extra_heat_loss": 491.9546548219663,
+      "basis_heat_loss": 416.18280000000004,
+      "extra_heat_loss": 472.5444501853768,
       "heating_up": {
         "a_g": 12.9,
         "norm_refs": [
@@ -274,9 +274,9 @@
         "phi_wall_loss": 0.0
       },
       "theta_i": 20.0,
-      "total_heat_loss": 908.1374548219663,
+      "total_heat_loss": 888.7272501853768,
       "transmission": {
-        "h_t_adjacent_buildings": 5.9125,
+        "h_t_adjacent_buildings": 3.7625,
         "h_t_adjacent_rooms": 0.14756000000000002,
         "h_t_exterior": 11.8244,
         "h_t_ground": 0.0,
@@ -289,7 +289,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": 536.5338
+        "phi_t": 472.03380000000004
       },
       "ventilation": {
         "f_v": 1.0,
@@ -302,12 +302,12 @@
         "phi_v": 417.6,
         "phi_vent": 360.576,
         "q_v": 11.6,
-        "q_v_minimum": 11.61
+        "q_v_minimum": 11.610000000000001
       }
     },
     {
-      "basis_heat_loss": 477.9879,
-      "extra_heat_loss": 564.0187710018258,
+      "basis_heat_loss": 477.98789999999997,
+      "extra_heat_loss": 545.133093816914,
       "heating_up": {
         "a_g": 13.67,
         "norm_refs": [
@@ -335,9 +335,9 @@
         "phi_wall_loss": 0.0
       },
       "theta_i": 20.0,
-      "total_heat_loss": 1042.006671001826,
+      "total_heat_loss": 1023.1209938169139,
       "transmission": {
-        "h_t_adjacent_buildings": 8.629683333333332,
+        "h_t_adjacent_buildings": 7.1552006666666665,
         "h_t_adjacent_rooms": 1.66005,
         "h_t_exterior": 11.561,
         "h_t_ground": 0.0,
@@ -350,7 +350,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": 694.888
+        "phi_t": 650.6535200000001
       },
       "ventilation": {
         "f_v": 1.0,
@@ -368,7 +368,7 @@
     },
     {
       "basis_heat_loss": -247.6699,
-      "extra_heat_loss": 190.6059768212949,
+      "extra_heat_loss": 191.08416574902276,
       "heating_up": {
         "a_g": 6.24,
         "norm_refs": [
@@ -398,7 +398,7 @@
       "theta_i": 15.0,
       "total_heat_loss": 0.0,
       "transmission": {
-        "h_t_adjacent_buildings": 0.31200000000000006,
+        "h_t_adjacent_buildings": 0.6240000000000001,
         "h_t_adjacent_rooms": -11.020996,
         "h_t_exterior": 0.0,
         "h_t_ground": 0.0,
@@ -411,7 +411,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": -239.8699
+        "phi_t": -232.0699
       },
       "ventilation": {
         "f_v": 1.0,
@@ -429,7 +429,7 @@
     },
     {
       "basis_heat_loss": -80.02960000000002,
-      "extra_heat_loss": 29.08683722923481,
+      "extra_heat_loss": 29.22689856963958,
       "heating_up": {
         "a_g": 1.32,
         "norm_refs": [
@@ -459,7 +459,7 @@
       "theta_i": 15.0,
       "total_heat_loss": 0.0,
       "transmission": {
-        "h_t_adjacent_buildings": 0.066,
+        "h_t_adjacent_buildings": 0.132,
         "h_t_adjacent_rooms": -3.2011840000000005,
         "h_t_exterior": 0.0,
         "h_t_ground": 0.0,
@@ -472,7 +472,7 @@
           "ISSO_51_2023_formule4_14",
           "ISSO_51_2023_formule4_18"
         ],
-        "phi_t": -78.37960000000001
+        "phi_t": -76.7296
       },
       "ventilation": {
         "f_v": 0.0,
@@ -492,18 +492,18 @@
   "summary": {
     "aggregation_method": "norm_strict",
     "collective_contribution": 5454.850262350135,
-    "connection_capacity": 5786.111083675853,
+    "connection_capacity": 5651.159265880506,
     "phi_basis_build": 2597.5926,
     "phi_basis_total": 2597.5926,
-    "phi_extra_quadratic": 3188.5184836758526,
-    "phi_hl_build": 5786.111083675853,
-    "phi_hl_verdeler": 5786.111083675853,
+    "phi_extra_quadratic": 3053.566665880506,
+    "phi_hl_build": 5651.159265880506,
+    "phi_hl_verdeler": 5651.159265880506,
     "phi_hu_building": 1997.6,
-    "phi_t_iabe_building": 1415.178,
+    "phi_t_iabe_building": 1077.1945199999998,
     "phi_vent_building": 2042.9184,
     "total_envelope_loss": 2333.151,
     "total_heating_up": 1997.6,
-    "total_neighbor_loss": 1415.178,
+    "total_neighbor_loss": 1077.1945199999998,
     "total_system_losses": 0.0,
     "total_ventilation_loss": 2307.36
   }

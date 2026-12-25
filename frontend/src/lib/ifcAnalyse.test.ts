@@ -142,21 +142,22 @@ describe("analyseIfc", () => {
     expect(x.withCredentials).toBe(true);
   });
 
-  it("stuurt uitvoer=thermal,beng alleen mee als BENG gevraagd is", async () => {
+  it("vraagt altijd ventilatie, en BENG alleen als dat gekozen is", async () => {
     vi.stubGlobal("XMLHttpRequest", FakeXhr);
     const ok = { engine: { name: "e", version: "1" }, thermal: {}, qc: { verdict: "ok", findings: [] } };
     const p1 = analyseIfc(file, undefined, { beng: true });
     const form1 = FakeXhr.last.send.mock.calls[0]![0] as FormData;
     FakeXhr.last.respond(200, ok);
     await p1;
-    expect(form1.get("uitvoer")).toBe("thermal,beng");
+    expect(form1.get("uitvoer")).toBe("thermal,beng,ventilatie");
     expect(form1.get("file")).toBeInstanceOf(File);
 
     const p2 = analyseIfc(file);
     const form2 = FakeXhr.last.send.mock.calls[0]![0] as FormData;
     FakeXhr.last.respond(200, ok);
     await p2;
-    expect(form2.has("uitvoer")).toBe(false);
+    expect(form2.get("uitvoer")).toBe("thermal,ventilatie");
+    expect(form2.has("project")).toBe(false);
   });
 
   it("mapt een 503 naar de nette melding", async () => {

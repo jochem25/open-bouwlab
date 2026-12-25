@@ -23,6 +23,7 @@ import i18next from "../../i18n/config";
 export default function RapportTab() {
   const project = useProjectStore((s) => s.project);
   const result = useProjectStore((s) => s.result);
+  const resultStale = useProjectStore((s) => s.resultStale);
   const norm = useProjectStore((s) => s.norm);
   const isso53Building = useProjectStore((s) => s.isso53Building);
   const isso53Rooms = useProjectStore((s) => s.isso53Rooms);
@@ -38,6 +39,10 @@ export default function RapportTab() {
         "Voer eerst een berekening uit voordat je een rapport genereert.",
         "info",
       );
+      return;
+    }
+    if (resultStale) {
+      addToast(i18next.t("resultStale"), "error");
       return;
     }
     setIsGenerating(true);
@@ -76,6 +81,7 @@ export default function RapportTab() {
   }, [
     project,
     result,
+    resultStale,
     norm,
     isso53Building,
     isso53Rooms,

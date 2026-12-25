@@ -25,7 +25,7 @@ pub mod to_ifcx;
 // Re-export key types
 pub use document::{compose, IfcxDataEntry, IfcxDocument};
 pub use error::{IfcxError, Result};
-pub use from_ifcx::project_from_ifcx;
+pub use from_ifcx::{project_from_ifcx, project_from_ifcx_with_warnings};
 pub use to_ifcx::{project_to_ifcx, result_to_ifcx};
 
 /// Generate the JSON schema for the `IfcxDocument` type.
@@ -40,11 +40,20 @@ pub fn ifcx_schema() -> String {
 ///
 /// Takes an IFCX document containing isso51:: input data,
 /// extracts the Project, runs the calculation, and returns
-/// an IFCX overlay document with isso51::calc:: result attributes.
+/// an IFCX overlay document with isso51::calc:: result attributes. Meldingen bij
+/// het inlezen staan als `isso51::calc::warnings` op het IfcProject.
 pub fn calculate_ifcx(doc: &IfcxDocument) -> Result<IfcxDocument> {
-    let project = project_from_ifcx(doc)?;
+    let (project, warnings) = project_from_ifcx_with_warnings(doc)?;
     let result = isso51_core::calculate(&project)?;
-    Ok(result_to_ifcx(doc, &project, &result))
+    let mut overlay = result_to_ifcx(doc, &project, &result);
+    if !warnings.is_empty() {
+        if let Some(source) = doc.find_by_class(document::ifc_class::PROJECT).first() {
+            let mut entry = IfcxDataEntry::new(&source.path);
+            entry.set_attr(namespace::ns::CALC_WARNINGS, &warnings);
+            overlay.data.push(entry);
+        }
+    }
+    Ok(overlay)
 }
 
 #[cfg(test)]
@@ -82,6 +91,7 @@ mod tests {
                 c_eff: None,
                 built_after_2015: true,
                 all_floor_heating: false,
+                thermal_bridge_situation: None,
             },
             climate: DesignConditions::default(),
             ventilation: VentilationConfig {
@@ -147,13 +157,15 @@ mod tests {
         air_source_room_id: None,
                 internal_air_temperature: None,
                 clamp_positive: true,
+                unheated: false,
             }],
         }
     }
 
     #[test]
     fn test_project_to_ifcx_roundtrip() {
-        let original = test_project();
+        let mut original = test_project();
+        original.ventilation.frost_protection = Some(enums::FrostProtectionType::CentralPreheating);
 
         // Project → IFCX
         let doc = project_to_ifcx(&original);
@@ -170,6 +182,10 @@ mod tests {
         // Verify key fields survived the roundtrip
         assert_eq!(restored.info.name, original.info.name);
         assert_eq!(restored.climate.theta_e, original.climate.theta_e);
+        assert_eq!(
+            restored.ventilation.frost_protection,
+            original.ventilation.frost_protection
+        );
         assert_eq!(restored.building.qv10, original.building.qv10);
         assert_eq!(
             restored.building.total_floor_area,
@@ -181,9 +197,7 @@ mod tests {
         assert_eq!(r.floor_area, 30.0);
         assert_eq!(r.height, 2.6);
         assert_eq!(r.constructions.len(), 2);
-        // HashMap iteration order is non-deterministic, so check both values exist.
-        let mut u_values: Vec<f64> = r.constructions.iter().map(|c| c.u_value).collect();
-        u_values.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let u_values: Vec<f64> = r.constructions.iter().map(|c| c.u_value).collect();
         assert_eq!(u_values, vec![0.22, 1.1]);
     }
 
@@ -311,6 +325,7 @@ mod tests {
         air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         project.rooms.push(bedroom);
 
@@ -393,6 +408,7 @@ mod tests {
                     u_equivalent: 0.25,
                     ground_water_factor: 1.15,
                     fg2: 0.45,
+                    b_prime: Some(5.6),
                 }),
                 has_embedded_heating: false,
                 catalog_ref: None,
@@ -413,6 +429,7 @@ mod tests {
         assert!((gp.u_equivalent - 0.25).abs() < 1e-10);
         assert!((gp.ground_water_factor - 1.15).abs() < 1e-10);
         assert!((gp.fg2 - 0.45).abs() < 1e-10);
+        assert_eq!(gp.b_prime, Some(5.6));
     }
 
     #[test]

@@ -48,6 +48,7 @@ fn create_portiekwoning() -> Project {
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         },
         climate: DesignConditions {
             theta_b_residential: 15.0,
@@ -174,6 +175,7 @@ fn create_room(
         air_source_room_id: None,
         internal_air_temperature: internal_temp,
         clamp_positive: true,
+        unheated: false,
     }
 }
 

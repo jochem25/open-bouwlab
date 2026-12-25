@@ -12,7 +12,8 @@ use crate::{EnergyCarrier, EpError};
 /// Waarden conform NTA 8800:2025+C1:2026 tabel 5.2 (§5.5.5, p. 93-94):
 /// - Aardgas: 1.000 (minimale omzettingsverliezen)
 /// - Elektriciteit (net-mix): 1.450 (gemiddelde Nederlandse energiemix)
-/// - Stadswarmte: 0.000 (default tijdens hervorming warmtewet)
+/// - Stadswarmte: 0.900 (externe warmtelevering zonder kwaliteitsverklaring volgens
+///   bijlage P; mét verklaring geldt de waarde uit die verklaring)
 /// - Biomassa: 0.500 (transport en bewerking)
 /// - Pellets: 0.500 (gestandaardiseerde biomassa)
 /// - Hernieuwbare elektriciteit (PV): **1.450** — de op eigen perceel opgewekte
@@ -36,9 +37,9 @@ use crate::{EnergyCarrier, EpError};
 ///
 /// # Warnings
 ///
-/// - **Stadswarmte factor 0.000:** Dit is een beleidsmatige waarde tijdens
-///   de overgangsperiode warmtewet 2023-2026. In praktijk kan dit per leverancier
-///   variëren van 0.3-1.2 afhankelijk van de bron (restwarmte vs biomassa vs gas).
+/// - **Stadswarmte factor 0.900:** forfait voor externe warmtelevering. Een lagere
+///   factor per warmtenet mag alleen met een kwaliteitsverklaring op basis van
+///   bijlage P; invoer daarvoor bestaat nog niet.
 /// - **Elektriciteit factor 1.450:** Deze waarde daalt geleidelijk door
 ///   toenemend aandeel hernieuwbare opwekking in de Nederlandse energiemix.
 ///
@@ -61,8 +62,7 @@ pub fn primary_factor(carrier: EnergyCarrier) -> Result<f64, EpError> {
         EnergyCarrier::Elektriciteit => 1.450, // Nederlandse energiemix
 
         // Collectieve systemen — tabel 5.2
-        EnergyCarrier::Stadswarmte => 0.000, // Beleidsmatige waarde warmtewet
-        // TODO Wave 3: per-leverancier variatie (0.3-1.2)
+        EnergyCarrier::Stadswarmte => 0.900, // Forfait zonder kwaliteitsverklaring (bijlage P)
 
         // Hernieuwbare energiedragers — tabel 5.2 / tabel 5.4
         EnergyCarrier::Biomassa | EnergyCarrier::Pellets => 0.500, // Transport/bewerking
@@ -79,7 +79,7 @@ mod tests {
     use approx::assert_relative_eq;
 
     #[test]
-    fn primary_factors_match_bijlage_z_2023() {
+    fn primary_factors_match_tabel_5_2() {
         // Fossiele energiedragers
         assert_relative_eq!(
             primary_factor(EnergyCarrier::Aardgas).unwrap(),
@@ -95,7 +95,7 @@ mod tests {
         // Collectieve systemen
         assert_relative_eq!(
             primary_factor(EnergyCarrier::Stadswarmte).unwrap(),
-            0.000,
+            0.900,
             epsilon = 1e-9
         );
 

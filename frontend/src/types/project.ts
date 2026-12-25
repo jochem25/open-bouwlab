@@ -65,6 +65,12 @@ export type InfiltrationMethod =
 export type HeatingControlType = "per_zone" | "self_learning" | "room_thermostat";
 
 export type SecurityClass = "a" | "b" | "c";
+export type ThermalBridgeSituation =
+  | "included_in_u"
+  | "new_with_provisions"
+  | "new_building"
+  | "internal_insulation"
+  | "other";
 
 export type RoomFunction =
   | "living_room"
@@ -158,6 +164,8 @@ export interface GroundParameters {
   u_equivalent: number;
   ground_water_factor?: number;
   fg2?: number;
+  /** B' van het hele gebouw in m; alleen gebruikt als `u_equivalent` 0 is. */
+  b_prime?: number | null;
 }
 
 export interface ConstructionElementLayer {
@@ -177,7 +185,17 @@ export interface ConstructionElementLayer {
     width: number;
     spacing: number;
   };
+  /** Bevestigingsmiddelen door deze (isolatie)laag. */
+  fastener?: {
+    lambdaFastener: number;
+    crossSection: number;
+    countPerM2: number;
+    penetrationDepth: number;
+  };
 }
+
+/** Kozijnmateriaal volgens NTA 8800 tabel L.1/L.2. Mirror van Rust `FrameType`. */
+export type FrameType = "wood_pvc" | "metal_thermal_break" | "metal_no_break";
 
 /**
  * Type randafstandhouder voor de Ψ_g-waarde van de beglazingsrand.
@@ -232,6 +250,8 @@ export interface UwBreakdown {
    * `null`/afwezig = volledig handmatige Ψ_g-invoer.
    */
   spacer?: Spacer | null;
+  /** Kozijnmateriaal voor de Ψ_g-tabelwaarde; afwezig = hout of kunststof. */
+  frame_type?: FrameType;
   /** Effectieve lineaire warmtedoorgangscoëfficiënt Ψ_g in W/(m·K). */
   psi_g: number;
   /** `true` wanneer `psi_g` een handmatige override op de spacer-tabelwaarde is. */
@@ -315,6 +335,8 @@ export interface Room {
    *  `supply_air_temperature` op basis van bron-kamer's θ_i. */
   air_source_room_id?: string | null;
   clamp_positive?: boolean;
+  /** Onverwarmde ruimte: geen eigen warmteverlies, telt niet mee in de totalen. */
+  unheated?: boolean;
   /**
    * Optionele verwijzing naar een `Zone.id` in `Building.zones`.
    * `undefined` = ruimte hoort bij geen enkele zone (default; legacy
@@ -332,11 +354,12 @@ export interface Building {
   security_class: SecurityClass;
   /**
    * Of de woning ná 2015 is gebouwd (nieuwbouw). Stuurt de afkoeling-
-   * bepaling: nieuwbouw → 2 K (resp. 1 K bij Ū≤0,5). Default = `true`
-   * (nieuwbouw-scope; bestaande bouw met Afb. 2.7-grafiek is nog niet
-   * geïmplementeerd — zie TODO in `calc/heating_up.rs`).
+   * bepaling (ISSO 51:2023 Afb. 2.6): nieuwbouw → Afb. 2.7, anders 3 K.
+   * Default = `true`.
    */
   built_after_2015?: boolean;
+  /** Forfaitaire koudebrugtoeslag (ISSO 51:2023 tabel 2.2). `null` = overige situaties (0,10). */
+  thermal_bridge_situation?: ThermalBridgeSituation | null;
   /**
    * Effectieve warmtecapaciteit `c_eff` van het gebouw [Wh/(m³·K)] — bepaalt de
    * gebouwzwaarte voor Tabel 2.10 (`c_eff ≤ 70` → ZL+L+M, anders Z).

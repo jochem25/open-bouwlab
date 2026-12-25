@@ -3,6 +3,7 @@
  *
  * Matches the thermal-import.schema.json v1 contract.
  */
+import type { DesignUValue } from "./designU";
 import { API_PREFIX } from "./constants";
 import { authFetch } from "./backend";
 import { matchIfcMaterial } from "./ifcMaterialMatcher";
@@ -42,6 +43,10 @@ export interface ThermalRoom {
   function?: string | null;
   /** Herkomst van `function` (bv. pset of IfcSpace-eigenschap). Additief. */
   function_source?: string | null;
+  /** Ontwerpbinnentemperatuur uit het model [graden C]; de Rust-import zet hem op `custom_temperature`. */
+  design_temperature_c?: number | null;
+  /** Herkomst van `design_temperature_c`. */
+  design_temperature_source?: string | null;
 }
 
 export interface ThermalConstructionLayer {
@@ -69,6 +74,12 @@ export interface ThermalConstruction {
    * geleverd en wordt door de import niet gespiegeld.
    */
   pair_id?: string;
+  /** GlobalId van het bouwdeel in het IFC. */
+  ifc_global_id?: string;
+  /** Ontwerp-U uit het model [W/(m²·K)]; rekent niet mee. */
+  design_u_value?: number;
+  /** Het veld waar `design_u_value` uit komt. */
+  design_u_source?: string;
 }
 
 export type ThermalOpeningType = "window" | "door" | "curtain_wall";
@@ -85,6 +96,8 @@ export interface ThermalOpening {
   revit_type_name?: string;
   /** 3D surface vertices in meters (v1.1, additive). */
   vertices?: [number, number, number][];
+  /** GlobalId van het kozijn in het IFC. */
+  ifc_global_id?: string;
 }
 
 export interface ThermalOpenConnection {
@@ -146,6 +159,16 @@ export interface CatalogEntry {
   total_area_m2: number;
   /** Number of raw surfaces in the source export that use this entry. */
   surface_count: number;
+  /** Verschillende ontwerp-U-waarden uit het model bij deze opbouw. */
+  design_u_values?: DesignUValue[];
+}
+
+/** Herkomst van een rekenelement: bronvlakken en IFC-elementen (Rust `ElementSource`). */
+export interface ElementSource {
+  /** `ConstructionElement.id` in het project. */
+  element_id: string;
+  source_ids: string[];
+  ifc_global_ids: string[];
 }
 
 export interface ThermalImportRoomPolygon {
@@ -182,6 +205,8 @@ export interface ThermalImportResult {
   construction_geometries?: SurfaceGeometry[];
   /** Per-opening 3D vertices in meters (v1.1). `id` matches opening.id. */
   opening_geometries?: SurfaceGeometry[];
+  /** Per rekenelement de bronvlakken en IFC-GlobalIds. */
+  element_sources?: ElementSource[];
 }
 
 // ---------------------------------------------------------------------------
@@ -380,8 +405,10 @@ export function applyEditsToProject(
 
       // Update room function if user changed type from heated↔unheated
       let updatedRoom = room;
-      if (editedType === "unheated" && room.function !== "storage") {
-        updatedRoom = { ...room, function: "storage" };
+      if (editedType === "unheated") {
+        updatedRoom = { ...room, function: "storage", unheated: true };
+      } else if (editedType === "heated" && room.unheated) {
+        updatedRoom = { ...room, unheated: false };
       }
 
       // Zone-koppeling uit de Revit-export (zie doc-comment).
@@ -454,7 +481,7 @@ export function importCatalogToProjectConstructions(
 }
 
 /** Convert a single CatalogEntry to the shape expected by ensureProjectConstruction. */
-function catalogEntryToProjectConstruction(
+export function catalogEntryToProjectConstruction(
   entry: CatalogEntry,
 ): EnsureProjectConstructionInput {
   // Derive category and verticalPosition from the first used_for combo.
@@ -487,7 +514,9 @@ function catalogEntryToProjectConstruction(
   // coming from the Revit exporter is carried through as `lambdaOverride`
   // so the Rc-calculator can compute R-values even for unmatched materials.
   const layers: CatalogueLayer[] = entry.layers.map((l) => {
-    const match = matchIfcMaterial(l.material);
+    const named = matchIfcMaterial(l.material);
+    // Een luchtlaag zonder herkenbare naam is nog steeds een spouw.
+    const match = !named.material && l.type === "air_gap" ? matchIfcMaterial("spouw") : named;
     const materialId = match.material
       ? match.material.id
       : l.material.trim().toLowerCase() || "onbekend";

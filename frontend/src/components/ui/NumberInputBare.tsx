@@ -19,26 +19,26 @@ import {
   useState,
 } from "react";
 
+import { committableDecimal, isPartialDecimal } from "../../lib/decimalInput";
+
 interface NumberInputBareProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> {
   value: number | string | null | undefined;
   /** Wordt aangeroepen op blur/Enter met de genormaliseerde string-waarde
    *  ("." als decimaalseparator). Empty string betekent leeg veld. */
   onCommit: (value: string) => void;
-}
-
-function normalizeDecimal(raw: string): string {
-  return raw.replace(",", ".");
-}
-
-function isPartialDecimal(raw: string): boolean {
-  if (raw === "") return true;
-  return /^-?(\d+([.,]\d*)?|[.,]\d*|)$/.test(raw);
+  /**
+   * Ook tijdens het typen doorgeven zodra er een geldig getal staat (live
+   * meerekenen). Het veld blijft de getypte tekst tonen, dus "0,05" is
+   * gewoon te typen. Leegmaken wordt pas bij blur/Enter doorgegeven.
+   */
+  live?: boolean;
 }
 
 export function NumberInputBare({
   value,
   onCommit,
+  live = false,
   onBlur,
   onKeyDown,
   ...rest
@@ -57,8 +57,8 @@ export function NumberInputBare({
   }, [value, editing]);
 
   const commit = (rawDraft: string) => {
-    const normalized = normalizeDecimal(rawDraft.trim());
-    if (normalized === lastCommittedRef.current) return;
+    const normalized = committableDecimal(rawDraft);
+    if (normalized === null || normalized === lastCommittedRef.current) return;
     lastCommittedRef.current = normalized;
     onCommit(normalized);
   };
@@ -69,10 +69,14 @@ export function NumberInputBare({
       type="text"
       inputMode="decimal"
       value={editing ? draft : initial}
-      onFocus={() => setEditing(true)}
+      onFocus={() => {
+        setDraft(initial);
+        setEditing(true);
+      }}
       onChange={(e) => {
         if (!isPartialDecimal(e.target.value)) return;
         setDraft(e.target.value);
+        if (live && e.target.value.trim() !== "") commit(e.target.value);
       }}
       onBlur={(e: FocusEvent<HTMLInputElement>) => {
         setEditing(false);

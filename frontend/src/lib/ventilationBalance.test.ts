@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { ModelRoom } from "../components/modeller/types";
 import {
+  BBL_REQUIREMENTS,
   bblDemandDm3s,
   DEFAULT_OCCUPANCY_DM3S_PER_PERSON,
-  isBblDemandIndicative,
+  resolveOccupancy,
+  ventilationTypeOf,
   type VentilationRoomState,
   type VentilationTerminal,
 } from "../types/ventilation";
@@ -335,23 +337,51 @@ describe("bblDemandDm3s — per-persoon utiliteit (Bbl 4.122 lid 2)", () => {
     expect(bblDemandDm3s(40, "sportfunctie", 8)).toBeCloseTo(52, 6);
   });
 
-  it("gezondheidszorg: bedgebied 12, overig 8,5 dm³/s p.p.", () => {
+  it("gezondheidszorg: bedgebied 12, overig 6,5 dm³/s p.p. (Bbl tabel 4.121)", () => {
     expect(
       bblDemandDm3s(30, "gezondheidszorgfunctie (bedgebied)", 4),
     ).toBeCloseTo(48, 6);
-    expect(bblDemandDm3s(30, "gezondheidszorgfunctie", 4)).toBeCloseTo(34, 6);
+    expect(bblDemandDm3s(30, "gezondheidszorgfunctie", 4)).toBeCloseTo(26, 6);
   });
 
-  it("minimum blijft de ondergrens bij een kleine bezetting", () => {
-    // 1 persoon winkel → 4 dm³/s < minimum 7 → 7.
-    expect(bblDemandDm3s(2, "winkelfunctie", 1)).toBe(7);
+  it("logies: 12 dm³/s p.p. (Bbl tabel 4.121)", () => {
+    expect(bblDemandDm3s(20, "logiesfunctie", 2)).toBeCloseTo(24, 6);
   });
 
-  it("zonder bezetting: indicatieve m²-fallback (max(opp × 0,9, minimum))", () => {
-    expect(bblDemandDm3s(60, "onderwijsfunctie")).toBeCloseTo(54, 6);
-    expect(bblDemandDm3s(60, "onderwijsfunctie", 0)).toBeCloseTo(54, 6);
-    // Kleine ruimte → ondergrens 7.
-    expect(bblDemandDm3s(5, "kantoorfunctie")).toBe(7);
+  it("lid 2 kent geen ondergrens van 7 dm³/s", () => {
+    expect(bblDemandDm3s(2, "winkelfunctie", 1)).toBe(4);
+  });
+
+  it("zonder personen telt de standaardbezetting uit ISSO 53 tabel 4.11", () => {
+    // 20 m² per persoon → 2 personen × 6,5.
+    expect(bblDemandDm3s(30, "kantoorfunctie")).toBe(13);
+    expect(bblDemandDm3s(30, "kantoorfunctie", 0)).toBe(13);
+    // 8 m² per persoon → 8 personen × 8,5.
+    expect(bblDemandDm3s(60, "onderwijsfunctie")).toBe(68);
+    expect(bblDemandDm3s(30, "kantoorfunctie", 4)).toBe(26);
+  });
+
+  it("zonder personen en zonder standaardwaarde is er geen eis", () => {
+    for (const fn of ["winkelfunctie", "sportfunctie", "industriefunctie"]) {
+      expect(bblDemandDm3s(30, fn)).toBeNull();
+    }
+  });
+
+  it("per m² alleen bij wonen: ruimte 0,7 en gebied 0,9", () => {
+    expect(bblDemandDm3s(20, "verblijfsruimte")).toBeCloseTo(14, 6);
+    expect(bblDemandDm3s(20, "verblijfsgebied")).toBeCloseTo(18, 6);
+    const perM2 = Object.entries(BBL_REQUIREMENTS)
+      .filter(([, req]) => req.dm3PerM2 > 0)
+      .map(([fn]) => fn);
+    expect(perM2.sort()).toEqual([
+      "verblijfsgebied",
+      "verblijfsruimte",
+      "woonfunctie",
+    ]);
+  });
+
+  it("overige gebruiksfunctie heeft geen eis (tabel 4.121 rij 11)", () => {
+    expect(bblDemandDm3s(50, "overige gebruiksfunctie")).toBe(0);
   });
 
   it("woonfunctie blijft ongewijzigd: 4,0-toeslag, nooit indicatief", () => {
@@ -362,22 +392,63 @@ describe("bblDemandDm3s — per-persoon utiliteit (Bbl 4.122 lid 2)", () => {
   });
 });
 
-describe("isBblDemandIndicative", () => {
-  it("persoon-gebaseerde functie zonder bezetting → indicatief", () => {
-    expect(isBblDemandIndicative("onderwijsfunctie")).toBe(true);
-    expect(isBblDemandIndicative("onderwijsfunctie", 0)).toBe(true);
-    expect(isBblDemandIndicative("kantoorfunctie", undefined)).toBe(true);
+describe("resolveOccupancy", () => {
+  const densities = { kantoorfunctie: 10 };
+
+  it("invoer bij de ruimte gaat voor de projectdichtheid", () => {
+    expect(resolveOccupancy(30, "kantoorfunctie", 5, densities)).toEqual({
+      persons: 5,
+      source: "room",
+    });
   });
 
-  it("met bezetting → niet indicatief", () => {
-    expect(isBblDemandIndicative("onderwijsfunctie", 30)).toBe(false);
+  it("meldt of een dichtheid van het project of een aanname is", () => {
+    const source = (d?: typeof densities) =>
+      resolveOccupancy(30, "kantoorfunctie", undefined, d)?.source;
+    expect(source(densities)).toBe("density");
+    expect(source()).toBe("standard");
   });
 
-  it("oppervlakte-gebaseerde functies zijn nooit indicatief", () => {
-    expect(isBblDemandIndicative("woonfunctie")).toBe(false);
-    expect(isBblDemandIndicative("verblijfsruimte")).toBe(false);
-    expect(isBblDemandIndicative("keuken")).toBe(false);
-    expect(isBblDemandIndicative("badruimte", undefined)).toBe(false);
+  it("rondt het afgeleide aantal naar boven af, minimaal 1", () => {
+    const persons = (area: number) =>
+      resolveOccupancy(area, "kantoorfunctie", undefined, densities)?.persons;
+    expect(persons(30)).toBe(3);
+    expect(persons(31)).toBe(4);
+    expect(persons(2)).toBe(1);
+    expect(bblDemandDm3s(31, "kantoorfunctie", undefined, densities)).toBe(26);
+  });
+
+  it("een dichtheid geldt alleen voor de eigen functie", () => {
+    expect(
+      resolveOccupancy(30, "winkelfunctie", undefined, densities)?.source,
+    ).toBe("missing");
+    expect(resolveOccupancy(30, "verblijfsruimte", 2)).toBeUndefined();
+  });
+});
+
+describe("ruimte zonder aantal personen in de balans", () => {
+  const shop = (occupancy?: number) =>
+    computeRoomVentilation(30, "custom", {
+      ventilationFunction: "winkelfunctie",
+      requiredSupplyDm3s: 0,
+      requiredExhaustDm3s: 0,
+      ...(occupancy !== undefined ? { occupancy } : {}),
+    });
+
+  it("blijft een toevoerruimte en geeft geen oordeel in balans", () => {
+    const vr = shop();
+    expect(vr.occupancySource).toBe("missing");
+    expect(ventilationTypeOf(vr)).toBe("supply");
+    const balance = aggregateVentilationBalance({ a: vr }, [], "D");
+    expect(balance.occupancyMissingCount).toBe(1);
+    expect(balance.imbalanceDm3s).toBe(0);
+    expect(balance.balanced).toBe(false);
+  });
+
+  it("telt gewoon mee zodra het aantal personen er is", () => {
+    const balance = aggregateVentilationBalance({ a: shop(4) }, [], "D");
+    expect(balance.occupancyMissingCount).toBe(0);
+    expect(balance.totalRequiredSupplyDm3s).toBe(16);
   });
 });
 

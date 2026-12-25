@@ -129,7 +129,7 @@ server.tool(
   "Bereken warmteverlies (ISSO 51:2023) van een Project JSON. Geeft de full ProjectResult terug — per-room phi_HL/phi_T/phi_V plus building summary (connection_capacity, total_envelope_loss, etc).",
   {
     project: z
-      .record(z.unknown())
+      .record(z.string(), z.unknown())
       .describe("Volledig Project JSON object (zie schemas/v1/project.schema.json)."),
   },
   async ({ project }) => {
@@ -340,7 +340,7 @@ server.resource(
   "current-project",
   "project://current",
   {
-    name: "Current project",
+    title: "Current project",
     description: "Het project zoals laatst ingeladen of berekend in deze sessie.",
     mimeType: "application/json",
   },
@@ -361,7 +361,7 @@ server.resource(
   "current-result",
   "result://current",
   {
-    name: "Current result",
+    title: "Current result",
     description: "Berekend resultaat van het laatst geladen project.",
     mimeType: "application/json",
   },

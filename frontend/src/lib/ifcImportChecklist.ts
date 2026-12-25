@@ -16,8 +16,15 @@ import {
   ROOM_FUNCTION_TEMPERATURES,
   VENTILATION_SYSTEM_LABELS,
 } from "./constants";
+import {
+  designUDifferences,
+  designUText,
+  type DesignUDifference,
+  type DesignUValue,
+} from "./designU";
 import { orphanKind } from "./ifcImportFilter";
 import { matchIfcMaterial } from "./ifcMaterialMatcher";
+import { isUnresolvedLayer } from "./unresolvedMaterials";
 import { getMaterialById } from "./materialsDatabase";
 import { modelTermFor, resolveRoomFunction } from "./roomFunctionFromModel";
 import { roomFunctionFromName } from "./roomFunctionFromName";
@@ -58,8 +65,12 @@ export function computeMaterialSuggestions(report: unknown): IfcMaterialSuggesti
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
     if (typeof r["naam"] !== "string" || r["naam"].trim() === "") continue;
+    // De engine voorspelt met een eigen kopie van de matcher. Laat onze matcher
+    // de naam open, dan is die voorspelling geen bruikbaar voorstel.
     const expected =
-      typeof r["verwacht_materiaal_id"] === "string" && r["verwacht_materiaal_id"] !== ""
+      typeof r["verwacht_materiaal_id"] === "string" &&
+      r["verwacht_materiaal_id"] !== "" &&
+      matchIfcMaterial(r["naam"]).material
         ? r["verwacht_materiaal_id"]
         : undefined;
     const proposal =
@@ -98,9 +109,7 @@ function unknownMaterialLayers(
 ): { name: string; area: number; constructions: number }[] {
   const byMaterial = new Map<string, { area: number; ids: Set<string> }>();
   for (const pc of projectConstructions) {
-    const unknown = pc.layers.filter(
-      (l) => !getMaterialById(l.materialId) && !(l.lambdaOverride !== undefined && l.lambdaOverride > 0),
-    );
+    const unknown = pc.layers.filter(isUnresolvedLayer);
     if (unknown.length === 0) continue;
     let area = 0;
     for (const room of rooms) {
@@ -225,6 +234,33 @@ export function findMissingU(rooms: Project["rooms"]): MissingU {
   return out;
 }
 
+/**
+ * Ontwerp-U tegen de HUIDIGE U per opbouw, dus ook na een wijziging in de
+ * Rc-calculator. Een opbouw met een open materiaal telt niet mee: die staat al
+ * apart op de lijst.
+ */
+function projectDesignUDifferences(
+  rooms: Project["rooms"],
+  projectConstructions: ProjectConstruction[],
+  designValues: Record<string, DesignUValue[]> | undefined,
+): DesignUDifference[] {
+  if (!designValues) return [];
+  const unresolved = new Set(
+    projectConstructions.filter((pc) => pc.layers.some(isUnresolvedLayer)).map((pc) => pc.id),
+  );
+  const seen = new Set<string>();
+  const out: DesignUDifference[] = [];
+  for (const ce of rooms.flatMap((r) => r.constructions)) {
+    const ref = ce.catalog_ref;
+    if (!ref || !(ref in designValues) || unresolved.has(ce.project_construction_id ?? "")) continue;
+    const key = `${ref}|${ce.u_value}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(...designUDifferences(ce.description, ce.u_value, designValues[ref]));
+  }
+  return out;
+}
+
 export function buildIfcImportChecklist(
   project: Project,
   origin: IfcImportOrigin | null | undefined,
@@ -284,7 +320,7 @@ export function buildIfcImportChecklist(
       severity: "ontbreekt",
       aantal: unknown.length,
       link: "/constructies",
-      tekst: `λ onbekend, laag telt als R = 0 — U te hoog: ${list}.`,
+      tekst: `λ onbekend, laag telt als R = 0: berekening geblokkeerd tot er een materiaal of λ is gekozen: ${list}.`,
       onbekendeMaterialen: unknown.map((u) => ({
         ...u,
         suggestion: origin.material_suggestions?.find((s) => suggestionKey(s.name) === u.name),
@@ -300,6 +336,21 @@ export function buildIfcImportChecklist(
       link: "/constructies",
       details: linked,
       tekst: `${linked.length} materialen zijn op naam gekoppeld aan de database. Controleer de gekozen λ.`,
+    });
+  }
+
+  // --- Berekende U tegen de ontwerp-U uit het model ---------------------------
+  const differences = projectDesignUDifferences(rooms, projectConstructions, origin.design_u_values);
+  if (differences.length > 0) {
+    items.push({
+      id: "u-ontwerp",
+      severity: "default",
+      aantal: differences.length,
+      link: "/constructies",
+      details: differences.map(designUText),
+      tekst:
+        `${differences.length} constructies: de berekende U wijkt meer dan 10 % af van de ontwerp-U in het model. ` +
+        `De berekening gebruikt de berekende U; controleer opbouw of modelwaarde.`,
     });
   }
 
@@ -394,6 +445,48 @@ export function buildIfcImportChecklist(
       link: "/rooms",
       tekst: `${fromModel} vertrekken: functie uit het model overgenomen. Controleer functie en temperatuur.`,
     });
+  }
+
+  // --- Ventilatie uit het model ----------------------------------------------
+  const vent = origin.ventilation;
+  if (vent) {
+    const current = rooms.filter((r) => r.id in vent.supply && r.ventilation_rate === vent.supply[r.id]);
+    const zeroLiving = current.filter(
+      (r) => r.ventilation_rate === 0 && ["living_room", "bedroom", "kitchen"].includes(r.function),
+    );
+    const overflow = current.filter((r) => vent.overflow_room_ids.includes(r.id));
+    if (current.length > 0) {
+      const total = current.reduce((sum, r) => sum + (r.ventilation_rate ?? 0), 0);
+      items.push({
+        id: "ventilatie-model",
+        severity: "default",
+        aantal: current.length,
+        link: "/rooms",
+        tekst:
+          `${current.length} vertrekken: toevoer uit het model overgenomen (samen ${fmt1(total)} dm³/s). ` +
+          `Controleer het ventilatiesysteem bij de instellingen; dat komt niet uit het model.`,
+        details: [
+          ...zeroLiving.map((r) => `${r.name}: verblijfsruimte met toevoer 0`),
+          ...current
+            .filter((r) => r.ventilation_rate === 0 && !zeroLiving.includes(r) && !overflow.includes(r))
+            .map((r) => `${r.name}: toevoer 0 in het model, geen ventilatieverlies`),
+          ...rooms
+            .filter((r) => vent.empty_room_ids.includes(r.id) && r.ventilation_rate == null)
+            .map((r) => `${r.name}: toevoer niet ingevuld in het model, standaardwaarde gebruikt`),
+          ...overflow.map((r) => `${r.name}: lucht uit andere ruimten, telt niet mee als verlies`),
+        ],
+      });
+    } else if (vent.all_zero) {
+      items.push({
+        id: "ventilatie-model-leeg",
+        severity: "default",
+        aantal: 1,
+        link: "/rooms",
+        tekst:
+          "De toevoer staat in het model bij alle ruimten op 0 en is niet overgenomen. " +
+          "De berekening gebruikt de standaardwaarde per ruimte.",
+      });
+    }
   }
 
   // --- Projectdefaults -------------------------------------------------------

@@ -3,8 +3,7 @@
  *
  * Twee referentie-minimums worden read-only naast het editbare q_v-veld
  * getoond:
- *   - **BBL-minimum**: uniforme verblijfsgebied-eis 0,9 dm³/s per m²
- *     vloeroppervlak ({@link isso53BblMinimumDm3s}).
+ *   - **Bbl-minimum**: eis uit Bbl art. 4.122 ({@link isso53BblMinimum}).
  *   - **Bezettings-minimum**: `personen × per-persoon-tarief` uit ISSO 53
  *     tabel 4.10 ({@link isso53BezettingMinimumDm3s}).
  *
@@ -20,10 +19,76 @@ import type {
   Isso53GebruiksFunctie,
   Isso53RuimteType,
 } from "../types/projectV2";
+import {
+  bblDemandDm3s,
+  bblRequirementFor,
+  resolveOccupancy,
+  type BblFunctionKey,
+  type OccupancyDensities,
+  type OccupancySource,
+} from "../types/ventilation";
 
-/** ISSO 53 BBL-minimum ventilatie (verblijfsgebied): 0,9 dm³/s per m². */
-export function isso53BblMinimumDm3s(floorAreaM2: number): number {
-  return 0.9 * floorAreaM2;
+const BBL_FUNCTION: Record<Isso53GebruiksFunctie, BblFunctionKey> = {
+  kantoor: "kantoorfunctie",
+  onderwijs: "onderwijsfunctie",
+  gezondheidszorg: "gezondheidszorgfunctie",
+  bijeenkomst: "bijeenkomstfunctie",
+  logies: "logiesfunctie",
+  sport: "sportfunctie",
+  winkel: "winkelfunctie",
+  cel: "celfunctie",
+  industrie: "industriefunctie",
+};
+
+/** Ruimten die geen verblijfsruimte zijn: art. 4.122 lid 2 geldt daar niet. */
+const NO_PERSON_DEMAND: ReadonlySet<Isso53RuimteType> = new Set([
+  "verkeersruimte",
+  "technischeRuimte",
+  "bergruimte",
+  "onbenoemdeRuimte",
+  "stallingsruimte",
+  "garage",
+]);
+
+/**
+ * De rij uit Bbl tabel 4.121 voor een ISSO 53-ruimte, of `null` als er geen
+ * eis geldt. Een verblijfsruimte of -gebied in de zorg of een cel telt als
+ * bedgebied respectievelijk cel, net als in ISSO 53 tabel 4.10.
+ */
+export function isso53BblFunction(
+  functie: Isso53GebruiksFunctie,
+  ruimte: Isso53RuimteType,
+): BblFunctionKey | null {
+  if (NO_PERSON_DEMAND.has(ruimte)) return null;
+  if (ruimte === "toiletruimte" || ruimte === "badruimte") return ruimte;
+  const general = ruimte === "verblijfsruimte" || ruimte === "verblijfsgebied";
+  if (functie === "gezondheidszorg" && (general || ruimte === "patientenkamer")) {
+    return "gezondheidszorgfunctie (bedgebied)";
+  }
+  if (functie === "cel" && general) return "celfunctie (cel)";
+  return BBL_FUNCTION[functie];
+}
+
+/**
+ * Bbl-minimum voor een ISSO 53-ruimte. `dm3s` is `null` als er geen eis geldt,
+ * of als het aantal personen ontbreekt (`source: "missing"`).
+ */
+export function isso53BblMinimum(
+  functie: Isso53GebruiksFunctie,
+  ruimte: Isso53RuimteType,
+  floorAreaM2: number,
+  personen: number | null | undefined,
+  densities?: OccupancyDensities,
+): { dm3s: number | null; source?: OccupancySource } {
+  const fn = isso53BblFunction(functie, ruimte);
+  if (fn === null) return { dm3s: null };
+  // Personen in een toilet of badruimte geven geen toeslag op lid 5.
+  const persons =
+    bblRequirementFor(fn).personDm3s === undefined ? undefined : personen;
+  return {
+    dm3s: bblDemandDm3s(floorAreaM2, fn, persons, densities),
+    source: resolveOccupancy(floorAreaM2, fn, persons, densities)?.source,
+  };
 }
 
 /**

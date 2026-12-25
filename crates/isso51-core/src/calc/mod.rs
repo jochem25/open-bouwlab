@@ -3,6 +3,7 @@
 //! Each module implements a specific part of the heat loss calculation.
 //! The `room_load` module orchestrates all calculations for a single room.
 
+pub mod ground;
 pub mod heating_up;
 pub mod infiltration;
 pub mod quadratic_sum;

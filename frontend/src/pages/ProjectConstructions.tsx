@@ -25,6 +25,7 @@ import {
   type CatalogueCategory,
   type CatalogueEntry,
 } from "../lib/constructionCatalogue";
+import { isPartialDecimal, normalizeDecimal } from "../lib/decimalInput";
 import { calculateRc, roundUValue, type RcResult } from "../lib/rcCalculation";
 
 const CATEGORY_ORDER: CatalogueCategory[] = [
@@ -336,7 +337,7 @@ function ProjectConstructionCard({
   };
 
   const commitEditUValue = (): void => {
-    const parsed = Number(draftUValue);
+    const parsed = Number(normalizeDecimal(draftUValue));
     if (!Number.isFinite(parsed) || parsed <= 0) {
       cancelEditUValue();
       return;
@@ -430,11 +431,12 @@ function ProjectConstructionCard({
                       <span>U =</span>
                       <input
                         ref={uValueInputRef}
-                        type="number"
-                        step="0.01"
-                        min="0.01"
+                        type="text"
+                        inputMode="decimal"
                         value={draftUValue}
-                        onChange={(e) => setDraftUValue(e.target.value)}
+                        onChange={(e) => {
+                          if (isPartialDecimal(e.target.value)) setDraftUValue(e.target.value);
+                        }}
                         onKeyDown={handleUValueKeyDown}
                         onBlur={commitEditUValue}
                         onClick={(e) => e.stopPropagation()}

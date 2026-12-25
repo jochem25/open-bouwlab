@@ -1,5 +1,5 @@
 /**
- * Ventilatiebalans — volwaardige tab (BBL afd. 3.6 / NEN 1087).
+ * Ventilatiebalans — volwaardige tab (Bbl par. 4.3.6 / NEN 1087).
  *
  * Zelfde data en handlers als het Modeller-zijpaneel
  * (`components/modeller/VentilationBalancePanel.tsx`) via de gedeelde hook
@@ -24,10 +24,15 @@ import { PageHeader } from "../components/layout/PageHeader";
 import { useVentilationBalance } from "../hooks/useVentilationBalance";
 import { generateReportDirect } from "../lib/reportClient";
 import { buildVentilationReportData } from "../lib/ventilationReportBuilder";
+import { isso53BblFunction } from "../lib/isso53Ventilation";
+import { useProjectStore } from "../store/projectStore";
 import { useToastStore } from "../store/toastStore";
+import { DEFAULT_ISSO53_ROOM } from "../types/projectV2";
 import {
   FLOW_UNIT_LABELS,
+  PERSON_BASED_FUNCTIONS,
   ventilationSystemOf,
+  ventilationTypeOf,
   type BblFunctionKey,
   type FlowDisplayUnit,
   type VentilationRoomState,
@@ -41,13 +46,14 @@ import {
   BuildingBalanceSummary,
   FUNCTION_OPTIONS,
   FlowUnitToggle,
-  IndicativeOccupancyBadge,
+  OccupancySourceNote,
   StatusBadge,
   SystemSelector,
   UnitCapacitySummary,
   flowDisplayLabel,
   flowSecondaryLabel,
 } from "../components/ventilation/shared";
+import { OccupancyDensityCard } from "../components/ventilation/OccupancyDensityCard";
 import { UnitsCard } from "../components/ventilation/UnitsCard";
 import { useVentilationUiStore } from "../components/ventilation/ventilationUiStore";
 import {
@@ -57,6 +63,7 @@ import {
 } from "../components/ventilation/zoneGrouping";
 import { formatArea } from "../lib/formatNumber";
 import type { Room } from "../types";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 export function VentilationBalance() {
   const {
@@ -66,6 +73,7 @@ export function VentilationBalance() {
     changeFunction,
     changeOccupancy,
     setSystem,
+    setOccupancyDensity,
     unitCapacity,
     assignCatalogUnit,
     addCustomUnit,
@@ -76,6 +84,8 @@ export function VentilationBalance() {
 
   const { t } = useTranslation();
   const addToast = useToastStore((s) => s.addToast);
+  const norm = useProjectStore((s) => s.norm);
+  const isso53Rooms = useProjectStore((s) => s.isso53Rooms);
   const [isGenerating, setIsGenerating] = useState(false);
   // Weergave-eenheid (persistent UI-voorkeur) — puur display; store blijft dm³/s.
   const flowUnit = useVentilationUiStore((s) => s.flowUnit);
@@ -90,6 +100,21 @@ export function VentilationBalance() {
     [ventilationRooms, ventilation.terminals, ventilation.system],
   );
   const sys = ventilationSystemOf(ventilation);
+
+  // Alleen functies met een eis per persoon die in dit project voorkomen.
+  const densityFunctions = useMemo(() => {
+    const used = new Set<BblFunctionKey | null>(
+      Object.values(ventilationRooms).map((vr) => vr.ventilationFunction),
+    );
+    if (norm === "isso53") {
+      // De vertrekkentabel gebruikt deze dichtheden ook.
+      for (const room of project.rooms) {
+        const state = isso53Rooms[room.id] ?? DEFAULT_ISSO53_ROOM;
+        used.add(isso53BblFunction(state.gebruiksFunctie, state.ruimteType));
+      }
+    }
+    return PERSON_BASED_FUNCTIONS.filter((fn) => used.has(fn));
+  }, [ventilationRooms, norm, isso53Rooms, project.rooms]);
 
   // Zone-groepering — alleen actief wanneer het project zones heeft.
   // `null` = geen zones gedefinieerd → exact de bestaande platte weergave.
@@ -116,6 +141,7 @@ export function VentilationBalance() {
         system: ventilation.system,
         units: ventilation.units,
         unitAssignments: ventilation.unitAssignments,
+        occupancyDensities: ventilation.occupancyDensities,
       });
       const blob = await generateReportDirect(reportData);
 
@@ -163,7 +189,7 @@ export function VentilationBalance() {
     <div>
       <PageHeader
         title="Ventilatiebalans"
-        subtitle="BBL afd. 3.6 — eis per vertrek + gebouwbalans"
+        subtitle="Bbl par. 4.3.6 — eis per vertrek + gebouwbalans"
         actions={
           <div className="flex items-center gap-2">
             <FlowUnitToggle />
@@ -184,15 +210,14 @@ export function VentilationBalance() {
       <div className="space-y-4 p-6">
         {/* Korte uitleg / legend */}
         <p className="max-w-3xl text-sm text-on-surface-muted">
-          Eisen per gebruiksfunctie volgens Bbl art. 4.122 — woonfunctie:{" "}
+          Eisen volgens Bbl art. 4.122. Woonfunctie:{" "}
           <code className="text-xs">
             eis = max(oppervlak × dm³/(s·m²), personen × 4,0 dm³/s, minimum)
-          </code>
-          ; utiliteitsfuncties (lid 2):{" "}
-          <code className="text-xs">eis = personen × dm³/s p.p.</code> (zonder
-          bezetting: indicatieve m²-benadering). Debieten zijn intern in dm³/s;
-          m³/h is afgeleide weergave (× 3,6). Ventielen plaats je in de
-          Modeller (2D → Ventilatie).
+          </code>{" "}
+          (de 4,0 per persoon is een ontwerpkeuze). Andere functies:{" "}
+          <code className="text-xs">eis = personen × dm³/s per persoon</code>,
+          dus zonder aantal personen is er geen eis te bepalen. Ventielen
+          plaats je in de Modeller (2D → Ventilatie).
         </p>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -222,6 +247,16 @@ export function VentilationBalance() {
               onUpdateUnit={updateUnit}
               onRemoveUnit={removeUnit}
               onSetAssignment={setUnitAssignment}
+            />
+          </Card>
+        )}
+
+        {densityFunctions.length > 0 && (
+          <Card title={t("ventilation.occupancy.cardTitle")}>
+            <OccupancyDensityCard
+              functions={densityFunctions}
+              densities={ventilation.occupancyDensities}
+              onChange={setOccupancyDensity}
             />
           </Card>
         )}
@@ -435,8 +470,10 @@ function RoomTableRow({
   onChangeFunction: (fn: BblFunctionKey) => void;
   onChangeOccupancy: (occupancy: number | undefined) => void;
 }) {
-  const isSupply = vr.requiredSupplyDm3s > 0;
-  const isExhaust = vr.requiredExhaustDm3s > 0;
+  const { t } = useTranslation();
+  const type = ventilationTypeOf(vr);
+  const isSupply = type === "supply";
+  const isExhaust = type === "exhaust";
   const required = isSupply
     ? vr.requiredSupplyDm3s
     : isExhaust
@@ -474,14 +511,12 @@ function RoomTableRow({
 
       {/* Personen */}
       <td className="px-2 py-1.5 text-right">
-        <input
-          type="number"
-          min={0}
-          step={1}
+        <NumberInputBare
+          live
           value={vr.occupancy ?? ""}
           placeholder="–"
-          onChange={(e) => {
-            const v = e.target.value;
+          onCommit={(text) => {
+            const v = text;
             if (v === "") {
               onChangeOccupancy(undefined);
               return;
@@ -492,7 +527,7 @@ function RoomTableRow({
             );
           }}
           className="w-16 rounded border border-primary/20 bg-surface px-1.5 py-1 text-right text-xs tabular-nums text-on-surface"
-          title="Bezetting (personen-toeslag: max(opp×dm³/m², pers×pp, minimum))"
+          title={t("ventilation.occupancy.inputHint")}
         />
       </td>
 
@@ -517,16 +552,17 @@ function RoomTableRow({
       <td className="px-2 py-1.5 text-right tabular-nums">
         {isSupply || isExhaust ? (
           <>
-            <span className="font-medium text-on-surface">
-              {flowDisplayLabel(required, unit)}
-            </span>{" "}
-            <span className="text-xs text-scaffold-gray">
-              ({flowSecondaryLabel(required, unit)})
-            </span>
-            <IndicativeOccupancyBadge
-              fn={vr.ventilationFunction}
-              occupancy={vr.occupancy}
-            />
+            {!row.occupancyMissing && (
+              <>
+                <span className="font-medium text-on-surface">
+                  {flowDisplayLabel(required, unit)}
+                </span>{" "}
+                <span className="text-xs text-scaffold-gray">
+                  ({flowSecondaryLabel(required, unit)})
+                </span>
+              </>
+            )}
+            <OccupancySourceNote vr={vr} />
           </>
         ) : (
           <span className="text-scaffold-gray">—</span>
@@ -571,6 +607,7 @@ function RoomTableRow({
           isExhaust={isExhaust}
           mechanical={mechanical}
           deficit={deficit}
+          occupancyMissing={row.occupancyMissing}
           unit={unit}
         />
       </td>

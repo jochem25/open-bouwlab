@@ -164,6 +164,16 @@ export type HeatEmissionType =
   | "air_heating"
   | "radiant_panel";
 
+/** Type regeling (NTA 8800 tabel 9.4). */
+export type HeatingControlType =
+  | "main_room_thermostat"
+  | "central_with_room_valves"
+  | "individual_per_room"
+  | "unknown";
+
+/** Waterzijdig inregelen (NTA 8800 tabel 9.3). */
+export type HydraulicBalancingType = "none_or_unknown" | "static" | "dynamic";
+
 /** Verwarmingssysteem-invoer (NTA 8800 H.9). */
 export interface HeatingInput {
   generator: HeatGeneratorType;
@@ -175,7 +185,12 @@ export interface HeatingInput {
   district_factor?: number | null;
   emission?: HeatEmissionType | null;
   distribution_efficiency?: number | null;
+  /** Vervallen: NTA 8800 kent geen regelrendement; wordt genegeerd. */
   control_factor?: number | null;
+  /** Type regeling (tabel 9.4); afwezig = onbekend. */
+  control_type?: HeatingControlType | null;
+  /** Waterzijdig inregelen (tabel 9.3); afwezig = niet of onbekend. */
+  hydraulic_balancing?: HydraulicBalancingType | null;
   /** Dekkingsgraad (0..=1); Rust-default 1,0. */
   coverage_fraction?: number;
   /** Herkomst van de verwarmingskentallen (dossierplicht; puur metadata). */
@@ -189,12 +204,21 @@ export type DhwGeneratorType =
   | "heat_pump"
   | "district_heating";
 
+/** Wijze van aansluiten van een DWTW-unit (NTA 8800 tabel 13.8). */
+export type DwtwConnection =
+  | "mixer_and_appliance"
+  | "mixer_only"
+  | "appliance_only"
+  | "shared_or_unknown";
+
 /** Douchewater-warmteterugwinning. */
 export interface DwtwInput {
-  /** Netto thermisch rendement η (0..=1). */
+  /** Thermisch rendement η_W;sh;rcd (0..=1), vóór de correcties van formule 13.51. */
   efficiency: number;
-  /** Aandeel douche in Q_W;nd (0..=1); Rust-default 0,4. */
+  /** Aandeel douche in Q_W;nd (0..=1); afwezig = tabel 13.7 per gebruiksfunctie. */
   douche_aandeel?: number | null;
+  /** Wijze van aansluiten; afwezig = onbekend (factor 0,75). */
+  aansluiting?: DwtwConnection | null;
   /** Herkomst van het DWTW-rendement (dossierplicht; puur metadata). */
   source?: ValueSource | null;
 }
@@ -272,12 +296,15 @@ export interface PvInput {
   source?: ValueSource | null;
 }
 
-/** BACS-klasse (serde UPPERCASE; NEN-EN 15232). */
+/** BACS-klasse (serde UPPERCASE; NEN-EN-ISO 52120-1). */
 export type BacsClassInput = "A" | "B" | "C" | "D";
 
-/** Gebouwautomatisering-invoer (NTA 8800 H.15). */
+/** Gebouwautomatisering-invoer (NTA 8800 §5.5.8). */
 export interface AutomationInput {
+  /** Klasse voor de automatische regelingen. */
   bacs_class: BacsClassInput;
+  /** Klasse voor het energiemanagement; afwezig = gelijk aan `bacs_class`. */
+  energy_management_class?: BacsClassInput | null;
 }
 
 /**
@@ -291,6 +318,8 @@ export interface EnergyInput {
   cooling?: CoolingInput | null;
   /** PV-velden/-strings. Lege lijst = geen PV. */
   pv?: PvInput[];
-  /** Gebouwautomatisering (BACS). Afwezig = referentieklasse C. */
+  /** Gebouwautomatisering (BACS). Afwezig = geen systeem. */
   automation?: AutomationInput | null;
+  /** Verwarmings- of koelsysteem boven 290 kW; afwezig = onbekend (utiliteit: telt als ja). */
+  system_power_above_290_kw?: boolean | null;
 }

@@ -10,7 +10,9 @@ import { ifcAnalyseMock } from "../../lib/__fixtures__/ifcAnalyseMock";
 import { makeImportResult } from "../../lib/__fixtures__/ifcImportTestData";
 import { BengLegend, BengVlakInfoPanel, ViewerModeSwitch } from "./BengShellParts";
 import { BengCheckStrip, ImportResultView } from "./ImportResultView";
+import { ProjectContextForm } from "./ProjectContextForm";
 import { UploadPanel } from "./UploadPanel";
+import { EMPTY_PROJECT_FORM } from "../../lib/ifcProjectContext";
 
 const renderToString = (el: Parameters<typeof ssr>[0]) => ssr(el).replace(/<!-- -->/g, "");
 
@@ -149,5 +151,23 @@ describe("integratie in de importweergave", () => {
     expect(met).toMatch(/data-testid="ifc-beng-toggle"[^>]*checked/);
     const zonder = renderToString(<UploadPanel busy={false} progress={null} error={null} onFile={() => {}} />);
     expect(zonder).not.toContain("ifc-beng-toggle");
+  });
+});
+
+describe("ProjectContextForm", () => {
+  it("toont waarden en fouten in het uploadpaneel", () => {
+    const html = renderToString(
+      <UploadPanel busy={false} progress={null} error={null} onFile={() => {}}>
+        <ProjectContextForm
+          value={{ ...EMPTY_PROJECT_FORM, maaiveld_tov_peil_m: "-1,74" }}
+          errors={["Rc dak: fout"]}
+          busy={false}
+          onChange={() => {}}
+        />
+      </UploadPanel>,
+    );
+    expect(html).toContain('value="-1,74"');
+    expect(html).toContain("Rc dak: fout");
+    expect(html).toMatch(/<details[^>]*open/);
   });
 });

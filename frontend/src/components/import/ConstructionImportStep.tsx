@@ -25,7 +25,7 @@ import type {
 } from "../../lib/thermalImport";
 import type { Project } from "../../types";
 import { searchMaterials } from "../../lib/materialsDatabase";
-import { matchIfcMaterial } from "../../lib/ifcMaterialMatcher";
+import { matchIfcMaterial, NO_MATCH_TEXT } from "../../lib/ifcMaterialMatcher";
 import type { ConstructionElementLayer, VerticalPosition } from "../../types";
 import { formatArea } from "../../lib/formatNumber";
 import { LayerEditor } from "../construction/LayerEditor";
@@ -454,6 +454,7 @@ function CatalogLayerTable({ layers }: CatalogLayerTableProps) {
           // conversion — so the preview shows the exact same match the user
           // will see after clicking "Bewerken in Rc-calculator".
           let matchName: string | null = null;
+          let noMatchText = NO_MATCH_TEXT.onbekend;
           if (layer.type === "air_gap") {
             const spouwMatch = matchIfcMaterial("spouw");
             if (spouwMatch.material) {
@@ -465,6 +466,7 @@ function CatalogLayerTable({ layers }: CatalogLayerTableProps) {
           } else if (layer.material.trim()) {
             const match = matchIfcMaterial(layer.material);
             matchName = match.material ? match.material.name : null;
+            if (match.reason) noMatchText = NO_MATCH_TEXT[match.reason];
           }
 
           return (
@@ -483,7 +485,7 @@ function CatalogLayerTable({ layers }: CatalogLayerTableProps) {
                 {matchName ? (
                   <span className="text-[#45B6A8]">{matchName}</span>
                 ) : (
-                  <span className="italic text-gray-600">geen match</span>
+                  <span className="italic text-gray-600">{noMatchText}</span>
                 )}
               </td>
               <td className="py-1.5 pr-3 text-right tabular-nums text-gray-400">

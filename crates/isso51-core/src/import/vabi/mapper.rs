@@ -4,6 +4,7 @@
 //! the multi-table joins needed to extract project, building, climate, ventilation,
 //! and room data.
 
+use crate::calc::ground::u_equivalent_ground_floor;
 use crate::error::{Isso51Error, Result};
 use crate::model::*;
 use crate::model::enums::*;
@@ -72,10 +73,14 @@ pub fn import_vabi_project_with_warnings(vp_path: &Path) -> Result<VabiImportRes
     let mut warnings: Vec<String> = Vec::new();
 
     let project_info = map_project_info(&conn)?;
-    let building = map_building_with_warnings(&conn, &mut warnings)?;
+    let mut building = map_building_with_warnings(&conn, &mut warnings)?;
     let climate = map_climate(&conn)?;
     let ventilation = map_ventilation(&conn)?;
     let rooms = map_rooms(&conn, climate.theta_e, &mut warnings)?;
+    // Building.UsageArea is in de praktijk vaak 0; dan telt de som van de ruimten.
+    if building.total_floor_area <= 0.0 {
+        building.total_floor_area = rooms.iter().map(|r| r.floor_area).sum();
+    }
 
     Ok(VabiImportResult {
         project: Project {
@@ -212,6 +217,7 @@ pub fn map_building_with_warnings(
              FROM Building b
              JOIN Project p ON b.ProjectVersionID = p.CurrentProjectVersionID
              JOIN VarAsp_BuildingRequirementsData var ON var.AspectID = b.RequirementsID
+                  AND (?1 IS NULL OR var.VariantID = ?1)
              JOIN BuildingRequirementsTemplate brt ON brt.ID = var.TemplateID
              JOIN BuildingRequirementsData brd ON brd.ID = brt.DataID
              JOIN BuildingDesignConditions bdc ON bdc.ID = brd.ConditionsID
@@ -219,7 +225,7 @@ pub fn map_building_with_warnings(
         )
         .map_err(|e| Isso51Error::VabiSqliteError(format!("Building query failed: {}", e)))?;
 
-    let mut rows = stmt.query([]).map_err(|e| {
+    let mut rows = stmt.query([current_variant_id(conn)]).map_err(|e| {
         Isso51Error::VabiSqliteError(format!("Building query execution failed: {}", e))
     })?;
 
@@ -315,6 +321,7 @@ pub fn map_building_with_warnings(
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         })
     } else {
         Err(Isso51Error::VabiImport(
@@ -605,13 +612,16 @@ pub fn map_constructions_per_room_with_warnings(
                 COALESCE(cd.Type, 'Unknown') as ConstructionType,
                 bp.PsiThermalBridge,
                 fge.Perimeter,
-                btw.TemperatureDay as BoundaryTempWinter
+                btw.TemperatureDay as BoundaryTempWinter,
+                side.Slope as CellSideSlope
              FROM Room r
              JOIN MainFace mf ON mf.CellID = r.CellID
              JOIN CellFace cf ON cf.FaceID = mf.CellFaceID
              JOIN BuildingPart bp ON bp.ID = cf.BuildingPartID
              JOIN Face f ON f.ID = bp.FaceID
              JOIN FaceGeometryEngine fge ON fge.ID = f.FaceGeometryEngineID
+             LEFT JOIN Face fs ON fs.ID = mf.CellFaceID
+             LEFT JOIN FaceGeometryEngine side ON side.ID = fs.FaceGeometryEngineID
              LEFT JOIN BoundaryConditions bc ON bc.ID = bp.BoundaryConditionsID
              LEFT JOIN BoundaryTemperatures btw ON btw.ID = bc.BoundaryTemperaturesWinterID
              LEFT JOIN Construction c ON c.ID = bp.ConstructionID
@@ -644,6 +654,7 @@ pub fn map_constructions_per_room_with_warnings(
         let psi_thermal_bridge: Option<f64> = row.get(10).unwrap_or(None);
         let perimeter: Option<f64> = row.get(11).unwrap_or(None);
         let boundary_temp_winter: Option<f64> = row.get(12).unwrap_or(None);
+        let cell_side_slope: Option<f64> = row.get(13).unwrap_or(None);
 
         // Skip if no construction or area is zero
         if !has_construction || construction_id.is_none() || area <= 0.0 {
@@ -738,6 +749,10 @@ pub fn map_constructions_per_room_with_warnings(
             adjacent_room_id: None,
             adjacent_temperature,
             vertical_position: match part_type.as_str() {
+                // Een verdiepingsvloer hoort bij twee ruimten; van onderaf is hij plafond.
+                "Floor" if cell_side_slope.is_some_and(|s| s < CELL_FACE_DOWN_MIN_SLOPE) => {
+                    VerticalPosition::Ceiling
+                }
                 "Floor" => VerticalPosition::Floor,
                 "Roof" | "FlatRoof" => VerticalPosition::Ceiling,
                 _ => VerticalPosition::Wall,
@@ -759,73 +774,6 @@ pub fn map_constructions_per_room_with_warnings(
 // ---------------------------------------------------------------------------
 // Grondparameters (ISSO 51:2023 §2.5.5, formule 4.18)
 // ---------------------------------------------------------------------------
-
-/// Ondergrens voor de equivalente warmtedoorgangscoëfficiënt U_e,k.
-/// ISSO 53 §4.6 — `U_equiv,k ≥ 0,1 W/(m²·K)` (zelfde grondmodel als
-/// ISSO 51:2023 Figuur 4.2).
-const U_EQUIV_MIN: f64 = 0.1;
-
-/// Clamp-grenzen voor de geometrische hulpwaarde B' = 2·A/O.
-/// ISSO 53 §4.6: `2 ≤ B' ≤ 50`.
-const B_PRIME_MIN: f64 = 2.0;
-const B_PRIME_MAX: f64 = 50.0;
-
-/// Equivalente U-waarde U_e voor een grondvloer op maaiveld (z = 0).
-///
-/// Norm-vorm van ISSO 53 formule 4.24 / tabel 4.3 (vloer-parameterset),
-/// PDF p.44 — visueel geverifieerd (PM-verificatie 2026-06-10):
-///
-/// ```text
-/// U_e = a / ( b + (c₁ + B')^n₁ + (c₂ + z)^n₂ + (c₃ + U_k)^n₃ ) + d
-/// ```
-///
-/// Zelfde implementatie als `crates/isso53-core/src/calc/ground.rs`
-/// (`calculate_u_equivalent`); ISSO 51 en ISSO 53 delen hetzelfde grondmodel
-/// (`H_T,ig = 1,45 × …`, formule 4.18 resp. 4.21 / Figuur 4.2,
-/// [`crate::formulas::ISSO_51_2023_FIGUUR4_2`]). Norm-ijkpunten (zie tests):
-/// schilvoorbeeld ISSO 53 p.59 (B' = 14,29, U_k = 0,36954 → 0,181) en
-/// detailvoorbeeld p.65 (B' = 12,07, U_k = 0,31 → 0,177).
-///
-/// `z = 0` omdat de geparste Vabi-structuren geen vloerdiepte onder maaiveld
-/// bevatten; voor een reguliere grondvloer is dat de norm-aanname. De z-term
-/// reduceert dan tot de constante `c₂^n₂`.
-///
-/// # Arguments
-/// * `area` — vloeroppervlak A in m²
-/// * `perimeter` — omtrek O in m
-/// * `u_construction` — U_k inclusief ΔU_TB in W/(m²·K)
-///
-/// # Returns
-/// `Some(U_e)` (geclampt op minimaal 0,1), of `None` bij ongeldige invoer.
-fn u_equivalent_ground_floor(area: f64, perimeter: f64, u_construction: f64) -> Option<f64> {
-    if area <= 0.0 || perimeter <= 0.0 || u_construction <= 0.0 {
-        return None;
-    }
-
-    let b_prime = (2.0 * area / perimeter).clamp(B_PRIME_MIN, B_PRIME_MAX);
-
-    // Vloer-parameterset (ISSO 53 tabel 4.3, PDF p.44) — letterlijk.
-    const A: f64 = 0.9671;
-    const B: f64 = -7.455;
-    const C1: f64 = 10.76;
-    const N1: f64 = 0.5532;
-    const C2: f64 = 9.773;
-    const N2: f64 = 0.6027;
-    const C3: f64 = 0.0265;
-    const N3: f64 = -0.9296;
-    const D: f64 = -0.0203;
-
-    // Norm-vorm 4.24 met z = 0: noemer b + (c₁+B')^n₁ + c₂^n₂ + (c₃+U_k)^n₃.
-    let denom =
-        B + (C1 + b_prime).powf(N1) + C2.powf(N2) + (C3 + u_construction).powf(N3);
-    if denom <= 1e-9 {
-        // Buiten het geldigheidsdomein (alleen bij fysisch onzinnige invoer);
-        // voor de import-context: geen U_e bepaalbaar → caller-fallback U_k.
-        return None;
-    }
-
-    Some((A / denom + D).max(U_EQUIV_MIN))
-}
 
 /// Leid [`GroundParameters`] af voor een grondvlak uit de beschikbare
 /// Vabi-data (vloerafmetingen, U_k, winter-grondtemperatuur).
@@ -908,6 +856,7 @@ fn derive_ground_params(
         u_equivalent,
         ground_water_factor: 1.0,
         fg2,
+        b_prime: None,
     }
 }
 
@@ -1099,6 +1048,66 @@ fn map_boundary_type(vabi_type: Option<&str>, warnings: &mut Vec<String>) -> Bou
     }
 }
 
+/// Vanaf deze helling (0 = omhoog, 180 = omlaag) wijst een celvlak naar beneden.
+const CELL_FACE_DOWN_MIN_SLOPE: f64 = 90.0;
+
+/// Actieve variant van het project, of `None` als het bestand geen varianten kent.
+///
+/// De `VarAsp_*`-tabellen hebben een rij per variant; zonder filter komt elke
+/// ruimte zo vaak terug als er varianten zijn.
+#[must_use]
+pub fn current_variant_id(conn: &Connection) -> Option<i64> {
+    conn.query_row(
+        "SELECT pv.CurrentVariantID
+         FROM Project p
+         JOIN ProjectVersion pv ON pv.ID = p.CurrentProjectVersionID
+         LIMIT 1",
+        [],
+        |row| row.get::<_, Option<i64>>(0),
+    )
+    .ok()
+    .flatten()
+}
+
+/// Vloeroppervlakte van een cel in m²: de som van de vloervlakken die vanuit de
+/// cel naar beneden wijzen.
+///
+/// Een verdiepingsvloer grenst aan twee cellen. De richting van het celvlak
+/// (niet van het bouwdeel) bepaalt voor welke cel hij vloer is. Vlakken zonder
+/// constructie of virtuele vlakken (vide) tellen mee: ook daar heeft de ruimte
+/// een grondvlak.
+pub fn calculate_room_floor_area(conn: &Connection, room_cell_id: i64) -> Result<f64> {
+    let area: Option<f64> = conn
+        .query_row(
+            "SELECT SUM(fge.Area)
+             FROM MainFace mf
+             JOIN CellFace cf ON cf.FaceID = mf.CellFaceID
+             JOIN BuildingPart bp ON bp.ID = cf.BuildingPartID
+             JOIN Face f ON f.ID = mf.CellFaceID
+             JOIN FaceGeometryEngine fge ON fge.ID = f.FaceGeometryEngineID
+             WHERE mf.CellID = ?1 AND bp.BuildingPartType = 'Floor' AND fge.Slope >= ?2",
+            rusqlite::params![room_cell_id, CELL_FACE_DOWN_MIN_SLOPE],
+            |row| row.get(0),
+        )
+        .map_err(|e| Isso51Error::VabiSqliteError(format!("Room floor area failed: {}", e)))?;
+    Ok(area.unwrap_or(0.0).max(0.0))
+}
+
+/// Ruimte-id uit het Vabi-ruimtenummer; een dubbel nummer krijgt het
+/// database-id als achtervoegsel.
+#[must_use]
+pub fn unique_room_id<'a>(
+    room_number: &str,
+    room_id: i64,
+    mut existing: impl Iterator<Item = &'a str>,
+) -> String {
+    if existing.any(|id| id == room_number) {
+        format!("{room_number}-{room_id}")
+    } else {
+        room_number.to_string()
+    }
+}
+
 /// Calculate room height from volume and floor area.
 ///
 /// Room.VolumeInfoID → VariantVolumeInfo → TypedVolumeData with Type='InternalDimensionsIncludingPlenum'
@@ -1153,6 +1162,7 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
              FROM Room r
              JOIN Project p ON r.ProjectVersionID = p.CurrentProjectVersionID
              LEFT JOIN VarAsp_RoomRequirementsData var ON var.AspectID = r.RoomRequirementsID
+                  AND (?1 IS NULL OR var.VariantID = ?1)
              LEFT JOIN RoomRequirementsTemplate rrt ON rrt.ID = var.TemplateID
              LEFT JOIN RoomRequirementsData rrd ON rrd.ID = rrt.DataID
              LEFT JOIN RoomDesignConditions rdc ON rdc.ID = rrd.ConditionsID
@@ -1162,17 +1172,17 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
         )
         .map_err(|e| Isso51Error::VabiSqliteError(format!("Room query failed: {}", e)))?;
 
-    let mut rows = stmt.query([]).map_err(|e| {
+    let mut rows = stmt.query([current_variant_id(conn)]).map_err(|e| {
         Isso51Error::VabiSqliteError(format!("Room query execution failed: {}", e))
     })?;
 
-    let mut rooms = Vec::new();
+    let mut rooms: Vec<Room> = Vec::new();
 
     while let Some(row) = rows.next().map_err(|e| {
         Isso51Error::VabiSqliteError(format!("Room row fetch failed: {}", e))
     })? {
         let room_id: i64 = row.get(0).unwrap_or(0);
-        let _room_cell_id: i64 = row.get(1).unwrap_or(0);
+        let room_cell_id: i64 = row.get(1).unwrap_or(0);
         let room_number: String = row.get(2).unwrap_or_else(|_| "Unknown".to_string());
         let room_name: String = row.get(3).unwrap_or_else(|_| "Unnamed Room".to_string());
         let _requirements_id: Option<i32> = row.get(4).unwrap_or(None);
@@ -1186,18 +1196,14 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
         let constructions =
             map_constructions_per_room_with_warnings(conn, room_id, theta_i, theta_e, warnings)?;
 
-        // Calculate floor area from Floor BuildingParts
-        let floor_area: f64 = constructions
-            .iter()
-            .filter(|c| c.vertical_position == VerticalPosition::Floor)
-            .map(|c| c.area)
-            .sum();
+        let floor_area = calculate_room_floor_area(conn, room_cell_id)?;
 
         // Calculate room height
         let height = calculate_room_height(conn, room_id, floor_area).unwrap_or(2.7);
 
+        let id = unique_room_id(&room_number, room_id, rooms.iter().map(|r| r.id.as_str()));
         let room = Room {
-            id: room_number.clone(),
+            id,
             name: room_name,
             function: RoomFunction::LivingRoom, // TODO: map from Vabi room types in Phase 3
             // Pin de Vabi-ontwerptemperatuur als custom_temperature: `function`
@@ -1226,6 +1232,7 @@ fn map_rooms(conn: &Connection, theta_e: f64, warnings: &mut Vec<String>) -> Res
             // brón-kamertemperatuur, niet de eigen ontwerptemp). Daarom None.
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
 
         rooms.push(room);
@@ -1249,8 +1256,9 @@ mod tests {
     //! gitignored referentiebestanden ontbreken).
 
     use super::*;
+    use crate::calc::ground::h_t_ground_element;
     use crate::calc::transmission::{
-        h_t_adjacent_room_element, h_t_ground_element, h_t_unheated_element,
+        h_t_adjacent_room_element, h_t_unheated_element,
     };
     use rusqlite::params;
 
@@ -1304,7 +1312,7 @@ mod tests {
                  ProjectVersionID INTEGER, RequirementsID INTEGER,
                  UsageArea REAL, NumberOfFloors INTEGER);
              CREATE TABLE VarAsp_BuildingRequirementsData (
-                 AspectID INTEGER, TemplateID INTEGER);
+                 VariantID INTEGER, AspectID INTEGER, TemplateID INTEGER);
              CREATE TABLE BuildingRequirementsTemplate (ID INTEGER, DataID INTEGER);
              CREATE TABLE BuildingRequirementsData (ID INTEGER, ConditionsID INTEGER);
              CREATE TABLE BuildingDesignConditions (
@@ -1598,7 +1606,7 @@ mod tests {
 
         // De kern-formule 4.18 levert nu daadwerkelijk warmteverlies:
         // 1.45 × 1.0 × 50 × 0.5333 × 0.2662 ≈ 10.29 W/K.
-        let h = h_t_ground_element(floor);
+        let h = h_t_ground_element(floor, 20.0, -10.0, 0.0);
         assert!(h > 0.0, "grondvloer mag geen stil 0 W meer zijn");
         assert!(
             (h - 10.29).abs() < 0.3,
@@ -1628,7 +1636,7 @@ mod tests {
             "U_e = {}, verwacht U_k-fallback {u_k}",
             gp.u_equivalent
         );
-        assert!(h_t_ground_element(wall) > 0.0);
+        assert!(h_t_ground_element(wall, 20.0, -10.0, 0.0) > 0.0);
         assert!(
             warnings.iter().any(|w| w.contains("Grondwand")),
             "fallback moet een warning geven: {warnings:?}"
@@ -1651,7 +1659,7 @@ mod tests {
 
         assert_eq!(floor.boundary_type, BoundaryType::Ground);
         assert!(floor.ground_params.is_some());
-        assert!(h_t_ground_element(floor) > 0.0);
+        assert!(h_t_ground_element(floor, 20.0, -10.0, 0.0) > 0.0);
     }
 
     // ------------------------------------------------------------------

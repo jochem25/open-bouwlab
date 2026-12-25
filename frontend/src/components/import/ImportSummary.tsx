@@ -19,6 +19,7 @@ import type {
   ThermalRoom,
   ThermalOpening,
 } from "../../lib/thermalImport";
+import { catalogDesignUDifferences, designUText } from "../../lib/designU";
 import { isPseudoRoom } from "../../lib/thermalImport";
 
 interface ImportSummaryProps {
@@ -26,6 +27,8 @@ interface ImportSummaryProps {
   importResult: ThermalImportResult;
   editedRooms: ThermalRoom[];
   editedOpenings: ThermalOpening[];
+  /** U-waarden die de gebruiker in de wizard heeft bepaald, per catalogusregel. */
+  catalogUValues: ReadonlyMap<string, number>;
   onImport: () => void;
 }
 
@@ -34,6 +37,7 @@ export function ImportSummary({
   importResult,
   editedRooms,
   editedOpenings,
+  catalogUValues,
   onImport,
 }: ImportSummaryProps) {
   const realRooms = editedRooms.filter((r) => !isPseudoRoom(r));
@@ -41,7 +45,10 @@ export function ImportSummary({
   const unheatedRooms = realRooms.filter((r) => r.type === "unheated");
   const constructionCount = importResult.construction_catalog.length;
   const openingCount = editedOpenings.length;
-  const warnings = importResult.warnings;
+  const warnings = [
+    ...importResult.warnings,
+    ...catalogDesignUDifferences(importResult.construction_catalog, catalogUValues).map(designUText),
+  ];
 
   return (
     <div>

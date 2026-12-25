@@ -22,7 +22,7 @@ import { useToastStore } from "../store/toastStore";
 import { useProjectStore } from "../store/projectStore";
 import { useModellerToolStore } from "../store/modellerToolStore";
 import { useAllConstructions } from "../hooks/useAllConstructions";
-import { openProjectFile, exportIfcEnergy, extractAndLinkConstructions } from "../lib/importExport";
+import { openProjectFile, exportIfcEnergy, applyImportedProject } from "../lib/importExport";
 import type { ProjectResult } from "../types";
 import type { VentilationTerminalType } from "../types/ventilation";
 import { defaultBblFunction, deriveOverflowRelations } from "../lib/ventilationBalance";
@@ -527,18 +527,7 @@ export function Modeller() {
           }
 
           // Regular project import — thread norm + ISSO 53 sidecars mee.
-          extractAndLinkConstructions(imported.project);
-          useProjectStore.getState().setProject(imported.project, {
-            norm: imported.norm,
-            isso53Building: imported.isso53?.building,
-            isso53Rooms: imported.isso53?.rooms,
-            sharedExtra: imported.sharedExtra,
-            ventilation: imported.ventilation,
-            ifcImport: imported.ifcImport,
-          });
-          if (imported.result) {
-            useProjectStore.getState().setResult(imported.result);
-          }
+          applyImportedProject(imported);
           addToast(`Project "${imported.project.info.name || file.name}" geladen`, "success");
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);

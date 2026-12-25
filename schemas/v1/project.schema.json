@@ -3,7 +3,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "definitions": {
     "AggregationMethod": {
-      "description": "Methode voor aggregatie van transmissieverliezen op gebouwniveau.\n\nISSO 51:2023 §3.5.1 zegt letterlijk: `Φ_basis = Φ_T,ie + Φ_T,iae + Φ_T,ig + Φ_i − Φ_gain`, inclusief verlies via onverwarmde ruimtes (`Φ_T,iae`). De markt-tool Vabi telt `Φ_T,iae` op gebouwniveau echter als 0 (rapporteert het wel per kamer, neemt het niet op in `Φ_basis_gebouw`). Voor projecten die met Vabi-uitvoer vergeleken moeten worden geeft strikte normuitvoering ~17% hogere `connection_capacity`.\n\nDaarom configurable per project, default = `VabiCompat` (markt-conventie).",
+      "description": "Methode voor aggregatie van transmissieverliezen op gebouwniveau.\n\nISSO 51:2023 §3.5.1 zegt letterlijk: `Φ_basis = Φ_T,ie + Φ_T,iae + Φ_T,ig + Φ_i − Φ_gain`, inclusief verlies via onverwarmde ruimtes (`Φ_T,iae`). De markt-tool Vabi telt `Φ_T,iae` op gebouwniveau echter als 0 (rapporteert het wel per kamer, neemt het niet op in `Φ_basis_gebouw`). Voor projecten die met Vabi-uitvoer vergeleken moeten worden geeft strikte normuitvoering ~17% hogere `connection_capacity`.\n\nDaarom instelbaar per project. Nieuwe projecten krijgen `NormStrict`; de serde-default blijft `VabiCompat`, zodat bestaande projecten gelijk blijven.",
       "oneOf": [
         {
           "description": "Φ_T,iae wordt NIET opgenomen in Φ_basis_gebouw (Vabi-conventie, markt-default). Wijkt af van ISSO 51:2023 §3.5.1 letterlijk, maar geeft Vabi-compatible getallen.",
@@ -103,7 +103,7 @@
         },
         "built_after_2015": {
           "default": true,
-          "description": "Of de woning ná 2015 is gebouwd (nieuwbouw). Stuurt de afkoeling- bepaling: nieuwbouw → 2 K (resp. 1 K bij Ū≤0,5). Default = `true` (nieuwbouw-scope; bestaande bouw met Afb. 2.7-grafiek is nog niet geïmplementeerd — zie TODO in `calc/heating_up.rs`).",
+          "description": "Of de woning ná 2015 is gebouwd (nieuwbouw). Stuurt de afkoeling- bepaling (Afb. 2.6): nieuwbouw → Afb. 2.7, anders 3 K. Default = `true`.",
           "type": "boolean"
         },
         "c_eff": {
@@ -186,7 +186,18 @@
               "$ref": "#/definitions/SecurityClass"
             }
           ],
-          "description": "Security class for heat loss to neighbors."
+          "description": "Rekenwijze voor het warmteverlies naar aangrenzende panden (`c_z`, ISSO 51:2023 par. 2.8)."
+        },
+        "thermal_bridge_situation": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ThermalBridgeSituation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Situatie voor de forfaitaire koudebrugtoeslag (ISSO 51:2023 tabel 2.2). Geldt voor elk element met `use_forfaitaire_thermal_bridge` zonder eigen `custom_delta_u_tb`. `None` = overige situaties (0,10 W/(m²·K))."
         },
         "total_floor_area": {
           "description": "Total usable floor area (gebruiksoppervlak) A_g in m².",
@@ -483,6 +494,32 @@
         }
       ]
     },
+    "FrameType": {
+      "description": "Kozijnmateriaal voor de Ψ_g-tabelwaarde (NTA 8800 bijlage L, tabel L.1/L.2).",
+      "oneOf": [
+        {
+          "description": "Hout of PVC",
+          "enum": [
+            "wood_pvc"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Metaal met thermische onderbreking",
+          "enum": [
+            "metal_thermal_break"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Metaal zonder thermische onderbreking",
+          "enum": [
+            "metal_no_break"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "FrostProtectionType": {
       "description": "Frost protection method for heat recovery units. Determines the supply temperature θ_t (ISSO 51 Table 2.14, erratum).",
       "oneOf": [
@@ -547,6 +584,14 @@
     "GroundParameters": {
       "description": "Parameters for ground heat loss calculation. ISSO 51 §2.5.5, formule (4.18): H_T,ig = 1.45 × G_w × Σ(A_k × f_g2 × U_e,k)",
       "properties": {
+        "b_prime": {
+          "description": "Geometric factor B' = 2·A_vl/O of the whole building in m (formule 2.29). Only used when `u_equivalent` is 0; absent = lower bound 2.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "fg2": {
           "default": 1.0,
           "description": "Temperature correction factor f_g2 (dimensionless). Accounts for seasonal ground temperature variation.",
@@ -560,7 +605,7 @@
           "type": "number"
         },
         "u_equivalent": {
-          "description": "Equivalent U-value for the ground element U_e,k in W/(m²·K).",
+          "description": "Equivalent U-value for the ground element U_e,k in W/(m²·K). 0 = not given: the core derives U_e,k and f_ig itself (`calc::ground`).",
           "format": "double",
           "type": "number"
         }
@@ -911,6 +956,10 @@
             "null"
           ]
         },
+        "unheated": {
+          "description": "Onverwarmde ruimte. Krijgt geen eigen warmteverlies en telt niet mee in de gebouwtotalen; vlakken van verwarmde vertrekken naar deze ruimte rekenen met de factor f_k (ISSO 51:2023 par. 2.5.4).",
+          "type": "boolean"
+        },
         "ventilation_rate": {
           "description": "Ventilation volume flow rate q_v in dm³/s. If None, automatically calculated from BBL minimum requirements based on room function and floor area.",
           "format": "double",
@@ -1005,24 +1054,24 @@
       ]
     },
     "SecurityClass": {
-      "description": "Security class for heat loss to neighbors. ISSO 51 Table 2.16.",
+      "description": "Rekenwijze voor het warmteverlies naar aangrenzende panden (`c_z`).\n\nISSO 51:2023 par. 2.8 kent geen zekerheidsklassen meer (dat was de editie 2017): `c_z` volgt uit de ligging. De waarden `a` en `b` blijven leesbaar voor bestaande projecten en rekenen allebei volgens par. 2.8.1; `c` staat voor aangrenzende niet-woningen (par. 2.8.2). Zie [`SecurityClass::c_z`].",
       "oneOf": [
         {
-          "description": "Class A: no heat loss to neighbors assumed (c_z = 0)",
+          "description": "Aangrenzende woningen, c_z volgens par. 2.8.1 (voorheen vast 0)",
           "enum": [
             "a"
           ],
           "type": "string"
         },
         {
-          "description": "Class B: moderate risk (c_z = 0.5)",
+          "description": "Aangrenzende woningen, c_z volgens par. 2.8.1 (voorheen vast 0,5)",
           "enum": [
             "b"
           ],
           "type": "string"
         },
         {
-          "description": "Class C: high risk, neighbors may not heat (c_z = 1.0)",
+          "description": "Aangrenzende niet-woningen, c_z = 1 (par. 2.8.2)",
           "enum": [
             "c"
           ],
@@ -1063,6 +1112,46 @@
         }
       ]
     },
+    "ThermalBridgeSituation": {
+      "description": "Situatie voor de forfaitaire koudebrugtoeslag ΔU_TB (ISSO 51:2023 tabel 2.2).",
+      "oneOf": [
+        {
+          "description": "Toeslag al verrekend in de U-waarde volgens NTA 8800: 0",
+          "enum": [
+            "included_in_u"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Nieuw gebouw, goed geïsoleerd met speciale voorzieningen: 0,02",
+          "enum": [
+            "new_with_provisions"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Nieuw gebouw: 0,05",
+          "enum": [
+            "new_building"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Isolatie aan de binnenzijde, doorbroken door plafonds: 0,15",
+          "enum": [
+            "internal_insulation"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Overige situaties: 0,10",
+          "enum": [
+            "other"
+          ],
+          "type": "string"
+        }
+      ]
+    },
     "UwBreakdown": {
       "description": "Onderbouwing van de samengestelde raam-U-waarde U_w.\n\nVolgens NEN-EN-ISO 10077-1: `U_w = (ΣA_g·U_g + ΣA_f·U_f + Σl_g·Ψ_g) / (ΣA_g + ΣA_f)`.\n\nStandaard-detailniveau: uniform kozijn — één U_g voor alle ruiten, één U_f, uniforme profielbreedte. Afgeleide waarden (`a_g_m2`, `a_f_m2`, `l_g_m`, `u_w`) worden gecachet maar zijn herberekenbaar uit de invoer.",
       "properties": {
@@ -1075,6 +1164,17 @@
           "description": "Afgeleid: totale glasoppervlakte ΣA_g in m². Gecachet, herberekenbaar.",
           "format": "double",
           "type": "number"
+        },
+        "frame_type": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FrameType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Kozijnmateriaal voor de Ψ_g-tabelwaarde. `None` = niet vastgelegd (oudere bestanden); de invoer rekent dan met hout of PVC."
         },
         "frame_width_mm": {
           "description": "Uniforme profielbreedte (buitenkozijn + tussenprofielen) in mm.",

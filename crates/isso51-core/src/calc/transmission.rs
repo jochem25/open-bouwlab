@@ -10,8 +10,9 @@
 //! - H_T,iw: to open water (non-norm category — woonboot use case, §11 of
 //!   the adjacent room temperature spec)
 
+use crate::calc::ground::h_t_ground_element;
 use crate::model::construction::ConstructionElement;
-use crate::model::enums::{BoundaryType, VerticalPosition};
+use crate::model::enums::{BoundaryType, NeighborFactors, VerticalPosition};
 use crate::model::room::Room;
 use crate::tables::thermal_bridge;
 
@@ -121,7 +122,7 @@ pub fn h_t_unheated_element(element: &ConstructionElement) -> f64 {
 
 /// Calculate the specific heat loss H_T,ib to neighboring buildings.
 /// [`ISSO_51_2023_FORMULE4_14`](crate::formulas::ISSO_51_2023_FORMULE4_14):
-/// H_T,ib = c_z × Σ(A_k × U_k × f_b)
+/// H_T,ib = Σ(c_z,k × A_k × U_k × f_b)
 ///
 /// The temperature factor f_b depends on the element position:
 /// - Wall: [`ISSO_51_2023_FORMULE4_15`](crate::formulas::ISSO_51_2023_FORMULE4_15):
@@ -131,7 +132,8 @@ pub fn h_t_unheated_element(element: &ConstructionElement) -> f64 {
 /// - Floor: [`ISSO_51_2023_FORMULE4_16`](crate::formulas::ISSO_51_2023_FORMULE4_16):
 ///   f_b = (θ_i + Δθ_2 - θ_b) / (θ_i - θ_e)
 ///
-/// Note: c_z is applied at the room level, not per element.
+/// c_z hangt af van de ligging van het buurpand (formule 2.10, par. 2.8) en
+/// wordt per element toegepast in [`calculate_all_h_t`].
 ///
 /// # Arguments
 /// * `element` - The construction element facing the neighboring building
@@ -168,23 +170,6 @@ pub fn h_t_adjacent_building_element(
         }
     };
     element.area * element.u_value * f_b
-}
-
-/// Calculate the specific heat loss H_T,ig to the ground.
-/// [`ISSO_51_2023_FORMULE4_18`](crate::formulas::ISSO_51_2023_FORMULE4_18):
-/// H_T,ig = 1.45 × G_w × Σ(A_k × f_g2 × U_e,k)
-///
-/// # Arguments
-/// * `element` - The construction element in contact with the ground
-///
-/// # Returns
-/// Contribution to H_T,ig in W/K for this element.
-pub fn h_t_ground_element(element: &ConstructionElement) -> f64 {
-    if let Some(ref gp) = element.ground_params {
-        1.45 * gp.ground_water_factor * element.area * gp.fg2 * gp.u_equivalent
-    } else {
-        0.0
-    }
 }
 
 /// Calculate the specific heat loss H_T,iw to open water (non-norm category).
@@ -289,7 +274,7 @@ pub struct HTransmission {
 /// * `theta_e` - Design outdoor temperature in °C
 /// * `theta_b` - Temperature of neighboring buildings in °C
 /// * `theta_water` - Design temperature of open water in °C
-/// * `c_z` - Security factor for neighbor heat loss
+/// * `c_z` - Correctiefactoren voor aangrenzende panden, per ligging
 /// * `delta_1` - Δθ₁ from Table 2.12
 /// * `delta_2` - Δθ₂ from Table 2.12
 //
@@ -305,14 +290,14 @@ pub fn calculate_all_h_t(
     theta_e: f64,
     theta_b: f64,
     theta_water: f64,
-    c_z: f64,
+    c_z: NeighborFactors,
     delta_1: f64,
     delta_2: f64,
 ) -> HTransmission {
     let mut h_t_ie = 0.0;
     let mut h_t_ia = 0.0;
     let mut h_t_io = 0.0;
-    let mut h_t_ib_sum = 0.0;
+    let mut h_t_ib = 0.0;
     let mut h_t_ig = 0.0;
     let mut h_t_iw = 0.0;
 
@@ -340,12 +325,13 @@ pub fn calculate_all_h_t(
                 h_t_io += h_t_unheated_element(element);
             }
             BoundaryType::AdjacentBuilding => {
-                h_t_ib_sum += h_t_adjacent_building_element(
-                    element, theta_i, theta_b, theta_e, delta_1, delta_2,
-                );
+                h_t_ib += c_z.for_position(element.vertical_position)
+                    * h_t_adjacent_building_element(
+                        element, theta_i, theta_b, theta_e, delta_1, delta_2,
+                    );
             }
             BoundaryType::Ground => {
-                h_t_ig += h_t_ground_element(element);
+                h_t_ig += h_t_ground_element(element, theta_i, theta_e, delta_2);
             }
             BoundaryType::Water => {
                 h_t_iw += h_t_water_element(element, theta_i, theta_water, theta_e);
@@ -357,7 +343,7 @@ pub fn calculate_all_h_t(
         h_t_ie,
         h_t_ia,
         h_t_io,
-        h_t_ib: c_z * h_t_ib_sum,
+        h_t_ib,
         h_t_ig,
         h_t_iw,
     }
@@ -567,6 +553,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         }
     }
 
@@ -621,7 +608,7 @@ mod tests {
         let elements = vec![wall];
 
         let h_t = calculate_all_h_t(
-            &elements, &rooms, 20.0, -10.0, 17.0, 5.0, 1.0, 2.0, -1.0,
+            &elements, &rooms, 20.0, -10.0, 17.0, 5.0, NeighborFactors::uniform(1.0), 2.0, -1.0,
         );
 
         // Expected: A × U × (20-18)/(20-(-10)) = 10 × 1.5 × 2/30 = 1.0 W/K
@@ -642,7 +629,7 @@ mod tests {
             -10.0,
             17.0,
             5.0,
-            1.0,
+            NeighborFactors::uniform(1.0),
             2.0,
             -1.0,
         );
@@ -676,7 +663,7 @@ mod tests {
             -10.0,
             17.0,
             5.0,
-            1.0,
+            NeighborFactors::uniform(1.0),
             2.0,
             -1.0,
         );
@@ -714,7 +701,7 @@ mod tests {
             -10.0,
             17.0,
             5.0,
-            1.0,
+            NeighborFactors::uniform(1.0),
             2.0,
             -1.0,
         );
@@ -755,7 +742,7 @@ mod tests {
             -10.0,
             17.0,
             5.0,
-            1.0,
+            NeighborFactors::uniform(1.0),
             2.0,
             -1.0,
         );
@@ -779,7 +766,7 @@ mod tests {
             -10.0,
             17.0,
             5.0,
-            1.0,
+            NeighborFactors::uniform(1.0),
             2.0,
             -1.0,
         );
@@ -907,7 +894,7 @@ mod tests {
             -10.0,
             17.0,
             8.0, // theta_water override
-            1.0,
+            NeighborFactors::uniform(1.0),
             2.0,
             -1.0,
         );

@@ -121,6 +121,18 @@ pub enum Spacer {
     WarmEdgeFoam,
 }
 
+/// Kozijnmateriaal voor de Ψ_g-tabelwaarde (NTA 8800 bijlage L, tabel L.1/L.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameType {
+    /// Hout of PVC
+    WoodPvc,
+    /// Metaal met thermische onderbreking
+    MetalThermalBreak,
+    /// Metaal zonder thermische onderbreking
+    MetalNoBreak,
+}
+
 /// Onderbouwing van de samengestelde raam-U-waarde U_w.
 ///
 /// Volgens NEN-EN-ISO 10077-1:
@@ -169,6 +181,11 @@ pub struct UwBreakdown {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spacer: Option<Spacer>,
 
+    /// Kozijnmateriaal voor de Ψ_g-tabelwaarde. `None` = niet vastgelegd
+    /// (oudere bestanden); de invoer rekent dan met hout of PVC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_type: Option<FrameType>,
+
     /// Effectieve lineaire warmtedoorgangscoëfficiënt Ψ_g van de
     /// beglazingsrand in W/(m·K).
     pub psi_g: f64,
@@ -196,6 +213,7 @@ pub struct UwBreakdown {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct GroundParameters {
     /// Equivalent U-value for the ground element U_e,k in W/(m²·K).
+    /// 0 = not given: the core derives U_e,k and f_ig itself (`calc::ground`).
     pub u_equivalent: f64,
 
     /// Ground water correction factor G_w (dimensionless).
@@ -207,6 +225,11 @@ pub struct GroundParameters {
     /// Accounts for seasonal ground temperature variation.
     #[serde(default = "default_fg2")]
     pub fg2: f64,
+
+    /// Geometric factor B' = 2·A_vl/O of the whole building in m (formule 2.29).
+    /// Only used when `u_equivalent` is 0; absent = lower bound 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_prime: Option<f64>,
 }
 
 fn default_vertical_position() -> VerticalPosition {
@@ -332,7 +355,8 @@ mod tests {
             u_f: 1.3,
             u_f_source: Some("Reynaers — MasterLine 8".to_string()),
             spacer: Some(Spacer::WarmEdgePolymer),
-            psi_g: 0.04,
+            frame_type: Some(FrameType::WoodPvc),
+            psi_g: 0.06,
             psi_g_is_manual: false,
             a_g_m2: 1.5,
             a_f_m2: 0.3,
@@ -380,6 +404,7 @@ mod tests {
             u_f: 1.5,
             u_f_source: None,
             spacer: None,
+            frame_type: None,
             psi_g: 0.05,
             psi_g_is_manual: true,
             a_g_m2: 0.7,

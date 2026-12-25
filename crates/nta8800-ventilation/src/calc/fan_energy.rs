@@ -7,13 +7,18 @@
 //! met `c = 1,0` (tijdgemiddelde-correctie), `q_V` in m³/h, `f_SFP` in
 //! W/(m³/h), `f_systype ∈ {0, 1, 2}` voor A / B+C / D+E.
 //!
-//! Over een maand: `W_fan;mi = P_eff · t_mi · 3600 / 10⁶` in MJ elektrisch.
+//! Over een maand, formule (11.132) in §11.4.2.2 (p. 512-513):
+//! `W_fan;mi = P_eff · t_mi / f_prac;vent`, met `f_prac;vent = 0,9`; hier in MJ
+//! elektrisch (`· 3600 / 10⁶`).
 //!
 //! V1-beperking: geen `f_regfan` (luchtvolumestroomregeling-correctie),
 //! geen `f_BAL-DEC`/`f_overig` splitsing voor zone-fractie. Deze factoren
 //! zijn V2-scope.
 
 use nta8800_model::units::Energy;
+
+/// Praktijkprestatiefactor voor ventilatoren `f_prac;vent` (NTA 8800 §11.4.2.2).
+pub const F_PRAC_VENT: f64 = 0.9;
 
 /// Bereken ventilator-energie voor één maand in MJ elektrisch.
 ///
@@ -28,11 +33,11 @@ use nta8800_model::units::Energy;
 /// # Eenheidsanalyse
 ///
 /// `P [W] = W/(m³/h) × (m³/h) = W`. Dan
-/// `W_fan [J] = P × t_s = P × (t_h × 3600)`, en `/ 10⁶ → MJ`.
+/// `W_fan [J] = P × t_s / f_prac;vent = P × (t_h × 3600) / 0,9`, en `/ 10⁶ → MJ`.
 #[must_use]
 pub fn fan_energy_mj(f_sfp: f64, f_systype: f64, q_m3_per_h: f64, t_mi_hours: f64) -> Energy {
     let p_eff_w = f_sfp * f_systype * q_m3_per_h;
-    let energy_j = p_eff_w * t_mi_hours * 3600.0;
+    let energy_j = p_eff_w * t_mi_hours * 3600.0 / F_PRAC_VENT;
     energy_j / 1_000_000.0
 }
 
@@ -60,9 +65,9 @@ mod tests {
         // f_systype = 2 (D)
         // q = 150 m³/h, t = 744 h
         // P = 0,125 × 2 × 150 = 37,5 W
-        // W = 37,5 × 744 × 3600 / 10⁶ = 100,44 MJ
+        // W = 37,5 × 744 × 3600 / 10⁶ / 0,9 = 111,6 MJ
         let w = fan_energy_mj(0.45 / 3.6, 2.0, 150.0, 744.0);
-        assert_relative_eq!(w, 100.44, epsilon = 0.1);
+        assert_relative_eq!(w, 111.6, epsilon = 1e-6);
     }
 
     #[test]

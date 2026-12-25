@@ -3,7 +3,7 @@
 use crate::error::Result;
 use crate::formulas::RHO_CP_AIR;
 use crate::model::{Room, VentilationConfig};
-use crate::model::enums::{HeatingSystem, VentilatieBouwfase};
+use crate::model::enums::{FrostProtectionType, HeatingSystem};
 use crate::tables::ventilation_requirements::{requirement, ventilation_rate_per_person};
 use crate::tables::temperature::resolve_theta_i;
 use crate::tables::temperature_stratification::delta_theta_v;
@@ -50,7 +50,7 @@ pub fn calculate_ventilation(
     heating_system: HeatingSystem,
 ) -> Result<VentilationResult> {
     // Calculate ventilation flow rate q_v in m³/s
-    let q_v = calculate_ventilation_flow_rate(room, config.bouwfase)?;
+    let q_v = calculate_ventilation_flow_rate(room, config)?;
 
     // Δθ_v-kolomkeuze: oppervlakte-gewogen R_c van de uitwendige
     // scheidingsconstructies (tabel 2.3 voetnoot 4).
@@ -103,10 +103,10 @@ pub fn calculate_phi_vent(
 
 /// Calculate ventilation flow rate q_v in m³/s based on room occupancy and requirements.
 ///
-/// `bouwfase` (tabel 4.10) bepaalt het ventilatiedebiet per persoon:
+/// `config.bouwfase` (tabel 4.10) bepaalt het ventilatiedebiet per persoon:
 /// `Nieuwbouw` (strenger) vs `Bestaand` (soepeler). Vóór D2 stond dit
 /// hardcoded op `Nieuwbouw`, wat bestaande-bouw-projecten ~+89% Φ_V gaf.
-fn calculate_ventilation_flow_rate(room: &Room, bouwfase: VentilatieBouwfase) -> Result<f64> {
+fn calculate_ventilation_flow_rate(room: &Room, config: &VentilationConfig) -> Result<f64> {
     // Fase 3 (uitvoering): een vastgestelde toevoer-q_v overrulet alles.
     // Wordt direct als q_v gebruikt; negeert de has_mechanical_supply-gate,
     // de requirement-lookup én de personen-/bezetting-afleiding.
@@ -118,8 +118,10 @@ fn calculate_ventilation_flow_rate(room: &Room, bouwfase: VentilatieBouwfase) ->
     // In ISSO 53 telt alleen de toevoer van verse buitenlucht mee voor het
     // ventilatiewarmteverlies. Een ruimte zonder mechanische toevoer
     // (`Some(false)`) levert dus q_v = 0. `None` (oudere fixtures zonder veld)
-    // → geen gate, bestaande berekening ongewijzigd.
-    if room.has_mechanical_supply == Some(false) {
+    // → geen gate, bestaande berekening ongewijzigd. Bij natuurlijke toevoer
+    // (systeem A/C) komt de buitenlucht door roosters: daar is geen mechanische
+    // toevoer de normale situatie en vervalt het ventilatieverlies niet.
+    if room.has_mechanical_supply == Some(false) && !config.system_type.has_natural_supply() {
         return Ok(0.0);
     }
 
@@ -144,7 +146,7 @@ fn calculate_ventilation_flow_rate(room: &Room, bouwfase: VentilatieBouwfase) ->
     };
 
     // Get ventilation rate per person in dm³/s (bouwfase-afhankelijk, D2).
-    let dm3_s_per_person = ventilation_rate_per_person(req, bouwfase)
+    let dm3_s_per_person = ventilation_rate_per_person(req, config.bouwfase)
         .unwrap_or(DEFAULT_VENTILATION_RATE_DM3_S_PP);
 
     // Convert to m³/s: q_v = (people × dm³/s per person) / 1000
@@ -169,24 +171,24 @@ fn calculate_f_v(
         return Ok(0.0); // Avoid division by zero
     }
 
-    if config.has_heat_recovery {
-        // WTW: formule 4.38 — f_v is het deel van Δθ dat nog opgewarmd moet
-        // worden ná WTW. Fysisch: f_v · (θ_i − θ_e) = (θ_i − θ_t).
-        // TODO A7: form. 4.38 met Δθ_v (f_v = (θ_i + Δθ_v − θ_t)/(θ_i − θ_e))
-        // zodra θ_t echt uit een toevoertemperatuur-/voorverwarming-model komt
-        // (U5). Nu is θ_t hier de gemodelleerde ná-WTW-toevoertemperatuur en is
-        // de Δθ_v-stratificatie van de toevoerlucht al impliciet; we laten Δθ_v
-        // bewust buiten deze tak om geen dubbeltelling te introduceren.
-        let theta_t = if let Some(supply_temp) = config.supply_temperature {
-            supply_temp
-        } else {
-            let efficiency = config.heat_recovery_efficiency.unwrap_or(0.75);
-            theta_e + efficiency * (theta_i - theta_e)
-        };
+    // Par. 4.7.3: een rendement telt alleen als de unit niet kan dichtvriezen.
+    // Anders, of zonder rendement (de norm geeft geen forfait), komt de lucht
+    // op buitentemperatuur binnen en geldt de tak zonder WTW. Voorverwarming
+    // zonder gekozen type telt als vorstbeveiliging met voorverwarming.
+    let recovered = config.supply_temperature.or_else(|| {
+        config
+            .frost_protection
+            .or(config.has_preheating.then_some(FrostProtectionType::CentralPreheating))
+            .filter(|frost| frost.heat_recovery_counts())
+            .and(config.heat_recovery_efficiency)
+            .map(|efficiency| theta_e + efficiency * (theta_i - theta_e))
+    });
 
+    if let (true, Some(theta_t)) = (config.has_heat_recovery, recovered) {
+        // TODO(A3-12): Δθ_v uit formule 4.38 ontbreekt hier nog.
         let f_v = (theta_i - theta_t) / delta_t;
         Ok(f_v.clamp(0.0, 1.0))
-    } else if config.has_preheating {
+    } else if config.has_preheating && !config.has_heat_recovery {
         // Voorverwarming: formule 4.38 geldt ook (zelfde definitie θ_t = toevoertemp).
         // Bij luchtverwarming (θ_t > θ_i) → f_v = 0 per norm.
         // TODO A7: idem 4.38-Δθ_v-tak (zie WTW hierboven, U5).
@@ -211,8 +213,8 @@ fn calculate_f_v(
 mod tests {
     use super::*;
     use crate::model::{
-        GebruiksFunctie, RuimteType, VentilationSystemType, ConstructionElement,
-        BoundaryType, MaterialType, VerticalPosition, Bezetting
+        GebruiksFunctie, RuimteType, VentilatieBouwfase, VentilationSystemType, ConstructionElement,
+        BoundaryType, MaterialType, VerticalPosition, Bezetting, FrostProtectionType
     };
 
     #[test]
@@ -241,7 +243,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.85),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -271,6 +273,28 @@ mod tests {
             "f_v without WTW should be 1.0, got {}",
             no_wtw.f_v
         );
+    }
+
+    #[test]
+    fn preheating_without_frost_type_keeps_heat_recovery() {
+        let mut config = VentilationConfig {
+            system_type: VentilationSystemType::SystemD,
+            bouwfase: VentilatieBouwfase::Nieuwbouw,
+            has_heat_recovery: true,
+            heat_recovery_efficiency: Some(0.8),
+            frost_protection: None,
+            supply_temperature: None,
+            has_preheating: true,
+            preheating_temperature: None,
+        };
+        let f_v = |c: &VentilationConfig| {
+            calculate_ventilation(&create_test_room(), c, 20.0, -10.0, HeatingSystem::default())
+                .unwrap()
+                .f_v
+        };
+        assert!((f_v(&config) - 0.2).abs() < 1e-9);
+        config.has_preheating = false;
+        assert!((f_v(&config) - 1.0).abs() < 1e-9);
     }
 
     #[test]
@@ -305,7 +329,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.8),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -391,6 +415,39 @@ mod tests {
         assert!((r.h_v - 1.25 * 7.8).abs() < 0.1, "none: expected area-based H_v {}, got {}", 1.25 * 7.8, r.h_v);
     }
 
+    /// Par. 4.7.3 (p. 51-53): zonder bekende vorstbeveiliging geldt θ_t = θ_e.
+    #[test]
+    fn unknown_frost_protection_gives_no_heat_recovery_credit() {
+        for efficiency in [None, Some(0.85)] {
+            let config = VentilationConfig {
+                system_type: VentilationSystemType::SystemD,
+                bouwfase: VentilatieBouwfase::Nieuwbouw,
+                has_heat_recovery: true,
+                heat_recovery_efficiency: efficiency,
+                frost_protection: None,
+                supply_temperature: None,
+                has_preheating: false,
+                preheating_temperature: None,
+            };
+            let f_v = calculate_f_v(&config, 20.0, -10.0, 0.0).unwrap();
+            assert!((f_v - 1.0).abs() < 1e-9, "{efficiency:?}: {f_v}");
+
+            let freezing = VentilationConfig {
+                frost_protection: Some(FrostProtectionType::CentralReducedSpeed),
+                ..config.clone()
+            };
+            assert!((calculate_f_v(&freezing, 20.0, -10.0, 0.0).unwrap() - 1.0).abs() < 1e-9);
+
+            let preheated = VentilationConfig {
+                frost_protection: Some(FrostProtectionType::CentralPreheating),
+                ..config
+            };
+            let expected = 1.0 - efficiency.unwrap_or(0.0);
+            let f_v = calculate_f_v(&preheated, 20.0, -10.0, 0.0).unwrap();
+            assert!((f_v - expected).abs() < 1e-9, "{efficiency:?}: {f_v}");
+        }
+    }
+
     #[test]
     fn test_ventilation_vabi_wtw_scenario() {
         // Vabi scenario: η=0.85, θ_i=20, θ_e=-10, expected f_v ≈ 0.15
@@ -400,7 +457,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.85),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -638,7 +695,7 @@ mod tests {
             bouwfase: VentilatieBouwfase::Nieuwbouw,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.8),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,

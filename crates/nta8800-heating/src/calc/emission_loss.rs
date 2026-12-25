@@ -1,28 +1,25 @@
-//! Afgifte-verlies berekening.
-//!
-//! V1 vereenvoudigt het volledige ΔT-model van NTA 8800 §9.3 (tabel 9.2) tot
-//! een enkel η_em per type. Deze module biedt toekomstbestendige helpers
-//! die in V2 de ΔT-correcties kunnen gaan berekenen.
+//! Afgifteverlies `Q_H;em;ls` (NTA 8800 §9.3.2, formules 9.11, 9.12 en 9.12a).
 
-use crate::model::EmissionSystem;
+/// Bovengrens van het verlies als deel van de warmtebehoefte (formule 9.12a).
+pub const MAX_LOSS_FRACTION: f64 = 0.15;
 
-/// Extractie van het afgifterendement η_em (dimensieloos, in (0, 1]).
+/// Afgifteverlies als fractie van `Q_H;nd` in één maand.
 ///
-/// Wrapper rond [`EmissionSystem::default_efficiency`]. Bestaat als
-/// standalone functie voor symmetrie met `distribution_loss` en
-/// `generation_efficiency`.
-#[must_use]
-pub fn eta_em(emission: EmissionSystem) -> f64 {
-    emission.default_efficiency()
-}
-
-/// Bereken het verlies-aandeel voor afgifte (1 − η_em), dimensieloos.
+/// ```text
+/// Q_H;em;ls / Q_H;em;out = min(Δθ_int;inc / (θ_int;set + Δθ_int;inc − θ_e;avg) ; 0,15)
+/// ```
 ///
-/// Gebruikt in rapportage om de relatieve bijdrage van afgifte-verliezen aan
-/// de totale keten-verliezen te kunnen weergeven.
+/// Is de buitentemperatuur niet lager dan het setpoint, dan is het verlies nul.
+///
+/// - `delta_k`: som van de temperatuurcorrecties in K
+/// - `setpoint_c`: setpoint verwarming in °C
+/// - `outdoor_c`: maandgemiddelde buitentemperatuur in °C
 #[must_use]
-pub fn loss_fraction(emission: EmissionSystem) -> f64 {
-    1.0 - eta_em(emission)
+pub fn loss_fraction(delta_k: f64, setpoint_c: f64, outdoor_c: f64) -> f64 {
+    if setpoint_c - outdoor_c <= 0.0 {
+        return 0.0;
+    }
+    (delta_k / (setpoint_c + delta_k - outdoor_c)).min(MAX_LOSS_FRACTION)
 }
 
 #[cfg(test)]
@@ -30,15 +27,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn loss_plus_eta_equals_one() {
-        for s in [
-            EmissionSystem::RadiatorHighTemp,
-            EmissionSystem::RadiatorLowTemp,
-            EmissionSystem::FloorHeating,
-            EmissionSystem::AirHeating,
-            EmissionSystem::RadiantPanel,
-        ] {
-            assert!((loss_fraction(s) + eta_em(s) - 1.0).abs() < 1e-12);
-        }
+    fn koude_maand_volgt_de_breuk() {
+        // Δθ = 2,0 K; 20 °C binnen, 0 °C buiten: 2 / 22.
+        assert!((loss_fraction(2.0, 20.0, 0.0) - 2.0 / 22.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn milde_maand_wordt_begrensd_op_15_procent() {
+        // 3,5 / (20 + 3,5 − 10) = 0,259 → 0,15.
+        assert!((loss_fraction(3.5, 20.0, 10.0) - 0.15).abs() < 1e-12);
+    }
+
+    #[test]
+    fn warme_maand_geeft_nul() {
+        assert!(loss_fraction(3.5, 20.0, 20.0).abs() < 1e-12);
+        assert!(loss_fraction(3.5, 20.0, 25.0).abs() < 1e-12);
     }
 }

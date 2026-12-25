@@ -28,6 +28,7 @@ import {
 import { useCatalogueStore } from "../store/catalogueStore";
 import { useMaterialsStore } from "../store/materialsStore";
 import type { MaterialType, VerticalPosition } from "../types";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 type LibrarySection = "constructies" | "materialen";
 
@@ -624,48 +625,43 @@ function MaterialRow({
           />
         </td>
         <td className="px-2 py-1.5">
-          <input
-            type="number"
+          <NumberInputBare
+            live
             value={draft.rho}
-            onChange={(e) => setDraft((p) => ({ ...p, rho: e.target.value }))}
-            step="any"
+            onCommit={(text) => setDraft((p) => ({ ...p, rho: text }))}
             className="w-full rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm tabular-nums focus:border-primary focus:outline-none"
           />
         </td>
         <td className="px-2 py-1.5">
-          <input
-            type="number"
+          <NumberInputBare
+            live
             value={draft.lambda}
-            onChange={(e) => setDraft((p) => ({ ...p, lambda: e.target.value }))}
-            step="any"
+            onCommit={(text) => setDraft((p) => ({ ...p, lambda: text }))}
             className="w-full rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm tabular-nums focus:border-primary focus:outline-none"
           />
         </td>
         <td className="px-2 py-1.5">
-          <input
-            type="number"
+          <NumberInputBare
+            live
             value={draft.lambdaWet}
-            onChange={(e) => setDraft((p) => ({ ...p, lambdaWet: e.target.value }))}
-            step="any"
+            onCommit={(text) => setDraft((p) => ({ ...p, lambdaWet: text }))}
             className="w-full rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm tabular-nums focus:border-primary focus:outline-none"
           />
         </td>
         <td className="px-2 py-1.5">
-          <input
-            type="number"
+          <NumberInputBare
+            live
             value={draft.mu}
-            onChange={(e) => setDraft((p) => ({ ...p, mu: e.target.value }))}
-            step="any"
+            onCommit={(text) => setDraft((p) => ({ ...p, mu: text }))}
             className="w-full rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm tabular-nums focus:border-primary focus:outline-none"
           />
         </td>
         <td className="px-2 py-1.5">
-          <input
-            type="number"
+          <NumberInputBare
+            live
             value={draft.alpha}
-            onChange={(e) => setDraft((p) => ({ ...p, alpha: e.target.value }))}
+            onCommit={(text) => setDraft((p) => ({ ...p, alpha: text }))}
             placeholder="-"
-            step="any"
             title="Lineaire uitzettingscoëfficiënt α [10⁻⁶/K] — leeg = niet relevant/onbekend"
             className="w-full rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm tabular-nums focus:border-primary focus:outline-none"
           />
@@ -809,52 +805,47 @@ function MaterialAddForm({
       </label>
       <label className="flex w-20 flex-col gap-1 text-xs font-medium text-on-surface-secondary">
         {"\u03C1"} [kg/m{"\u00B3"}]
-        <input
-          type="number"
+        <NumberInputBare
+          live
           value={draft.rho}
-          onChange={(e) => onChange({ rho: e.target.value })}
-          step="any"
+          onCommit={(text) => onChange({ rho: text })}
           className="rounded border border-[var(--oaec-border)] px-2 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
         />
       </label>
       <label className="flex w-20 flex-col gap-1 text-xs font-medium text-on-surface-secondary">
         {"\u03BB"} [W/mK]
-        <input
-          type="number"
+        <NumberInputBare
+          live
           value={draft.lambda}
-          onChange={(e) => onChange({ lambda: e.target.value })}
-          step="any"
+          onCommit={(text) => onChange({ lambda: text })}
           className="rounded border border-[var(--oaec-border)] px-2 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
         />
       </label>
       <label className="flex w-20 flex-col gap-1 text-xs font-medium text-on-surface-secondary">
         {"\u03BB"} nat
-        <input
-          type="number"
+        <NumberInputBare
+          live
           value={draft.lambdaWet}
-          onChange={(e) => onChange({ lambdaWet: e.target.value })}
-          step="any"
+          onCommit={(text) => onChange({ lambdaWet: text })}
           className="rounded border border-[var(--oaec-border)] px-2 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
         />
       </label>
       <label className="flex w-20 flex-col gap-1 text-xs font-medium text-on-surface-secondary">
         {"\u03BC"} [-]
-        <input
-          type="number"
+        <NumberInputBare
+          live
           value={draft.mu}
-          onChange={(e) => onChange({ mu: e.target.value })}
-          step="any"
+          onCommit={(text) => onChange({ mu: text })}
           className="rounded border border-[var(--oaec-border)] px-2 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
         />
       </label>
       <label className="flex w-24 flex-col gap-1 text-xs font-medium text-on-surface-secondary">
         {"\u03B1"} [10{"\u207B\u2076"}/K]
-        <input
-          type="number"
+        <NumberInputBare
+          live
           value={draft.alpha}
-          onChange={(e) => onChange({ alpha: e.target.value })}
+          onCommit={(text) => onChange({ alpha: text })}
           placeholder="onbekend"
-          step="any"
           title="Lineaire uitzettingsco\u00EBffici\u00EBnt \u2014 leeg = niet relevant/onbekend"
           className="rounded border border-[var(--oaec-border)] px-2 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
         />
@@ -1139,12 +1130,10 @@ function ConstructionForm({ draft, onChange, onSubmit, onCancel, submitLabel }: 
       </label>
       <label className="flex w-28 flex-col gap-1 text-xs font-medium text-on-surface-secondary">
         U-waarde [W/m²K]
-        <input
-          type="number"
+        <NumberInputBare
+          live
           value={draft.uValue}
-          onChange={(e) => onChange({ uValue: Number(e.target.value) || 0 })}
-          step="0.01"
-          min="0"
+          onCommit={(text) => onChange({ uValue: Number(text) || 0 })}
           className="rounded border border-[var(--oaec-border)] px-2 py-1.5 text-sm tabular-nums text-on-surface focus:border-primary focus:outline-none"
         />
       </label>

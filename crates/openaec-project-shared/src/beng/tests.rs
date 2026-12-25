@@ -158,6 +158,8 @@ fn synthetic_rijtjeshuis(pv_kwp: f64) -> ProjectV2 {
             emission: Some(HeatEmissionType::FloorHeating),
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         }),
@@ -203,6 +205,7 @@ fn synthetic_rijtjeshuis(pv_kwp: f64) -> ProjectV2 {
             vec![]
         },
         automation: None,
+        system_power_above_290_kw: None,
     });
 
     p
@@ -707,10 +710,10 @@ fn per_orientation_pitched_roof_is_orientation_bound() {
     let inputs = build_tojuli_orientation_inputs(&geom(vec![roof, wall_n]), &fake_tj(300.0, 20.0));
 
     let z = find(&inputs, Orientation::Zuid).expect("zuid aanwezig door het dakvlak");
-    // A_T;Zuid = dak 30 + raam 4 = 34 m²; geen horizontaal element → H_C;D;Zuid
-    // = 30·0,16 + 4·1,4 = 10,4 W/K (geen pro-rata-bijdrage).
-    assert!((z.a_t_m2 - 34.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
-    assert!((z.h_c_d_juli_w_per_k - 10.4).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
+    // A_T;Zuid = bruto dak 30 m² (raam 4 m² zit erin); geen horizontaal element →
+    // H_C;D;Zuid = 26·0,16 + 4·1,4 = 9,76 W/K (geen pro-rata-bijdrage).
+    assert!((z.a_t_m2 - 30.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
+    assert!((z.h_c_d_juli_w_per_k - 9.76).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
     // Zuid krijgt zonwinst (raam op het dakvlak) → teller > 0.
     assert!(z.q_c_nd_juli_kwh > 0.0);
 }
@@ -727,11 +730,11 @@ fn per_orientation_flat_roof_with_azimuth_is_prorata() {
     // Alleen de Zuid-gevel levert een oriëntatie-bucket; het platte dak niet.
     assert_eq!(inputs.len(), 1, "alleen Zuid verwacht, kreeg {inputs:?}");
     let z = find(&inputs, Orientation::Zuid).expect("zuid");
-    // A_T;Zuid = gevel 20 + raam 10 = 30 (platte dak zit NIET in A_T).
-    assert!((z.a_t_m2 - 30.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
-    // H_C;D;Zuid = gevel 20·0,3 + raam 10·1,4 = 20 W/K + pro-rata van het platte
-    // dak (frac=1 → 40·0,16 = 6,4) = 26,4 W/K.
-    assert!((z.h_c_d_juli_w_per_k - 26.4).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
+    // A_T;Zuid = bruto gevel 20 (raam 10 zit erin, platte dak NIET in A_T).
+    assert!((z.a_t_m2 - 20.0).abs() < 1e-9, "A_T Zuid = {}", z.a_t_m2);
+    // H_C;D;Zuid = gevel 10·0,3 + raam 10·1,4 = 17 W/K + pro-rata van het platte
+    // dak (frac=1 → 40·0,16 = 6,4) = 23,4 W/K.
+    assert!((z.h_c_d_juli_w_per_k - 23.4).abs() < 1e-9, "H_C;D Zuid = {}", z.h_c_d_juli_w_per_k);
 }
 
 #[test]
@@ -754,6 +757,7 @@ fn base_with_dwtw() -> ProjectV2 {
         d.dwtw = Some(crate::energy::DwtwInput {
             efficiency: 0.45,
             douche_aandeel: None,
+            aansluiting: None,
             source: None,
         });
     }
@@ -881,4 +885,45 @@ fn source_metadata_does_not_change_the_calculation() {
     // Metadata verschilt wél.
     assert!(base.value_sources.is_empty());
     assert!(!sourced.value_sources.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// f_BACS (§5.5.8): alleen utiliteit, alleen verwarming en koeling
+// ---------------------------------------------------------------------------
+
+fn met_bacs(mut p: ProjectV2, klasse: Option<crate::energy::BacsClassInput>, boven: bool) -> BengResult {
+    let e = p.energy.as_mut().expect("energy-blok");
+    e.automation = klasse.map(|c| crate::energy::AutomationInput {
+        bacs_class: c,
+        energy_management_class: Some(c),
+    });
+    e.system_power_above_290_kw = Some(boven);
+    compute_beng(&p).expect("compute_beng ok")
+}
+
+#[test]
+fn bacs_verandert_niets_bij_woningbouw() {
+    use crate::energy::BacsClassInput as C;
+    let zonder = compute_beng(&synthetic_rijtjeshuis(4.0)).expect("compute_beng ok");
+    for klasse in [C::A, C::D] {
+        let met = met_bacs(synthetic_rijtjeshuis(4.0), Some(klasse), true);
+        assert!((met.beng2.value - zonder.beng2.value).abs() < 1e-9, "{klasse:?}");
+    }
+}
+
+#[test]
+fn bacs_utiliteit_1_05_op_verwarming_niet_op_tapwater_en_ventilatie() {
+    use crate::energy::BacsClassInput as C;
+    let mut p = synthetic_rijtjeshuis(4.0);
+    p.shared.building_type = crate::shared::BuildingTypeShared::Utiliteit {
+        subtype: crate::shared::UtilityType::Office,
+    };
+    let klein = met_bacs(p.clone(), Some(C::D), false);
+    let groot = met_bacs(p.clone(), Some(C::D), true);
+    let goed = met_bacs(p, Some(C::A), true);
+    let (k, g) = (klein.service_breakdown_kwh_m2, groot.service_breakdown_kwh_m2);
+    assert!((g.heating / k.heating - 1.05).abs() < 1e-9);
+    assert!((g.dhw - k.dhw).abs() < 1e-12);
+    assert!((g.ventilation_aux - k.ventilation_aux).abs() < 1e-12);
+    assert!((goed.beng2.value - klein.beng2.value).abs() < 1e-9);
 }

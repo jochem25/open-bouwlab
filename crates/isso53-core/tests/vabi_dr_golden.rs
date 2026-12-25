@@ -57,9 +57,9 @@ fn vabi_dr_kantoorwest_phi_v_zero() {
 ///
 /// Snapshot-waardes komen uit `_calc_snapshot` in expected.json (engine output, niet Vabi truth).
 ///
-/// A5-stratificatie raakt deze fixture NIET: de Δθ₁-correctie wordt per PM-besluit
-/// alleen toegepast op exterieur-horizontaal (θ_e heeft geen eigen gelaagdheid);
-/// de adjacent-room/-building tak blijft Δθ-loos tot tweezijdige Δθ₁/Δθ_a1 er is.
+/// Gelaagdheid (formule 4.12): het plafond naar de ruimte erboven krijgt
+/// Δθ₁ − Δθ_a2 = 3 − (−1) = 4 K. Vóór G-32 stond die 4 K in de temperatuur van
+/// de buurruimte (17,5 °C); die staat nu op 21,5 °C.
 #[test]
 fn vabi_dr_kantoorwest_snapshot() {
     let (room, expected) = load_room_0_03();

@@ -7,16 +7,15 @@
 //! energiedrager voor verwarming, gedeeld door de keten-rendementen:
 //!
 //! ```text
-//! Q_H;use;mi = Q_H;nd;mi / (η_em × η_dist × η_gen × f_reg)   [MJ]
+//! Q_H;use;mi = (Q_H;nd;mi + Q_H;em;ls;mi) / (η_dist × η_gen)   [MJ]
 //! ```
 //!
 //! ## V1 scope (strict beperkt)
 //!
 //! **IN V1:**
-//! - §9 afgifte via een eenvoudig afgifterendement η_em per afgifte-type
-//!   ([`EmissionSystem`]). NTA 8800 H.9 drukt afgifteverliezen uit via
-//!   ΔT-correcties (tabel 9.2) ipv een directe η_em. V1 reduceert dit tot
-//!   één forfaitair η_em per type; de volledige ΔT-methodiek is V2.
+//! - §9.3 afgifte en regeling via temperatuurcorrecties ([`HeatEmission`]):
+//!   tabel 9.2 (afgiftesysteem), 9.3 (waterzijdig inregelen) en 9.4 (regeling),
+//!   met het verlies per maand uit formule 9.12a.
 //! - §9 distributie als lineair rendement η_dist ([`DistributionSystem`]).
 //!   Een vaste default 0,95 voor "goed geïsoleerd, standaard leidingwerk".
 //! - §9 opwekking — 4 generatortypes ([`GenerationSystem`]):
@@ -28,7 +27,6 @@
 //!   - `HeatPump { scop }` met user-supplied SCOP (seizoensgemiddelde COP).
 //!   - `ElectricResistance` met η_gen = 1,0 (100 % elektrische conversie).
 //!   - `DistrictHeating { factor }` met forfaitair factor ≤ 1,0.
-//! - §9 regeling via een forfaitaire factor f_reg ([`ControlFactor`]).
 //!
 //! **NIET in V1 (V2 scope):**
 //! - Bijlage M (verbrandingssystemen detail, EN 15316-4-1 mapping)
@@ -37,7 +35,6 @@
 //! - Bijlage Q (warmtepompen W/W, B/W, L/W, L/L type-specifieke correcties)
 //! - Bijlage R (biomassa-emissie)
 //! - Hybride systemen (ketel + WP combinatie)
-//! - ΔT-correcties H.9 tabel 9.2 voor afgifte-verliezen
 //! - Differentiatie LT/HT opwekkingsrendement op basis van aanvoertemperatuur
 //!   (V1 kiest één kolom — HT — en exposeert HR-klasse enum).
 //!
@@ -45,8 +42,8 @@
 //!
 //! - [`calculate_heating`] — entry-point die een [`DemandResult`] omzet naar
 //!   [`HeatingResult`] gegeven de vier keten-componenten.
-//! - [`EmissionSystem`], [`DistributionSystem`], [`GenerationSystem`],
-//!   [`ControlFactor`] — invoer-modellen per keten-component.
+//! - [`HeatEmission`], [`DistributionSystem`], [`GenerationSystem`] —
+//!   invoer-modellen per keten-component; [`HeatingTemperatures`] voor het klimaat.
 //! - [`HeatingResult`] + [`HeatingBreakdown`] — resultaat met traceability.
 //! - [`EnergyCarrier`] — energiedrager-annotatie voor downstream nEP-berekening.
 //!
@@ -77,9 +74,10 @@ pub mod model;
 pub mod references;
 pub mod result;
 
-pub use calc::calculate_heating;
+pub use calc::{calculate_heating, HeatingTemperatures};
 pub use errors::{HeatingCalcResult, HeatingError};
 pub use model::{
-    ControlFactor, DistributionSystem, EmissionSystem, EnergyCarrier, GenerationSystem, HRClass,
+    ControlSystem, DistributionSystem, EmissionSystem, EnergyCarrier, GenerationSystem, HRClass,
+    HeatEmission, HydraulicBalancing,
 };
 pub use result::{HeatingBreakdown, HeatingResult};

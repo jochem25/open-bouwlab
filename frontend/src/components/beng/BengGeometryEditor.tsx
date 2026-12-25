@@ -24,7 +24,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { useProjectStore } from "../../store/projectStore";
-import { NumberField, SelectField, TextField } from "./fields";
+import { NumberField, RequiredNumberField, SelectField, TextField } from "./fields";
 import {
   adjacencyHasOrientation,
   adjacencyKind,
@@ -407,16 +407,15 @@ function OpaqueDefRow({
           })
         }
       />
-      <NumberField
+      <RequiredNumberField
         label={thermalKind === "rc" ? "Rc" : "U"}
-        step={0.05}
         value={thermalValue}
         onChange={(v) =>
           onChange({
             ...def,
             thermal: (thermalKind === "rc"
-              ? { rc: v ?? 0 }
-              : { u: v ?? 0 }) as RcOrU,
+              ? { rc: v }
+              : { u: v }) as RcOrU,
           })
         }
       />
@@ -452,27 +451,24 @@ function WindowDefRow({
         options={KOZIJN_TYPES}
         onChange={(v) => onChange({ ...def, kind: v })}
       />
-      <NumberField
+      <RequiredNumberField
         label="U"
         unit="W/m²K"
-        step={0.05}
         value={def.u_w_per_m2k}
-        onChange={(v) => onChange({ ...def, u_w_per_m2k: v ?? 0 })}
+        onChange={(v) => onChange({ ...def, u_w_per_m2k: v })}
       />
       <NumberField
         label="ggl"
-        step={0.05}
         value={def.ggl}
         placeholder="—"
         onChange={(v) => onChange({ ...def, ggl: v })}
         hint={t("beng.geometry.gglHint", "0 voor opake deur")}
       />
-      <NumberField
+      <RequiredNumberField
         label={t("beng.geometry.areaPerUnit", "Opp/stuk")}
         unit="m²"
-        step={0.01}
         value={def.area_m2}
-        onChange={(v) => onChange({ ...def, area_m2: v ?? 0 })}
+        onChange={(v) => onChange({ ...def, area_m2: v })}
       />
       <Button variant="danger" size="sm" onClick={onRemove}>
         {t("beng.geometry.remove", "Verwijder")}
@@ -515,12 +511,11 @@ function ZoneCard({
             placeholder="bv. woning"
             onChange={(v) => onChange({ ...zone, naam: v ?? "" })}
           />
-          <NumberField
+          <RequiredNumberField
             label="A_g"
             unit="m²"
-            step={0.1}
             value={zone.a_g_m2}
-            onChange={(v) => onChange({ ...zone, a_g_m2: v ?? 0 })}
+            onChange={(v) => onChange({ ...zone, a_g_m2: v })}
             hint={t("beng.geometry.agHint", "Gebruiksoppervlak (noemer BENG)")}
           />
           <TextField
@@ -677,17 +672,15 @@ function BoundaryCard({
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <NumberField
+        <RequiredNumberField
           label={t("beng.geometry.brutoOpp", "Bruto buiten-opp")}
           unit="m²"
-          step={0.01}
           value={gevel.bruto_buiten_opp_m2}
-          onChange={(v) => onChange({ ...gevel, bruto_buiten_opp_m2: v ?? 0 })}
+          onChange={(v) => onChange({ ...gevel, bruto_buiten_opp_m2: v })}
         />
         <NumberField
           label={t("beng.geometry.helling", "Helling")}
           unit="°"
-          step={1}
           value={gevel.helling_deg}
           placeholder="—"
           onChange={(v) => onChange({ ...gevel, helling_deg: v })}
@@ -697,7 +690,6 @@ function BoundaryCard({
           <NumberField
             label={t("beng.geometry.omtrek", "Omtrek P")}
             unit="m"
-            step={0.01}
             value={gevel.omtrek_p_m}
             onChange={(v) => onChange({ ...gevel, omtrek_p_m: v })}
             hint={t("beng.geometry.omtrekHint", "P/A-methode vloer-op-grond")}
@@ -863,7 +855,6 @@ function WindowPlacementRow({
         />
         <NumberField
           label={t("beng.geometry.aantal", "Aantal")}
-          step={1}
           value={raam.aantal ?? 1}
           onChange={(v) =>
             onChange({ ...raam, aantal: v == null ? 1 : Math.max(1, Math.round(v)) })
@@ -881,7 +872,6 @@ function WindowPlacementRow({
           obstructionKind(raam.belemmering) === "other") && (
           <NumberField
             label={t("beng.geometry.overstek_h_o", "Overstek h_o")}
-            step={0.01}
             value={obstructionHo(raam.belemmering)}
             onChange={(v) =>
               onChange({
@@ -928,12 +918,11 @@ function WindowPlacementRow({
 
       {zonwering != null && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <NumberField
+          <RequiredNumberField
             label={t("beng.geometry.fc", "Reductiefactor F_c")}
-            step={0.05}
             value={zonwering.f_c}
             onChange={(v) =>
-              onChange({ ...raam, zonwering: { ...zonwering, f_c: v ?? 0 } })
+              onChange({ ...raam, zonwering: { ...zonwering, f_c: v } })
             }
             hint={t("beng.geometry.fcHint", "Tabel 7.5/7.6, 0..1")}
           />

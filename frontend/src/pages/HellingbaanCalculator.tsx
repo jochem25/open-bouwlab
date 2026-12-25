@@ -37,6 +37,7 @@ import type {
   HellingbaanResult,
   HellingbaanSegmentType,
 } from "../types/hellingbaan";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 const inputClass =
   "rounded-md border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-3 py-1.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary";
@@ -124,13 +125,11 @@ export function HellingbaanCalculator() {
                 {t("hellingbaan.hoogte")}{" "}
                 <span className="font-normal text-on-surface-muted">[mm]</span>
               </span>
-              <input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInputBare
+                live
                 value={hoogteMm}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
+                onCommit={(text) => {
+                  const n = parseFloat(text);
                   setHoogteMm(Number.isFinite(n) && n >= 0 ? n : 0);
                 }}
                 className={inputClass}
@@ -157,13 +156,11 @@ export function HellingbaanCalculator() {
                 {t("hellingbaan.breedte")}{" "}
                 <span className="font-normal text-on-surface-muted">[mm]</span>
               </span>
-              <input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInputBare
+                live
                 value={breedteMm}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
+                onCommit={(text) => {
+                  const n = parseFloat(text);
                   setBreedteMm(Number.isFinite(n) && n >= 0 ? n : 0);
                 }}
                 className={inputClass}
@@ -181,14 +178,12 @@ export function HellingbaanCalculator() {
                 <span className="font-normal text-on-surface-muted">[%]</span>
               </span>
               <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
+                <NumberInputBare
+                  live
                   value={hellingOverridePercent ?? ""}
                   placeholder={t("hellingbaan.hellingOverridePlaceholder")}
-                  onChange={(e) => {
-                    const raw = e.target.value;
+                  onCommit={(text) => {
+                    const raw = text;
                     if (raw === "") {
                       setHellingOverridePercent(undefined);
                       return;

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { applyThermalImport } from "../lib/applyThermalImport";
@@ -15,6 +15,7 @@ import {
   type AnalyseProgress,
   type IfcAnalyseResponse,
 } from "../lib/ifcAnalyse";
+import { applyIfcVentilation } from "../lib/ifcVentilation";
 import type { FilteredImport } from "../lib/ifcImportFilter";
 import { importThermal, type ThermalImportResult } from "../lib/thermalImport";
 import { useModellerStore } from "../components/modeller/modellerStore";
@@ -22,6 +23,8 @@ import { PageHeader } from "../components/layout/PageHeader";
 import { IfcImportChecklistPanel } from "../components/ifcImport/IfcImportChecklistPanel";
 import { computeMaterialMatches, computeMaterialSuggestions } from "../lib/ifcImportChecklist";
 import { applyRoomFunctions, computeFunctionSources } from "../lib/roomFunctionFromModel";
+import { ProjectContextForm } from "../components/ifcImport/ProjectContextForm";
+import { EMPTY_PROJECT_FORM, parseProjectForm, type IfcProjectForm } from "../lib/ifcProjectContext";
 import { ImportResultView } from "../components/ifcImport/ImportResultView";
 import { UploadPanel } from "../components/ifcImport/UploadPanel";
 import { IfcImportOriginNote } from "../components/ifcImport/IfcImportOriginNote";
@@ -33,6 +36,8 @@ interface Loaded {
   importResult: ThermalImportResult;
   /** Alleen paginastate, voor het originele model in de 3D-viewer (nooit in een store). */
   file: File | null;
+  /** Projectwaarden waarmee deze analyse is gedraaid. */
+  projectForm: IfcProjectForm;
 }
 
 /**
@@ -52,23 +57,36 @@ export function IfcImport() {
   const existingRoomCount = useProjectStore((s) => s.project.rooms.length);
   const replaceRoomsFromImport = useProjectStore((s) => s.replaceRoomsFromImport);
   const setIfcImport = useProjectStore((s) => s.setIfcImport);
+  const updateIsso53Room = useProjectStore((s) => s.updateIsso53Room);
   const origin = useProjectStore((s) => s.ifcImport);
+  const [projectForm, setProjectForm] = useState<IfcProjectForm>(() => ({
+    ...EMPTY_PROJECT_FORM,
+    ...origin?.project_form,
+  }));
+  const parsedForm = useMemo(() => parseProjectForm(projectForm), [projectForm]);
   const addToast = useToastStore((s) => s.addToast);
   const setImportedBoundaries = useModellerStore((s) => s.setImportedBoundaries);
   const setImportGeometry = useModellerStore((s) => s.setImportGeometry);
   const ensureProjectConstruction = useModellerStore((s) => s.ensureProjectConstruction);
 
   const handleFile = useCallback(async (file: File) => {
+    if (parsedForm.errors.length > 0) {
+      setError("Corrigeer eerst de projectwaarden.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setLoaded(null);
     setBengCheck(null);
     setProgress({ phase: "upload", fraction: 0 });
     try {
-      const response = await analyseIfc(file, setProgress, { beng: withBeng });
+      const response = await analyseIfc(file, setProgress, {
+        beng: withBeng,
+        project: parsedForm.context,
+      });
       // Hergebruik de echte mapping + catalogus van de bestaande thermal-import.
       const importResult = await importThermal(response.thermal);
-      setLoaded({ response, importResult, file });
+      setLoaded({ response, importResult, file, projectForm });
       if (response.beng) {
         // Status (compleet/onvolledig, te controleren) bepaalt o.a. de begin-
         // weergave van de 3D-viewer; overnemen gebeurt pas op de knop.
@@ -88,9 +106,7 @@ export function IfcImport() {
       setBusy(false);
       setProgress(null);
     }
-  }, [withBeng]);
-
-
+  }, [withBeng, parsedForm, projectForm]);
 
   const handleImport = useCallback(
     (filtered: FilteredImport, approvedIds: string[], destinations: ImportDestinationId[]) => {
@@ -127,6 +143,7 @@ export function IfcImport() {
         const merged: IfcImportOrigin = prev
           ? {
               ...prev,
+              project_form: loaded.projectForm,
               destinations: [...new Set([...originDestinations(prev), "beng"])],
               ...(bengOrigin ? { beng: bengOrigin } : {}),
             }
@@ -138,6 +155,7 @@ export function IfcImport() {
               rooms_count: 0,
               approved_room_ids: [],
               destinations: ["beng"],
+              project_form: loaded.projectForm,
               ...(bengOrigin ? { beng: bengOrigin } : {}),
             };
         setIfcImport(merged);
@@ -158,10 +176,18 @@ export function IfcImport() {
         },
       );
       // Alleen in dit overnamepad: functie uit model, naam, default (wizard blijft ongemoeid).
-      const project = applyRoomFunctions(applied.project, importFile.rooms, loaded.response.rooms_extra);
+      const withFunctions = applyRoomFunctions(applied.project, importFile.rooms, loaded.response.rooms_extra);
+      const ventilation = loaded.response.ventilatie
+        ? applyIfcVentilation(withFunctions, loaded.response.ventilatie)
+        : null;
+      const project = ventilation?.project ?? withFunctions;
       // Alleen de ruimten vervangen: projectgegevens, klimaat, instellingen en
       // serverkoppeling blijven behouden.
       replaceRoomsFromImport(project);
+      // Na het vervangen: dat ruimt de ISSO 53-gegevens van de oude ruimten op.
+      for (const [id, fields] of Object.entries(ventilation?.isso53Rooms ?? {})) {
+        updateIsso53Room(id, fields);
+      }
       setImportedBoundaries(applied.boundaries);
       setImportGeometry(applied.importGeometry);
       // Defaults uit het BEHOUDEN project (niet uit de mapper-defaults).
@@ -189,9 +215,23 @@ export function IfcImport() {
           building_type: kept.building.building_type,
         },
         analyse: stripAnalyse(loaded.response),
+        project_form: loaded.projectForm,
         destinations,
         ...(bengOrigin ? { beng: bengOrigin } : {}),
+        ...(ventilation ? { ventilation: ventilation.summary } : {}),
+        design_u_values: Object.fromEntries(
+          importResult.construction_catalog
+            .filter((e) => (e.design_u_values ?? []).length > 0)
+            .map((e) => [e.id, e.design_u_values ?? []]),
+        ),
+        element_ifc_ids: Object.fromEntries(
+          (importResult.element_sources ?? [])
+            .filter((s) => s.ifc_global_ids.length > 0)
+            .map((s) => [s.element_id, s.ifc_global_ids]),
+        ),
       });
+      const supplyCount = Object.keys(ventilation?.summary.supply ?? {}).length;
+      if (supplyCount > 0) messages.unshift(`ventilatietoevoer van ${supplyCount} ruimten`);
       messages.unshift(`${approvedIds.length} ruimten`);
       addToast(`${messages.join(" en ")} overgenomen uit ${loaded.response.source_filename}`, "success");
       navigate(routeAfterImport(chosen));
@@ -205,6 +245,7 @@ export function IfcImport() {
       setImportedBoundaries,
       setImportGeometry,
       setIfcImport,
+      updateIsso53Room,
       addToast,
       navigate,
     ],
@@ -228,7 +269,14 @@ export function IfcImport() {
           onFile={handleFile}
           beng={withBeng}
           onBengChange={setWithBeng}
-        />
+        >
+          <ProjectContextForm
+            value={projectForm}
+            errors={parsedForm.errors}
+            busy={busy}
+            onChange={setProjectForm}
+          />
+        </UploadPanel>
         {loaded && (
           <ImportResultView
             key={loaded.response.source_filename + loaded.response.thermal.exported_at}

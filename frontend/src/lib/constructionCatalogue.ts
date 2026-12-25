@@ -1,6 +1,6 @@
 import type { BoundaryType, MaterialType, VerticalPosition } from "../types";
 import type { ProjectConstruction } from "../components/modeller/types";
-import { calculateRc } from "./rcCalculation";
+import { calculateRc, toLayerInputs } from "./rcCalculation";
 
 export interface CatalogueLayer {
   materialId: string;
@@ -17,6 +17,13 @@ export interface CatalogueLayer {
     materialId: string;
     width: number;
     spacing: number;
+  };
+  /** Bevestigingsmiddelen door deze (isolatie)laag. */
+  fastener?: {
+    lambdaFastener: number;
+    crossSection: number;
+    countPerM2: number;
+    penetrationDepth: number;
   };
 }
 
@@ -707,13 +714,7 @@ export function resolveConstruction(
   // Check project constructions first (proj- prefix)
   const projEntry = projectConstructions.find((c) => c.id === entryId);
   if (projEntry) {
-    // Map CatalogueLayer → LayerInput (inclusief stud)
-    const layerInputs = projEntry.layers.map((l) => ({
-      materialId: l.materialId,
-      thickness: l.thickness,
-      stud: l.stud,
-    }));
-    const rcResult = calculateRc(layerInputs, projEntry.verticalPosition);
+    const rcResult = calculateRc(toLayerInputs(projEntry.layers), projEntry.verticalPosition);
     return {
       id: projEntry.id,
       name: projEntry.name,

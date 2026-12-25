@@ -15,7 +15,7 @@ import {
   saveExistingServerProject,
   saveNewServerProject,
 } from "../lib/serverProjects";
-import { exportIfcEnergy, openProjectFile, extractAndLinkConstructions } from "../lib/importExport";
+import { exportIfcEnergy, openProjectFile, applyImportedProject } from "../lib/importExport";
 import type { ProjectResult } from "../types";
 import { useRunCalculation } from "../hooks/useRunCalculation";
 import { useToastStore } from "../store/toastStore";
@@ -87,19 +87,7 @@ export function ProjectSetup() {
 
           // Regular project import — thread norm + ISSO 53 sidecars uit de
           // envelope mee zodat ISSO 53-config behouden blijft.
-          extractAndLinkConstructions(imported.project);
-          const { setProject, setResult } = useProjectStore.getState();
-          setProject(imported.project, {
-            norm: imported.norm,
-            isso53Building: imported.isso53?.building,
-            isso53Rooms: imported.isso53?.rooms,
-            sharedExtra: imported.sharedExtra,
-            ventilation: imported.ventilation,
-            ifcImport: imported.ifcImport,
-          });
-          if (imported.result) {
-            setResult(imported.result);
-          }
+          applyImportedProject(imported);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Import mislukt");
         }

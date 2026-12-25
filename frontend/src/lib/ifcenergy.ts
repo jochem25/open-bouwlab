@@ -20,6 +20,7 @@
  * project.rooms sinds PR D), maar de envelope kan alle modellerStore state
  * dragen voor wanneer editable-modus terugkomt.
  */
+import { RESULT_REVISION, storedResultIsStale } from "./resultRevision";
 import type {
   IfcxDataEntry,
   IfcxDocument,
@@ -34,7 +35,15 @@ import type {
   WallBoundaryType,
 } from "../components/modeller/types";
 import type { UnderlayImage } from "../components/modeller/modellerStore";
-import type { SharedExtra } from "../types/projectV2";
+import type {
+  ActiveNorm,
+  Isso53BuildingState,
+  Isso53RoomState,
+  SharedExtra,
+} from "../types/projectV2";
+import type { EnergyInput } from "../types/beng";
+import type { BengGeometry } from "../types/bengGeometry";
+import type { Uniec3CertifiedResults } from "../types/uniec";
 import type { VentilationState } from "../types/ventilation";
 import type { IfcImportOrigin } from "../types/ifcImport";
 
@@ -89,7 +98,26 @@ export function emptyModellerSnapshot(): ModellerSnapshot {
 
 const ENVELOPE_VERSION = "1.0.0";
 
-interface IfcEnergyEnvelope {
+/** BENG-invoer die buiten het V1 `Project`-type in `projectStore` leeft. */
+export interface BengEnvelope {
+  energy: EnergyInput | null;
+  bengGeometry: BengGeometry | null;
+  uniecReference: Uniec3CertifiedResults | null;
+}
+
+/** Sidecars die ongewijzigd door de envelope reizen; alle velden optioneel. */
+interface EnvelopeSidecars {
+  /** Alleen geschreven bij ISSO 53. */
+  norm?: ActiveNorm;
+  isso53?: { building: Isso53BuildingState; rooms: Record<string, Isso53RoomState> };
+  beng?: BengEnvelope;
+  /** `true` wanneer de invoer na de laatste berekening is gewijzigd. */
+  resultStale?: boolean;
+}
+
+interface IfcEnergyEnvelope extends EnvelopeSidecars {
+  /** Zie `RESULT_REVISION`; ontbreekt in bestanden van voor die versie. */
+  resultRevision?: number;
   /** Schema version for forward migration. */
   version: string;
   /** When the file was authored (ISO 8601). */
@@ -122,7 +150,7 @@ interface IfcEnergyEnvelope {
 // Build .ifcenergy document
 // ---------------------------------------------------------------------------
 
-export interface BuildIfcEnergyOptions {
+export interface BuildIfcEnergyOptions extends EnvelopeSidecars {
   project: Project;
   result: ProjectResult | null;
   modeller: ModellerSnapshot;
@@ -167,6 +195,11 @@ export function buildIfcEnergyDocument(opts: BuildIfcEnergyOptions): IfcxDocumen
     ...(opts.sharedExtra ? { sharedExtra: opts.sharedExtra } : {}),
     ...(opts.ventilation ? { ventilation: opts.ventilation } : {}),
     ...(opts.ifcImport ? { ifcImport: opts.ifcImport } : {}),
+    ...(opts.norm ? { norm: opts.norm } : {}),
+    ...(opts.isso53 ? { isso53: opts.isso53 } : {}),
+    ...(opts.beng ? { beng: opts.beng } : {}),
+    ...(opts.resultStale ? { resultStale: true } : {}),
+    ...(opts.result ? { resultRevision: RESULT_REVISION } : {}),
   };
 
   const projectEntry: IfcxDataEntry = {
@@ -209,7 +242,7 @@ export function serializeIfcEnergy(doc: IfcxDocument): string {
 // Parse .ifcenergy document
 // ---------------------------------------------------------------------------
 
-export interface ParsedIfcEnergy {
+export interface ParsedIfcEnergy extends EnvelopeSidecars {
   project: Project;
   result: ProjectResult | null;
   modeller: ModellerSnapshot;
@@ -289,6 +322,10 @@ export function parseIfcEnergy(jsonString: string): ParsedIfcEnergy {
         sharedExtra,
         ventilation,
         ifcImport,
+        norm: e.norm,
+        isso53: e.isso53,
+        beng: e.beng,
+        resultStale: storedResultIsStale(e.resultStale, e.resultRevision),
         envelopeVersion: e.version ?? "unknown",
       };
     }

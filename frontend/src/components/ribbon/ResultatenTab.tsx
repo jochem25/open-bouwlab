@@ -19,6 +19,7 @@ export default function ResultatenTab() {
   const { t } = useTranslation("ribbon");
   const project = useProjectStore((s) => s.project);
   const result = useProjectStore((s) => s.result);
+  const resultStale = useProjectStore((s) => s.resultStale);
   const norm = useProjectStore((s) => s.norm);
   const isso53Building = useProjectStore((s) => s.isso53Building);
   const isso53Rooms = useProjectStore((s) => s.isso53Rooms);
@@ -28,6 +29,10 @@ export default function ResultatenTab() {
 
   const handleReport = useCallback(async () => {
     if (!result) return;
+    if (resultStale) {
+      addToast(i18next.t("resultStale"), "error");
+      return;
+    }
     setIsGenerating(true);
     try {
       // Norm-routing — zie RapportTab.handleGenerate voor toelichting.
@@ -61,6 +66,7 @@ export default function ResultatenTab() {
   }, [
     project,
     result,
+    resultStale,
     norm,
     isso53Building,
     isso53Rooms,

@@ -12,6 +12,7 @@ import type {
   ThermalRoom,
 } from "../../lib/thermalImport";
 import { openingTypeLabel } from "../../lib/thermalImport";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 interface OpeningImportStepProps {
   openings: ThermalOpening[];
@@ -195,12 +196,10 @@ function OpeningRow({ opening, hostRoom, onUValueChange }: OpeningRowProps) {
         {opening.sill_height_mm != null ? opening.sill_height_mm : "—"}
       </td>
       <td className="px-4 py-2.5 text-right">
-        <input
-          type="number"
-          step="0.01"
-          min="0"
+        <NumberInputBare
+          live
           value={opening.u_value ?? ""}
-          onChange={(e) => onUValueChange(opening.id, e.target.value)}
+          onCommit={(text) => onUValueChange(opening.id, text)}
           placeholder={opening.type === "curtain_wall" ? "Revit" : "—"}
           className="w-20 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-right text-sm tabular-nums text-gray-200 placeholder-gray-600 focus:border-[#45B6A8] focus:outline-none"
         />

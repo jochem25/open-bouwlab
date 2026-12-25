@@ -87,9 +87,8 @@ pub fn calculate_dhw(
     let mut out_q_use = [0.0_f64; 12];
     for month in Month::all() {
         let q_nd: Energy = demand.monthly_demand[month];
-        // Formule 13.51 vereenvoudigd: Q_rcd = η × C_sh × Q_W;nd
-        // Clamp: Q_rcd mag niet groter worden dan Q_W;nd zelf
-        // (theoretisch mogelijk bij η=1 × C_sh=1).
+        // Formule 13.51/13.52: Q_rcd = C_sh × Q_W;nd × η_effectief, met de
+        // correcties f_prac, C_T en C_conf al in η_effectief verwerkt.
         let q_rcd_raw = eta_rcd * aandeel_rcd * q_nd;
         let q_rcd = q_rcd_raw.min(q_nd).max(0.0);
         out_q_rcd[month.index()] = q_rcd;
@@ -123,7 +122,9 @@ mod tests {
     use super::*;
     use approx::assert_relative_eq;
     use nta8800_model::time::Month;
+    use nta8800_model::zoning::UsageFunction;
 
+    use crate::model::recovery::DwtwAansluiting;
     use crate::model::EnergyCarrier;
 
     fn sample_zone() -> Rekenzone {
@@ -211,11 +212,10 @@ mod tests {
     }
 
     #[test]
-    fn dwtw_eta_half_halveert_douche_bijdrage() {
+    fn dwtw_verlaagt_gebruik_volgens_formule_13_51() {
         // Zonder DWTW: Q_W;use;0 = Q_nd / η_total
-        // Met DWTW η=0,5 × C_sh=0,4: Q_rcd = 0,2 × Q_nd
-        //   ⇒ Q_W;use = 0,8 × Q_nd / η_total
-        //   ⇒ Q_W;use / Q_W;use;0 = 0,8
+        // Met DWTW η = 0,5, woonfunctie, aansluiting onbekend:
+        //   Q_rcd / Q_nd = 0,8 × 0,5 × 0,95 × 0,83 × 0,75 = 0,23655
         let zone = sample_zone();
         let demand = DhwDemand::from_annual_even(10_000.0);
         let r_no = calculate_dhw(
@@ -233,11 +233,11 @@ mod tests {
             &DhwEmission::WoningDefault,
             &DhwDistribution::default_individueel(),
             &DhwGenerationSystem::HRCombiBoiler,
-            Some(&DouchewtwRecovery::new(0.5)), // default aandeel = 0,4
+            Some(&DouchewtwRecovery::new(0.5, UsageFunction::Woonfunctie)),
         )
         .unwrap();
         let ratio = r_wtw.annual_q_w_use / r_no.annual_q_w_use;
-        assert_relative_eq!(ratio, 0.8, max_relative = 1e-9);
+        assert_relative_eq!(ratio, 1.0 - 0.236_55, max_relative = 1e-9);
     }
 
     #[test]
@@ -259,7 +259,7 @@ mod tests {
             &DhwEmission::UtiliteitKort,
             &DhwDistribution::default_individueel(),
             &DhwGenerationSystem::HRCombiBoiler,
-            Some(&DouchewtwRecovery::new(0.0)),
+            Some(&DouchewtwRecovery::new(0.0, UsageFunction::Woonfunctie)),
         )
         .unwrap();
         assert_relative_eq!(
@@ -270,8 +270,8 @@ mod tests {
     }
 
     #[test]
-    fn dwtw_eta_one_max_recovery_clamped() {
-        // η_rcd = 1,0, C_sh = 1,0 ⇒ Q_rcd = Q_W;nd volledig ⇒ Q_W;use = 0
+    fn dwtw_maximale_terugwinning_begrensd_door_correcties() {
+        // η = 1, C_sh = 1, beste aansluiting ⇒ Q_rcd = 0,95 × 0,83 × Q_W;nd
         let zone = sample_zone();
         let demand = DhwDemand::from_annual_even(8_000.0);
         let r = calculate_dhw(
@@ -280,14 +280,17 @@ mod tests {
             &DhwEmission::UtiliteitKort,
             &DhwDistribution::default_individueel(),
             &DhwGenerationSystem::HRCombiBoiler,
-            Some(&DouchewtwRecovery::with_aandeel(1.0, 1.0)),
+            Some(
+                &DouchewtwRecovery::with_aandeel(1.0, 1.0)
+                    .met_aansluiting(DwtwAansluiting::MengkraanEnToestel),
+            ),
         )
         .unwrap();
-        assert!(
-            r.annual_q_w_use.abs() < 1e-9,
-            "max recovery zou Q_W;use=0 moeten geven, kreeg {}",
-            r.annual_q_w_use
-        );
+        let teruggewonnen: f64 = Month::all()
+            .iter()
+            .map(|m| r.breakdown.monthly_q_w_rcd[*m])
+            .sum();
+        assert_relative_eq!(teruggewonnen, 0.95 * 0.83 * 8_000.0, max_relative = 1e-9);
     }
 
     #[test]
@@ -300,7 +303,7 @@ mod tests {
             &DhwEmission::WoningDefault,
             &DhwDistribution::default_circulatie(),
             &DhwGenerationSystem::electric_boiler_default(),
-            Some(&DouchewtwRecovery::new(0.3)),
+            Some(&DouchewtwRecovery::new(0.3, UsageFunction::Woonfunctie)),
         )
         .unwrap();
         let sum_monthly: f64 = Month::all().iter().map(|m| r.monthly_q_w_use[*m]).sum();
@@ -384,15 +387,16 @@ mod tests {
             &DhwEmission::WoningDefault,
             &DhwDistribution::default_individueel(),
             &DhwGenerationSystem::HRCombiBoiler,
-            Some(&DouchewtwRecovery::new(0.4)),
+            Some(&DouchewtwRecovery::new(0.4, UsageFunction::Woonfunctie)),
         )
         .unwrap();
         let sum_rcd: f64 = Month::all()
             .iter()
             .map(|m| r.breakdown.monthly_q_w_rcd[*m])
             .sum();
-        // η_rcd × C_sh × annual = 0,4 × 0,4 × 6000 = 960
-        assert_relative_eq!(sum_rcd, 0.4 * 0.4 * 6_000.0, max_relative = 1e-9);
+        // C_sh × η × f_prac × C_T × C_conf × annual
+        let verwacht = 0.8 * 0.4 * 0.95 * 0.83 * 0.75 * 6_000.0;
+        assert_relative_eq!(sum_rcd, verwacht, max_relative = 1e-9);
         for m in Month::all() {
             assert_relative_eq!(
                 r.breakdown.monthly_q_w_nd[m],
@@ -412,7 +416,7 @@ mod tests {
             &DhwEmission::WoningDefault,
             &DhwDistribution::default_circulatie(),
             &DhwGenerationSystem::HeatPumpDhw { scop_dhw: 2.8 },
-            Some(&DouchewtwRecovery::new(0.45)),
+            Some(&DouchewtwRecovery::new(0.45, UsageFunction::Woonfunctie)),
         )
         .unwrap();
         let json = serde_json::to_string(&r).unwrap();

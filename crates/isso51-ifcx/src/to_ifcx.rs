@@ -43,6 +43,11 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                 .unwrap_or_else(|| "system_c".to_string()),
             has_heat_recovery: project.ventilation.has_heat_recovery,
             heat_recovery_efficiency: project.ventilation.heat_recovery_efficiency,
+            frost_protection: project
+                .ventilation
+                .frost_protection
+                .and_then(|frost| serde_json::to_value(frost).ok())
+                .and_then(|value| value.as_str().map(String::from)),
         },
     );
 
@@ -100,6 +105,7 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                     .and_then(|v| v.as_str().map(String::from))
                     .unwrap_or_else(|| "per_exterior_area".to_string()),
             ),
+            thermal_bridge_situation: project.building.thermal_bridge_situation,
         },
     );
 
@@ -145,11 +151,12 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                         .and_then(|v| v.as_str().map(String::from))
                         .unwrap_or_else(|| "radiator_lt".to_string()),
                 ),
+                unheated: room.unheated,
             },
         );
 
         // Construction elements as children
-        for constr in &room.constructions {
+        for (constr_idx, constr) in room.constructions.iter().enumerate() {
             let constr_path = uuid();
             let mut constr_entry = IfcxDataEntry::new(&constr_path);
             // Classify by vertical position
@@ -201,19 +208,20 @@ pub fn project_to_ifcx(project: &Project) -> IfcxDocument {
                         u_equivalent: gp.u_equivalent,
                         ground_water_factor: gp.ground_water_factor,
                         fg2: gp.fg2,
+                        b_prime: gp.b_prime,
                     },
                 );
             }
 
             space_entry
                 .children
-                .insert(constr.description.clone(), constr_path);
+                .insert(slot_name(constr_idx, &constr.description), constr_path);
             doc.data.push(constr_entry);
         }
 
         building_entry
             .children
-            .insert(room.name.clone(), space_path);
+            .insert(slot_name(room_idx, &room.name), space_path);
         doc.data.push(space_entry);
     }
 
@@ -317,6 +325,13 @@ pub fn result_to_ifcx(
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Slotnaam voor `children`: uniek en in bronvolgorde sorteerbaar. De kale
+/// omschrijving is geen sleutel: twee wanden "Buitenwand" in een ruimte zouden
+/// elkaar overschrijven en dan ontbreekt er een in de berekening.
+fn slot_name(index: usize, label: &str) -> String {
+    format!("{index:05}:{label}")
+}
 
 fn uuid() -> String {
     uuid::Uuid::new_v4().to_string()

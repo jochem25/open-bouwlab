@@ -29,11 +29,14 @@ import {
   type ResolvedDonutSegment,
 } from "./reportCharts";
 import {
+  hasNaturalSupply,
+  NATURAL_SUPPLY_NOTE,
   isso53DonutSegments,
   isso53DonutSummary,
   isso53MaatgevendVermogen,
   isso53StackedBarRooms,
 } from "./isso53ChartData";
+import { buildHeatRecoveryBlocks } from "./isso53HeatRecoveryReport";
 
 /** Default outdoor temperature when project.climate.theta_e is undefined. */
 const DEFAULT_THETA_E = -10;
@@ -454,6 +457,7 @@ function buildUitgangspuntenSection(
           ],
         ],
       },
+      ...buildHeatRecoveryBlocks(project),
       { type: "spacer", height_mm: 4 },
       {
         type: "table",
@@ -621,6 +625,9 @@ function buildVertrekkenChapter(
           fmtW(r.totalHeatLoss),
         ]),
       },
+      ...(hasNaturalSupply(project.ventilation.system_type)
+        ? [{ type: "paragraph", text: NATURAL_SUPPLY_NOTE }]
+        : []),
     ],
   };
   return [parent, ...buildRoomDetailSections(project, result, isso53Rooms)];

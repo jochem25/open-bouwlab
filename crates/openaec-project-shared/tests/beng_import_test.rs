@@ -176,6 +176,8 @@ fn e2e_import_naar_project_en_beng() {
             emission: Some(HeatEmissionType::FloorHeating),
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         }),

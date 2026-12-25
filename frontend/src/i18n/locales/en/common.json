@@ -48,6 +48,7 @@
   "calculationFailed": "Calculation failed",
   "reportGenerated": "Report generated",
   "reportFailed": "Report generation failed",
+  "resultStale": "The input changed after the last calculation. This result is outdated; recalculate before generating a report.",
   "projectExported": "Project exported",
   "saveStatus": {
     "saved": "Project saved",
@@ -363,7 +364,7 @@
         "persMin": "Occ. min.",
         "chosen": "Chosen",
         "setBbl": "=BBL",
-        "setBblTitle": "Use BBL minimum (0.9 dm³/s·m²) as the chosen q_v",
+        "setBblTitle": "Use the Bbl minimum (art. 4.122, per person) as the chosen q_v",
         "setPers": "=occ",
         "setPersTitle": "Use occupancy minimum (occupants × table 4.10 rate) as the chosen q_v",
         "setMax": "=max",
@@ -524,6 +525,12 @@
       "uG": "U_g — glazing [W/(m²·K)]",
       "uF": "U_f — frame [W/(m²·K)]",
       "spacer": "Edge spacer",
+      "frameType": "Frame material (for Ψ_g)",
+      "frameTypes": {
+        "wood_pvc": "Wood or PVC",
+        "metal_thermal_break": "Metal with thermal break",
+        "metal_no_break": "Metal without thermal break"
+      },
       "psiG": "Ψ_g [W/(m·K)]",
       "profileCatalog": "Frame system",
       "glazingCatalog": "Glazing build-up"
@@ -551,8 +558,21 @@
     "reportSuccess": "Report generated",
     "reportFailed": "Report failed",
     "reportError": "Unknown error",
-    "indicativeBadge": "indicative — enter occupancy",
-    "indicativeHint": "Person-based use function (Dutch Building Decree art. 4.122(2)): the requirement applies per person. Without occupancy the shown requirement is an indicative m² approximation — enter the occupancy.",
+    "occupancy": {
+      "missing": "occupancy missing",
+      "missingHint": "This use function has a requirement per person (Bbl art. 4.122(2)). Enter the number of persons, or an occupancy per use function.",
+      "noVerdict": "cannot be determined",
+      "fromDensity_one": "{{count}} person, from m² per person",
+      "fromDensity_other": "{{count}} persons, from m² per person",
+      "fromStandard_one": "{{count}} person, assumed (ISSO 53)",
+      "fromStandard_other": "{{count}} persons, assumed (ISSO 53)",
+      "incomplete_one": "The number of persons is missing for {{count}} room, so the requirement below is too low.",
+      "incomplete_other": "The number of persons is missing for {{count}} rooms, so the requirement below is too low.",
+      "inputHint": "Number of persons. Required where the requirement is per person.",
+      "cardTitle": "Occupancy per use function",
+      "cardIntro": "These functions have a requirement per person. Enter the number of persons for each room. Where it is missing, the balance uses the m² per person below. A grey number is an assumption from ISSO 53 table 4.11; enter your own value to replace it.",
+      "densityUnit": "m² per person ({{rate}} dm³/s per person)"
+    },
     "units": {
       "cardTitle": "Ventilation units (HRV/MEV)",
       "intro": "Assign HRV or MEV units and check the capacity against the combined requirement of system {{system}}.",

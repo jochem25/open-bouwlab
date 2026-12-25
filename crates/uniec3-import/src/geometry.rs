@@ -20,7 +20,7 @@ use openaec_project_shared::beng_geometry::{
 use openaec_project_shared::{MovableSunShading, Obstruction, Orientation};
 
 use crate::error::{Result, Uniec3ImportError};
-use crate::parse::{Entity, EntityIndex};
+use crate::parse::{kort, parse_num, Entity, EntityIndex};
 
 /// Metadata van een `LIBCONSTRT`-kozijnmerk, los van het invoermodel.
 ///
@@ -115,7 +115,7 @@ fn map_opaque_defs(idx: &EntityIndex, warnings: &mut Vec<String>) -> Vec<OpaqueC
             other => {
                 warnings.push(format!(
                     "LIBCONSTRD {}: onbekend type {:?} → Gevel aangenomen",
-                    &e.data_id[..8.min(e.data_id.len())],
+                    kort(&e.data_id),
                     other
                 ));
                 VlakType::Gevel
@@ -126,7 +126,7 @@ fn map_opaque_defs(idx: &EntityIndex, warnings: &mut Vec<String>) -> Vec<OpaqueC
         let Some(rc) = e.num("LIBCONSTRD_RC") else {
             warnings.push(format!(
                 "LIBCONSTRD {} ({}) mist LIBCONSTRD_RC → overgeslagen",
-                &e.data_id[..8.min(e.data_id.len())],
+                kort(&e.data_id),
                 e.prop("LIBCONSTRD_OMSCHR").unwrap_or("")
             ));
             continue;
@@ -154,7 +154,7 @@ fn index_lib_windows(idx: &EntityIndex, warnings: &mut Vec<String>) -> HashMap<S
             other => {
                 warnings.push(format!(
                     "LIBCONSTRT {}: onbekend type {:?} → Raam aangenomen",
-                    &e.data_id[..8.min(e.data_id.len())],
+                    kort(&e.data_id),
                     other
                 ));
                 KozijnType::Raam
@@ -163,7 +163,7 @@ fn index_lib_windows(idx: &EntityIndex, warnings: &mut Vec<String>) -> HashMap<S
         let Some(u) = e.num("LIBCONSTRT_U") else {
             warnings.push(format!(
                 "LIBCONSTRT {} ({}) mist LIBCONSTRT_U → overgeslagen",
-                &e.data_id[..8.min(e.data_id.len())],
+                kort(&e.data_id),
                 e.prop("LIBCONSTRT_OMSCHR").unwrap_or("")
             ));
             continue;
@@ -401,7 +401,7 @@ fn map_boundaries(
             other => {
                 warnings.push(format!(
                     "BEGR {} ({}): onbekend BEGR_VLAK {:?} → overgeslagen",
-                    &begr.data_id[..8.min(begr.data_id.len())],
+                    kort(&begr.data_id),
                     begr.prop("BEGR_OMSCHR").unwrap_or(""),
                     other
                 ));
@@ -422,7 +422,7 @@ fn map_boundaries(
         let Some(area) = begr.num("BEGR_A") else {
             warnings.push(format!(
                 "BEGR {} mist oppervlak (BEGR_A) → overgeslagen",
-                &begr.data_id[..8.min(begr.data_id.len())]
+                kort(&begr.data_id)
             ));
             continue;
         };
@@ -439,7 +439,7 @@ fn map_boundaries(
         else {
             warnings.push(format!(
                 "BEGR {} ({}) mist CONSTRD/CONSTRD_LIB → overgeslagen",
-                &begr.data_id[..8.min(begr.data_id.len())],
+                kort(&begr.data_id),
                 begr.prop("BEGR_OMSCHR").unwrap_or("")
             ));
             continue;
@@ -447,9 +447,9 @@ fn map_boundaries(
         if !ctx.opaque_ids.contains(&constructie_ref) {
             warnings.push(format!(
                 "BEGR {} ({}): opake constructie {} niet gevonden → gevel overgeslagen",
-                &begr.data_id[..8.min(begr.data_id.len())],
+                kort(&begr.data_id),
                 begr.prop("BEGR_OMSCHR").unwrap_or(""),
-                &constructie_ref[..8.min(constructie_ref.len())]
+                kort(&constructie_ref)
             ));
             continue;
         }
@@ -510,7 +510,7 @@ fn map_adjacency(
                 other => {
                     warnings.push(format!(
                         "BEGR {}: onbekende BEGR_VLOER {:?} → vloer-op-maaiveld-boven-grond aangenomen",
-                        &begr.data_id[..8.min(begr.data_id.len())],
+                        kort(&begr.data_id),
                         other
                     ));
                     BengAdjacency::VloerOpMaaiveldBovenGrond
@@ -542,7 +542,7 @@ fn adjacency_fallback_or_buitenlucht(
 ) -> BengAdjacency {
     warnings.push(format!(
         "BEGR {} ({}): geen buitenlucht-oriëntatiecode → noord aangenomen",
-        &begr.data_id[..8.min(begr.data_id.len())],
+        kort(&begr.data_id),
         what
     ));
     BengAdjacency::Buitenlucht {
@@ -572,6 +572,26 @@ fn orientation_from_code(code: Option<&str>, prefix: &str) -> Option<Orientation
 // Ramen/deuren
 // ---------------------------------------------------------------------------
 
+/// Aantal exemplaren van een plaatsing (`CONSTRT_AANT`, "2" of "2,0").
+///
+/// Leeg telt als één; een waarde die geen positief geheel getal is ook, met een
+/// waarschuwing.
+fn window_count(constrt: &Entity, warnings: &mut Vec<String>) -> u32 {
+    let Some(raw) = constrt.prop("CONSTRT_AANT") else {
+        return 1;
+    };
+    match parse_num(raw) {
+        Some(n) if (1.0..=f64::from(u16::MAX)).contains(&n) && n.fract() == 0.0 => n as u32,
+        _ => {
+            warnings.push(format!(
+                "CONSTRT {}: CONSTRT_AANT = {raw:?} is geen aantal → 1 aangenomen",
+                kort(&constrt.data_id)
+            ));
+            1
+        }
+    }
+}
+
 fn map_windows(
     idx: &EntityIndex,
     begr: &Entity,
@@ -583,15 +603,11 @@ fn map_windows(
         let Some(lib_id) = constrt.prop("CONSTRT_LIB") else {
             warnings.push(format!(
                 "CONSTRT {} mist CONSTRT_LIB → overgeslagen",
-                &constrt.data_id[..8.min(constrt.data_id.len())]
+                kort(&constrt.data_id)
             ));
             continue;
         };
-        let aantal = constrt
-            .prop("CONSTRT_AANT")
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(1)
-            .max(1);
+        let aantal = window_count(constrt, warnings);
 
         // Resolve het kozijnmerk. Bij de per-merk-modus (AC gevuld) verwijst de
         // plaatsing naar de gedeelde WindowDef; bij de per-raam-modus (AC leeg)
@@ -634,7 +650,7 @@ const H_O_HOEK_TOLERANTIE: f64 = 0.03;
 /// - `BELEMTYPE_ZIJ*` → zijbelemmering (d) is niet gemodelleerd; benaderd als
 ///   minimaal (ongewijzigd t.o.v. V1), met waarschuwing.
 fn map_obstruction(idx: &EntityIndex, constrt: &Entity, warnings: &mut Vec<String>) -> Obstruction {
-    let short = &constrt.data_id[..8.min(constrt.data_id.len())];
+    let short = kort(&constrt.data_id);
     match constrt.prop("CONSTRT_BESCH") {
         None | Some("n.v.t.") => Obstruction::None,
         Some("BELEMTYPE_MIN") => Obstruction::Minimal,
@@ -642,7 +658,7 @@ fn map_obstruction(idx: &EntityIndex, constrt: &Entity, warnings: &mut Vec<Strin
         Some("BELEMTYPE_OVERIG") => Obstruction::Other { overhang_h_o: None },
         Some("BELEMTYPE_CO_EN_ZIJ") => {
             let belem = idx.child_of(constrt, "BELEMMERING");
-            let h_o = belem.and_then(|b| overhang_h_o(b, short, warnings));
+            let h_o = belem.and_then(|b| overhang_h_o(b, &short, warnings));
             let zij = belem.is_some_and(|b| {
                 ["BELEMM_HOR_A_LINKS", "BELEMM_HOR_A_RECHTS", "BELEMM_HOEK_LINKS", "BELEMM_HOEK_RECHTS"]
                     .iter()
@@ -716,8 +732,8 @@ fn resolve_window_ref(
     let Some(lib) = ctx.lib_windows.get(lib_id) else {
         warnings.push(format!(
             "CONSTRT {}: kozijnmerk {} niet gevonden → raam overgeslagen",
-            &constrt.data_id[..8.min(constrt.data_id.len())],
-            &lib_id[..8.min(lib_id.len())]
+            kort(&constrt.data_id),
+            kort(lib_id)
         ));
         return None;
     };
@@ -731,7 +747,7 @@ fn resolve_window_ref(
     let Some(opp) = constrt.num("CONSTRT_OPP") else {
         warnings.push(format!(
             "CONSTRT {}: per-raam-modus zonder CONSTRT_OPP → raam overgeslagen",
-            &constrt.data_id[..8.min(constrt.data_id.len())]
+            kort(&constrt.data_id)
         ));
         return None;
     };
@@ -739,7 +755,7 @@ fn resolve_window_ref(
     if per_exemplaar <= 0.0 {
         warnings.push(format!(
             "CONSTRT {}: niet-positief raamoppervlak → overgeslagen",
-            &constrt.data_id[..8.min(constrt.data_id.len())]
+            kort(&constrt.data_id)
         ));
         return None;
     }
@@ -772,7 +788,7 @@ fn map_shading(
         Some(code) => {
             warnings.push(format!(
                 "CONSTRT {}: zonwering {} nog niet gemapt (V1) → geen zonwering",
-                &constrt.data_id[..8.min(constrt.data_id.len())],
+                kort(&constrt.data_id),
                 code
             ));
             None

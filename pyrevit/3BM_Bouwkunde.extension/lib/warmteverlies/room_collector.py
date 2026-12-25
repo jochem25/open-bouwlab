@@ -11,6 +11,7 @@ from Autodesk.Revit.DB import (
 )
 
 from warmteverlies.unit_utils import (
+    eid_value,
     internal_to_sqm,
     internal_to_meters,
     get_room_height,
@@ -48,7 +49,7 @@ def collect_rooms(doc):
 
         room_data = {
             "element": room,
-            "element_id": room.Id.IntegerValue,
+            "element_id": eid_value(room.Id),
             "name": _get_room_name(room),
             "number": _get_room_number(room),
             "level_name": level_name,
@@ -105,7 +106,7 @@ def _get_room_name(room):
         name = name_param.AsString()
         if name:
             return name
-    return "Ruimte {0}".format(room.Id.IntegerValue)
+    return "Ruimte {0}".format(eid_value(room.Id))
 
 
 def _get_room_number(room):
@@ -115,4 +116,4 @@ def _get_room_number(room):
         num = num_param.AsString()
         if num:
             return num
-    return str(room.Id.IntegerValue)
+    return str(eid_value(room.Id))

@@ -147,6 +147,7 @@ mod tests {
                 c_eff: None,
                 built_after_2015: true,
                 all_floor_heating: false,
+                thermal_bridge_situation: None,
             },
             climate: DesignConditions::default(),
             ventilation: VentilationConfig {
@@ -180,6 +181,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         }
     }
 

@@ -1,102 +1,100 @@
-//! Afgifte-systeem met forfaitair η_em per type.
-//!
-//! NTA 8800 §9.3 drukt afgifte-verliezen in werkelijkheid uit via
-//! temperatuur-correcties ΔT (tabel 9.2) — deze corrigeren de werkelijke
-//! aanvoertemperatuur voor stratificatie, embedded, radiatie en imperfecte
-//! regeling. Voor V1 reduceren we dit tot een enkel rendement per type;
-//! het volledige ΔT-model is V2.
-//!
-//! De hier gegeven defaults zijn **V1-engineeringswaarden**, geen directe
-//! kopie uit de norm — ze zijn afgeleid uit Tabel 9.2 (ΔT-correcties)
-//! door te interpreteren hoeveel van de Q_H;nd effectief in de ruimte
-//! terechtkomt bij een 20 °C setpoint. Zie rustdoc per variant.
+//! Afgiftesysteem en zijn temperatuurcorrectie (NTA 8800 §9.3.2, tabel 9.2).
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::control::{ControlSystem, HydraulicBalancing};
 use crate::errors::{HeatingCalcResult, HeatingError};
 
-/// Afgifte-systeem — bepaalt η_em (afgifte-rendement, 0 < η ≤ 1).
+/// Type warmteafgifte in het hoofdvertrek.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum EmissionSystem {
-    /// Radiator hoge temperatuur (typisch 70-90 °C aanvoer, HT).
-    ///
-    /// Relatief hoge stratificatie en stralingscomponent. V1 default η_em = 0,95.
+    /// Radiatoren en/of convectoren, hoge temperatuur.
     RadiatorHighTemp,
-
-    /// Radiator lage temperatuur (typisch 55 °C aanvoer).
-    ///
-    /// Lagere stratificatie dan HT. V1 default η_em = 0,95.
+    /// Radiatoren en/of convectoren, lage temperatuur.
     RadiatorLowTemp,
-
-    /// Vloerverwarming (typisch 35 °C aanvoer, embedded).
-    ///
-    /// Grote oppervlakte, lage ΔT, gelijkmatige temperatuurverdeling. Tabel 9.2
-    /// geeft Δθ = 0,3 K (iets beter dan radiator 0,35 K). V1 default η_em = 0,96.
+    /// Vloerverwarming.
     FloorHeating,
-
-    /// Luchtverwarming (forced convection via kanaalsysteem).
-    ///
-    /// Tabel 9.2 geeft Δθ = 0,0 K (referentie), maar praktische verliezen in
-    /// kanalen en stratificatie drukken η_em omlaag. V1 default η_em = 0,88.
+    /// Luchtverwarming (distributie via luchtkanalen).
     AirHeating,
-
-    /// Stralingspanelen (plafond- of wandverwarming).
-    ///
-    /// Stralingscomponent levert comfort bij iets lagere lucht-temperatuur,
-    /// maar opstart-verliezen zijn groter. V1 default η_em = 0,92.
+    /// Stralingspanelen: geen eigen rij in tabel 9.2, dus "overige situaties".
     RadiantPanel,
-
-    /// User-supplied custom η_em (0 < η ≤ 1).
-    ///
-    /// Gebruik deze variant als er een specifiek afgifte-systeem is waarvoor
-    /// een kwaliteitsverklaring of betere engineering-waarde beschikbaar is.
+    /// Eigen waarde voor `Δθ_str + Δθ_emb + Δθ_rad + Δθ_im`.
     Custom {
-        /// Η_em waarde in (0, 1].
-        efficiency: f64,
+        /// Temperatuurcorrectie in K.
+        delta_theta_k: f64,
     },
 }
 
 impl EmissionSystem {
-    /// Constructor-helper voor de `Custom`-variant.
+    /// `Δθ_str + Δθ_emb + Δθ_rad + Δθ_im` in K (tabel 9.2, p. 296).
     #[must_use]
-    pub const fn custom(efficiency: f64) -> Self {
-        EmissionSystem::Custom { efficiency }
-    }
-
-    /// Default forfaitair afgifte-rendement η_em per type.
-    ///
-    /// Geef een getal in het interval (0, 1]. V1-waarden zijn engineering-
-    /// benaderingen en worden in V2 vervangen door het volledige ΔT-model
-    /// van §9.3.
-    #[must_use]
-    pub fn default_efficiency(&self) -> f64 {
+    pub const fn delta_theta_k(self) -> f64 {
         match self {
-            EmissionSystem::RadiatorHighTemp | EmissionSystem::RadiatorLowTemp => 0.95,
-            EmissionSystem::FloorHeating => 0.96,
-            EmissionSystem::AirHeating => 0.88,
-            EmissionSystem::RadiantPanel => 0.92,
-            EmissionSystem::Custom { efficiency } => *efficiency,
+            Self::RadiatorHighTemp | Self::RadiatorLowTemp | Self::RadiantPanel => 0.35,
+            Self::FloorHeating => 0.3,
+            Self::AirHeating => 0.0,
+            Self::Custom { delta_theta_k } => delta_theta_k,
+        }
+    }
+}
+
+/// Afgiftesysteem met regeling en waterzijdige inregeling.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct HeatEmission {
+    /// Type warmteafgifte (tabel 9.2).
+    pub system: EmissionSystem,
+    /// Type regeling (tabel 9.4).
+    pub control: ControlSystem,
+    /// Waterzijdig inregelen (tabel 9.3).
+    pub balancing: HydraulicBalancing,
+}
+
+impl HeatEmission {
+    /// Afgiftesysteem met onbekende regeling en inregeling.
+    #[must_use]
+    pub const fn new(system: EmissionSystem) -> Self {
+        Self {
+            system,
+            control: ControlSystem::Unknown,
+            balancing: HydraulicBalancing::NoneOrUnknown,
         }
     }
 
-    /// Valideert dat η_em in (0, 1] valt en eindig is.
+    /// Zet het type regeling.
+    #[must_use]
+    pub const fn with_control(mut self, control: ControlSystem) -> Self {
+        self.control = control;
+        self
+    }
+
+    /// Zet de waterzijdige inregeling.
+    #[must_use]
+    pub const fn with_balancing(mut self, balancing: HydraulicBalancing) -> Self {
+        self.balancing = balancing;
+        self
+    }
+
+    /// Som van de temperatuurcorrecties `Δθ_int;inc` in K (formule 9.12).
+    ///
+    /// Bij luchtverwarming vervalt `Δθ_hydr` (tabel 9.3, voetnoot a).
     ///
     /// # Errors
     ///
-    /// [`HeatingError::InvalidEfficiency`] als `default_efficiency()` niet
-    /// in (0, 1] valt of niet-eindig is.
-    pub fn validated_efficiency(&self) -> HeatingCalcResult<f64> {
-        let eta = self.default_efficiency();
-        if eta.is_finite() && eta > 0.0 && eta <= 1.0 {
-            Ok(eta)
+    /// [`HeatingError::InvalidTemperatureCorrection`] als de som niet eindig of
+    /// negatief is.
+    pub fn delta_theta_int_inc(&self) -> HeatingCalcResult<f64> {
+        let hydr = if matches!(self.system, EmissionSystem::AirHeating) {
+            0.0
         } else {
-            Err(HeatingError::InvalidEfficiency {
-                name: "η_em",
-                value: eta,
-                upper: 1.0,
-            })
+            self.balancing.delta_theta_k()
+        };
+        let delta_k = self.system.delta_theta_k() + self.control.delta_theta_k() + hydr;
+        if delta_k.is_finite() && delta_k >= 0.0 {
+            Ok(delta_k)
+        } else {
+            Err(HeatingError::InvalidTemperatureCorrection { delta_k })
         }
     }
 }
@@ -106,76 +104,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_in_range() {
-        for s in [
-            EmissionSystem::RadiatorHighTemp,
-            EmissionSystem::RadiatorLowTemp,
-            EmissionSystem::FloorHeating,
-            EmissionSystem::AirHeating,
-            EmissionSystem::RadiantPanel,
+    fn afgifte_volgt_tabel_9_2() {
+        for (system, verwacht) in [
+            (EmissionSystem::RadiatorHighTemp, 0.35),
+            (EmissionSystem::RadiatorLowTemp, 0.35),
+            (EmissionSystem::FloorHeating, 0.3),
+            (EmissionSystem::AirHeating, 0.0),
+            (EmissionSystem::RadiantPanel, 0.35),
         ] {
-            let eta = s.default_efficiency();
-            assert!(
-                eta > 0.0 && eta <= 1.0,
-                "η_em voor {s:?} buiten (0,1]: {eta}"
-            );
+            assert!((system.delta_theta_k() - verwacht).abs() < 1e-12, "{system:?}");
         }
     }
 
     #[test]
-    fn floor_heating_default_matches_v1() {
-        assert!((EmissionSystem::FloorHeating.default_efficiency() - 0.96).abs() < 1e-12);
+    fn som_volgens_formule_9_12() {
+        // Vloerverwarming, onbekende regeling, niet ingeregeld: 0,3 + 2,5 + 0,7.
+        let vloer = HeatEmission::new(EmissionSystem::FloorHeating);
+        assert!((vloer.delta_theta_int_inc().unwrap() - 3.5).abs() < 1e-12);
+        let beste = vloer
+            .with_control(ControlSystem::IndividualPerRoom)
+            .with_balancing(HydraulicBalancing::Dynamic);
+        assert!((beste.delta_theta_int_inc().unwrap() - 2.0).abs() < 1e-12);
+        // Luchtverwarming: geen waterzijdige inregeling.
+        let lucht = HeatEmission::new(EmissionSystem::AirHeating);
+        assert!((lucht.delta_theta_int_inc().unwrap() - 2.5).abs() < 1e-12);
     }
 
     #[test]
-    fn floor_heating_beats_radiator() {
-        assert!(
-            EmissionSystem::FloorHeating.default_efficiency()
-                > EmissionSystem::RadiatorHighTemp.default_efficiency()
-        );
-    }
-
-    #[test]
-    fn air_heating_is_lowest() {
-        let air = EmissionSystem::AirHeating.default_efficiency();
-        let rad = EmissionSystem::RadiatorHighTemp.default_efficiency();
-        assert!(air < rad);
-    }
-
-    #[test]
-    fn custom_passes_through() {
-        assert!((EmissionSystem::custom(0.87).default_efficiency() - 0.87).abs() < 1e-12);
-    }
-
-    #[test]
-    fn validated_rejects_zero() {
-        let err = EmissionSystem::custom(0.0)
-            .validated_efficiency()
-            .unwrap_err();
-        assert!(matches!(err, HeatingError::InvalidEfficiency { .. }));
-    }
-
-    #[test]
-    fn validated_rejects_above_one() {
-        let err = EmissionSystem::custom(1.1)
-            .validated_efficiency()
-            .unwrap_err();
-        assert!(matches!(err, HeatingError::InvalidEfficiency { .. }));
+    fn ongeldige_eigen_waarde_geeft_fout() {
+        for delta_theta_k in [f64::NAN, -10.0] {
+            let e = HeatEmission::new(EmissionSystem::Custom { delta_theta_k });
+            assert!(e.delta_theta_int_inc().is_err());
+        }
     }
 
     #[test]
     fn serde_round_trip() {
-        let s = EmissionSystem::custom(0.93);
-        let json = serde_json::to_string(&s).unwrap();
-        let back: EmissionSystem = serde_json::from_str(&json).unwrap();
-        assert_eq!(s, back);
-    }
-
-    #[test]
-    fn serde_round_trip_unit_variant() {
-        let s = EmissionSystem::FloorHeating;
-        let json = serde_json::to_string(&s).unwrap();
-        let back: EmissionSystem = serde_json::from_str(&json).unwrap();
-        assert_eq!(s, back);
+        for system in [
+            EmissionSystem::FloorHeating,
+            EmissionSystem::Custom { delta_theta_k: 0.1 },
+        ] {
+            let json = serde_json::to_string(&system).unwrap();
+            assert_eq!(serde_json::from_str::<EmissionSystem>(&json).unwrap(), system);
+        }
     }
 }

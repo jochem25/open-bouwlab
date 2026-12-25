@@ -9,12 +9,16 @@ use openaec_project_shared::geometry::{
 };
 use openaec_project_shared::shared::{HeatRecovery, VentilationSystemKind};
 use isso51_core::import::vabi::{
-    calculate_room_height, map_building, map_climate, map_constructions_per_room,
-    map_project_info, map_ventilation,
+    calculate_room_floor_area, calculate_room_height, current_variant_id, map_building, map_climate,
+    map_constructions_per_room_with_warnings, map_project_info, map_ventilation, unique_room_id,
 };
-use isso51_core::model::{BoundaryType, ConstructionElement, VerticalPosition};
+use isso51_core::model::{
+    BoundaryType, Building, ConstructionElement, InfiltrationMethod, VentilationConfig,
+    VentilationSystemType, VerticalPosition,
+};
+use isso53_core::tables::infiltration::Qv10Class;
 
-use crate::error::{Result, VabiImporterError};
+use crate::error::Result;
 
 /// Import Vabi Elements project to ProjectV2 format
 ///
@@ -38,14 +42,16 @@ pub fn import_vabi_project_v2(
     let ventilation = map_ventilation(&conn)?;
 
     // Create shared project section
-    let shared = map_shared_project(&conn, &project_info, &building)?;
+    let mut shared = map_shared_project(&conn, &project_info, &building, &ventilation)?;
 
     // Map rooms with V2-specific enrichment
-    let spaces = map_spaces_v2(&conn)?;
+    let spaces = map_spaces_v2(&conn, climate.theta_e)?;
+    let floor_area: f64 = spaces.iter().map(|s| s.floor_area_m2).sum();
+    shared.gross_floor_area_m2 = Some(floor_area);
     let geometry = SharedGeometry { spaces, ..Default::default() };
 
     // Create ISSO 53 calc inputs
-    let calcs = create_isso53_calcs(&conn, &building)?;
+    let calcs = create_isso53_calcs(&building, floor_area);
 
     Ok(ProjectV2 {
         schema_version: 2,
@@ -61,16 +67,11 @@ pub fn import_vabi_project_v2(
 fn map_shared_project(
     conn: &Connection,
     project_info: &isso51_core::model::ProjectInfo,
-    building: &isso51_core::model::Building,
+    building: &Building,
+    ventilation: &VentilationConfig,
 ) -> Result<SharedProject> {
     // Detect building type from OrganisationData
     let building_type = detect_building_type_v2(conn)?;
-
-    // Calculate total floor area from rooms
-    let gross_floor_area_m2 = calculate_total_floor_area(conn)?;
-
-    // Map ventilation system
-    let ventilation_system = map_ventilation_system_v2(&building);
 
     Ok(SharedProject {
         name: project_info.name.clone(),
@@ -84,10 +85,25 @@ fn map_shared_project(
         notes: project_info.notes.clone(),
         building_type,
         construction_year: None,
-        gross_floor_area_m2: Some(gross_floor_area_m2),
+        gross_floor_area_m2: None, // som van de ruimten, zie import_vabi_project_v2
         num_storeys: Some(building.num_floors),
-        ventilation_system,
-        heat_recovery: None, // TODO: map from ventilation config
+        ventilation_system: Some(match ventilation.system_type {
+            VentilationSystemType::SystemA => VentilationSystemKind::Natural,
+            VentilationSystemType::SystemB => VentilationSystemKind::MechSupply,
+            VentilationSystemType::SystemC => VentilationSystemKind::MechExhaust,
+            VentilationSystemType::SystemD | VentilationSystemType::SystemE => {
+                VentilationSystemKind::MechBalanced
+            }
+        }),
+        // Zonder rendement in Vabi blijft de WTW leeg: er is geen waarde om te raden.
+        heat_recovery: ventilation
+            .heat_recovery_efficiency
+            .filter(|_| ventilation.has_heat_recovery)
+            .map(|efficiency| HeatRecovery {
+                efficiency,
+                frost_protection: false,
+                supply_temperature: None,
+            }),
         infiltration_m3_per_h: None,
         q_v10_spec_dm3_s_m2: None,
         mechanical_supply_m3_per_h: None,
@@ -101,6 +117,7 @@ fn detect_building_type_v2(conn: &Connection) -> Result<BuildingTypeShared> {
         "SELECT od.UsageFunction, COUNT(*) as room_count
          FROM Room r
          JOIN VarAsp_OrganisationData var ON var.AspectID = r.OrganisationID
+              AND (?1 IS NULL OR var.VariantID = ?1)
          JOIN OrganizationTemplate ot ON ot.ID = var.TemplateID
          JOIN OrganisationData od ON od.ID = ot.DataID
          WHERE r.UseInCalculations = 1
@@ -108,7 +125,7 @@ fn detect_building_type_v2(conn: &Connection) -> Result<BuildingTypeShared> {
          ORDER BY room_count DESC"
     )?;
 
-    let mut rows = stmt.query([])?;
+    let mut rows = stmt.query([current_variant_id(conn)])?;
 
     // Get the most common usage function
     if let Some(row) = rows.next()? {
@@ -151,43 +168,8 @@ fn detect_building_type_v2(conn: &Connection) -> Result<BuildingTypeShared> {
     }
 }
 
-/// Calculate total floor area by summing room floor areas
-fn calculate_total_floor_area(conn: &Connection) -> Result<f64> {
-    let mut stmt = conn.prepare(
-        "SELECT SUM(
-            COALESCE(
-                (SELECT SUM(fge.Area)
-                 FROM MainFace mf
-                 JOIN CellFace cf ON cf.FaceID = mf.CellFaceID
-                 JOIN BuildingPart bp ON bp.ID = cf.BuildingPartID
-                 JOIN Face f ON f.ID = bp.FaceID
-                 JOIN FaceGeometryEngine fge ON fge.ID = f.FaceGeometryEngineID
-                 WHERE mf.CellID = r.CellID AND bp.BuildingPartType = 'Floor'
-                ), 0.0
-            )
-         ) as total_floor_area
-         FROM Room r
-         WHERE r.UseInCalculations = 1"
-    )?;
-
-    match stmt.query_row([], |row| {
-        let total: f64 = row.get(0)?;
-        Ok(total)
-    }) {
-        Ok(area) => Ok(area.max(0.0)),
-        Err(_) => Ok(0.0), // Fallback
-    }
-}
-
-/// Map V1 ventilation system to V2 enum
-fn map_ventilation_system_v2(building: &isso51_core::model::Building) -> Option<VentilationSystemKind> {
-    // This is a placeholder - we don't have access to ventilation config here
-    // TODO: pass ventilation config to this function or refactor
-    None
-}
-
 /// Map rooms to V2 Space format with enriched data
-fn map_spaces_v2(conn: &Connection) -> Result<Vec<Space>> {
+fn map_spaces_v2(conn: &Connection, theta_e: f64) -> Result<Vec<Space>> {
     let mut stmt = conn.prepare(
         "SELECT
             r.ID,
@@ -202,19 +184,21 @@ fn map_spaces_v2(conn: &Connection) -> Result<Vec<Space>> {
          FROM Room r
          JOIN Project p ON r.ProjectVersionID = p.CurrentProjectVersionID
          LEFT JOIN VarAsp_RoomRequirementsData var ON var.AspectID = r.RoomRequirementsID
+              AND (?1 IS NULL OR var.VariantID = ?1)
          LEFT JOIN RoomRequirementsTemplate rrt ON rrt.ID = var.TemplateID
          LEFT JOIN RoomRequirementsData rrd ON rrd.ID = rrt.DataID
          LEFT JOIN RoomDesignConditions rdc ON rdc.ID = rrd.ConditionsID
          LEFT JOIN DesignTemperatures dt ON dt.ID = rdc.DesignTemperaturesWinterID
          LEFT JOIN VarAsp_OrganisationData voa ON voa.AspectID = r.OrganisationID
+              AND (?1 IS NULL OR voa.VariantID = ?1)
          LEFT JOIN OrganizationTemplate ot ON ot.ID = voa.TemplateID
          LEFT JOIN OrganisationData od ON od.ID = ot.DataID
          WHERE r.UseInCalculations = 1
          ORDER BY r.RoomNumber"
     )?;
 
-    let mut rows = stmt.query([])?;
-    let mut spaces = Vec::new();
+    let mut rows = stmt.query([current_variant_id(conn)])?;
+    let mut spaces: Vec<Space> = Vec::new();
 
     while let Some(row) = rows.next()? {
         let room_id: i64 = row.get(0)?;
@@ -238,7 +222,13 @@ fn map_spaces_v2(conn: &Connection) -> Result<Vec<Space>> {
         let height_m = calculate_room_height(conn, room_id, floor_area_m2)?;
 
         // Map constructions for this room - reuse existing V1 logic
-        let constructions_v1 = map_constructions_per_room(conn, room_id, room_cell_id)?;
+        let constructions_v1 = map_constructions_per_room_with_warnings(
+            conn,
+            room_id,
+            theta_i,
+            theta_e,
+            &mut Vec::new(),
+        )?;
 
         // Convert V1 constructions to V2 format
         let constructions = constructions_v1.iter()
@@ -246,7 +236,7 @@ fn map_spaces_v2(conn: &Connection) -> Result<Vec<Space>> {
             .collect();
 
         let space = Space {
-            id: room_number.clone(),
+            id: unique_room_id(&room_number, room_id, spaces.iter().map(|s| s.id.as_str())),
             name: room_name,
             function,
             floor_area_m2,
@@ -300,8 +290,8 @@ fn v1_to_v2_construction(c: &ConstructionElement) -> V2Construction {
         BoundaryType::Ground => V2BoundaryKind::Ground,
         BoundaryType::AdjacentRoom => V2BoundaryKind::AdjacentRoom,
         BoundaryType::AdjacentBuilding => V2BoundaryKind::AdjacentBuilding,
-        BoundaryType::UnheatedSpace => V2BoundaryKind::AdjacentRoom,
-        BoundaryType::Water => V2BoundaryKind::Exterior,
+        BoundaryType::UnheatedSpace => V2BoundaryKind::UnheatedSpace,
+        BoundaryType::Water => V2BoundaryKind::OpenWater,
     };
 
     // Map construction kind from vertical position
@@ -330,52 +320,30 @@ fn v1_to_v2_construction(c: &ConstructionElement) -> V2Construction {
     }
 }
 
-/// Calculate floor area for a specific room cell
-fn calculate_room_floor_area(conn: &Connection, room_cell_id: i64) -> Result<f64> {
-    let mut stmt = conn.prepare(
-        "SELECT SUM(fge.Area)
-         FROM MainFace mf
-         JOIN CellFace cf ON cf.FaceID = mf.CellFaceID
-         JOIN BuildingPart bp ON bp.ID = cf.BuildingPartID
-         JOIN Face f ON f.ID = bp.FaceID
-         JOIN FaceGeometryEngine fge ON fge.ID = f.FaceGeometryEngineID
-         WHERE mf.CellID = ? AND bp.BuildingPartType = 'Floor'"
-    )?;
-
-    match stmt.query_row([room_cell_id], |row| {
-        let area: Option<f64> = row.get(0)?;
-        Ok(area.unwrap_or(0.0))
-    }) {
-        Ok(area) => Ok(area.max(0.0)),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(0.0),
-        Err(e) => Err(VabiImporterError::from(e)),
-    }
-}
-
-/// Create ISSO 53 calculation inputs
-fn create_isso53_calcs(
-    conn: &Connection,
-    building: &isso51_core::model::Building,
-) -> Result<openaec_project_shared::Calcs> {
-    use serde_json::json;
-
-    // Create a legacy-compatible ISSO 53 input JSON
-    let legacy_json = json!({
-        "infiltrationMethod": {"known": {"qv10_kar_class": "From040To060"}},
-        "heatingUp": {
-            "setbackActive": true,
-            "pWPerM2": 10.0,
-            "warmupMinutes": 120.0
-        }
-    });
-
-    let isso53 = Iso53Inputs {
-        legacy: legacy_json,
+/// ISSO 53-invoer uit de Vabi-gebouwgegevens.
+///
+/// `q_v10,kar` staat in Vabi per m² (specifiek) of als totaal in dm³/s
+/// (gemeten); de klasse volgt ISSO 53 tabel 4.5. `pWPerM2` telt alleen mee als
+/// de gebruiker bedrijfsbeperking aanzet.
+fn create_isso53_calcs(building: &Building, floor_area_m2: f64) -> Calcs {
+    let qv10_kar = match building.infiltration_method {
+        InfiltrationMethod::MeasuredQv10 if floor_area_m2 > 0.0 => building.qv10 / floor_area_m2,
+        _ => building.qv10,
     };
-
-    Ok(Calcs {
+    Calcs {
         isso51: None,
         tojuli: None,
-        isso53: Some(isso53),
-    })
+        isso53: Some(Iso53Inputs {
+            legacy: serde_json::json!({
+                "infiltrationMethod": {
+                    "known": { "qv10_kar_class": Qv10Class::from_value(qv10_kar) }
+                },
+                "heatingUp": {
+                    "setbackActive": building.has_night_setback,
+                    "pWPerM2": 10.0,
+                    "warmupMinutes": building.warmup_time * 60.0
+                }
+            }),
+        }),
+    }
 }

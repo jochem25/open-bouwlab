@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::sfb::build_sfb_name;
+use super::footprint::ground_footprint;
 use crate::model::{
     BoundaryType, Building, BuildingType, ConstructionElement, DesignConditions, GroundParameters,
     HeatingSystem, InfiltrationMethod, MaterialType, Project, ProjectInfo, Room, RoomFunction,
@@ -35,6 +36,10 @@ const DEFAULT_INTERIOR_OPENING_U: f64 = 1.8;
 /// geen wand), als transmissie-element naar de aangrenzende ruimte.
 /// Engineering-default, geen norm-waarde.
 const DEFAULT_OPEN_CONNECTION_U: f64 = 1.9;
+
+/// Openingen tot 2% groter dan de wand gelden als volledig beglaasde wand
+/// (afronding van maten in de export), niet als fout gekoppelde openingen.
+const FULLY_GLAZED_TOLERANCE: f64 = 1.02;
 
 // ─── Input types (deserialized from thermal-import JSON) ───
 
@@ -75,6 +80,34 @@ pub struct ThermalRoom {
     pub volume_m3: Option<f64>,
     #[serde(default)]
     pub boundary_polygon: Option<Vec<[f64; 2]>>,
+    /// Ruimtefunctie-term uit het model (Bbl/pset, bijv. "toiletruimte").
+    #[serde(default)]
+    pub function: Option<String>,
+    /// Ontwerpbinnentemperatuur uit het model [graden C]; gaat voor de
+    /// temperatuur die bij de functie hoort.
+    #[serde(default)]
+    pub design_temperature_c: Option<f64>,
+}
+
+/// Ruimtefunctie-term uit het model naar [`RoomFunction`], of `None` als de
+/// term niets over de RUIMTE zegt (een gebruiksfunctie van het gebouw) of
+/// onbekend is.
+///
+/// Ontwerptemperaturen per functie: ISSO 51:2023 tabel 2.11 (p. 46). Zelfde
+/// tabel als `MODEL_FUNCTION_MAP` in `frontend/src/lib/roomFunctionFromModel.ts`;
+/// beide worden getoetst op `tests/fixtures/room_function_terms.json`.
+pub fn room_function_from_term(term: &str) -> Option<RoomFunction> {
+    Some(match term.trim().to_lowercase().as_str() {
+        "toiletruimte" => RoomFunction::Toilet,
+        "badruimte" | "badkamer" => RoomFunction::Bathroom,
+        "verkeersruimte" => RoomFunction::Hallway,
+        "bergruimte" | "afval" | "meterruimte" | "technische ruimte" => RoomFunction::Storage,
+        "keuken" | "kookruimte" => RoomFunction::Kitchen,
+        "slaapvertrek" | "slaapruimte" | "slaapkamer" => RoomFunction::Bedroom,
+        "verblijfsruimte" | "woonkamer" => RoomFunction::LivingRoom,
+        "zolder" => RoomFunction::Attic,
+        _ => return None,
+    })
 }
 
 /// Thermal zone classification.
@@ -113,6 +146,16 @@ pub struct ThermalConstruction {
     /// "1.2" is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pair_id: Option<String>,
+    /// GlobalId van het bouwdeel in het IFC (herleidbaarheid).
+    #[serde(default)]
+    pub ifc_global_id: Option<String>,
+    /// Ontwerp-U uit het model [W/(m²·K)]. Rekent niet mee: de U komt uit de
+    /// lagen, deze waarde staat ernaast.
+    #[serde(default)]
+    pub design_u_value: Option<f64>,
+    /// Het veld waar `design_u_value` uit komt.
+    #[serde(default)]
+    pub design_u_source: Option<String>,
 }
 
 /// Orientation of a construction element.
@@ -186,6 +229,9 @@ pub struct ThermalOpening {
     pub revit_type_name: Option<String>,
     #[serde(default)]
     pub vertices: Option<Vec<[f64; 3]>>,
+    /// GlobalId van het kozijn in het IFC (herleidbaarheid).
+    #[serde(default)]
+    pub ifc_global_id: Option<String>,
 }
 
 /// Opening type classification.
@@ -228,6 +274,30 @@ pub struct ThermalImportResult {
     /// Per-opening 3D vertices (v1.1). Same contract as `construction_geometries`;
     /// `id` matches the source `opening.id`.
     pub opening_geometries: Vec<SurfaceGeometry>,
+    /// Per rekenelement (vlak of kozijn) uit welke bronvlakken en
+    /// IFC-elementen het komt. Een element kan meer vlakken samenvoegen.
+    pub element_sources: Vec<ElementSource>,
+}
+
+/// Herkomst van een `ConstructionElement` uit de import.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ElementSource {
+    /// `ConstructionElement.id`.
+    pub element_id: String,
+    /// `constructions[].id` of `openings[].id` uit het importbestand.
+    pub source_ids: Vec<String>,
+    /// GlobalIds van de IFC-elementen; leeg als de bron ze niet geeft.
+    pub ifc_global_ids: Vec<String>,
+}
+
+/// Ontwerp-U die het model voor een opbouw opgeeft.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DesignUValue {
+    pub u_value: f64,
+    /// Veld in het model, of leeg als de bron het niet noemt.
+    pub source: String,
+    /// Aantal vlakken met deze waarde.
+    pub surface_count: usize,
 }
 
 /// 3D geometry for a single surface (construction or opening), v1.1.
@@ -263,6 +333,8 @@ pub struct CatalogEntry {
     pub total_area_m2: f64,
     /// Number of raw surfaces in the source export that use this entry.
     pub surface_count: usize,
+    /// Verschillende ontwerp-U-waarden uit het model bij deze opbouw.
+    pub design_u_values: Vec<DesignUValue>,
 }
 
 /// Room polygon for 3D viewer.
@@ -273,6 +345,57 @@ pub struct RoomPolygon {
     pub level: Option<String>,
     pub height_m: f64,
     pub polygon: Vec<[f64; 2]>,
+}
+
+/// Verwijzingen die een JSON-schema niet kan toetsen: dubbele ids en ids die
+/// nergens bestaan. De mapping zelf zou een onbekende buurruimte als
+/// buitenlucht rekenen en een kozijn zonder vlak laten vallen.
+pub fn check_references(input: &ThermalImport) -> Vec<String> {
+    fn unique<'a>(
+        list: &str,
+        ids: impl Iterator<Item = &'a str>,
+        errors: &mut Vec<String>,
+    ) -> std::collections::HashSet<&'a str> {
+        let mut seen = std::collections::HashSet::new();
+        for id in ids {
+            if !seen.insert(id) {
+                errors.push(format!("{list}: id '{id}' komt meer dan een keer voor"));
+            }
+        }
+        seen
+    }
+
+    let mut errors = Vec::new();
+    let rooms = unique("rooms", input.rooms.iter().map(|r| r.id.as_str()), &mut errors);
+    let constructions = unique(
+        "constructions",
+        input.constructions.iter().map(|c| c.id.as_str()),
+        &mut errors,
+    );
+    unique("openings", input.openings.iter().map(|o| o.id.as_str()), &mut errors);
+
+    let mut check_room = |list: &str, i: usize, field: &str, id: &str| {
+        if !rooms.contains(id) {
+            errors.push(format!("{list}[{i}].{field}: ruimte '{id}' staat niet in rooms"));
+        }
+    };
+    for (i, c) in input.constructions.iter().enumerate() {
+        check_room("constructions", i, "room_a", &c.room_a);
+        check_room("constructions", i, "room_b", &c.room_b);
+    }
+    for (i, o) in input.open_connections.iter().enumerate() {
+        check_room("open_connections", i, "room_a", &o.room_a);
+        check_room("open_connections", i, "room_b", &o.room_b);
+    }
+    for (i, o) in input.openings.iter().enumerate() {
+        if !constructions.contains(o.construction_id.as_str()) {
+            errors.push(format!(
+                "openings[{i}].construction_id: vlak '{}' staat niet in constructions",
+                o.construction_id
+            ));
+        }
+    }
+    errors
 }
 
 // ─── Mapping logic ───
@@ -323,6 +446,8 @@ struct RawSurface {
     /// `catalog_ref` after collision handling: `(room_index, element_index)`.
     room_index: usize,
     element_index: usize,
+    /// (U, bron) uit het model.
+    design_u: Option<(f64, String)>,
 }
 
 /// `p-` gevolgd door 16 kleine hex-tekens (contract v1.2).
@@ -417,6 +542,20 @@ fn pair_qc_warnings(
 /// Rc-calculator in the frontend.
 pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     let mut warnings: Vec<String> = Vec::new();
+    let mut rooms_without_function: Vec<String> = Vec::new();
+
+    // B' geldt voor de hele woning (ISSO 51 par. 2.5.5) of het hele gebouw (ISSO 53
+    // par. 4.6). Het model zegt niet welke ruimte bij welke woning hoort.
+    let ground_b_prime = ground_footprint(&input).map(|f| {
+        warnings.push(format!(
+            "Vloer op de grond: B' = {:.2} m, uit de ruimtecontouren (vloer {:.1} m², buitenrand {:.1} m). \
+             Bevat het model meer woningen, dan rekent ISSO 51 dit per woning",
+            f.b_prime(),
+            f.area_m2,
+            f.perimeter_m,
+        ));
+        f.b_prime()
+    });
 
     // Build lookup: room_id → ThermalRoom
     let room_map: HashMap<&str, &ThermalRoom> =
@@ -616,6 +755,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
 
     // Map each real room.
     let mut isso_rooms: Vec<Room> = Vec::new();
+    let mut element_sources: Vec<ElementSource> = Vec::new();
     for thermal_room in &real_rooms {
         let floor_area = thermal_room.area_m2.unwrap_or(0.0);
         let height = thermal_room.height_m.unwrap_or(2.6);
@@ -650,6 +790,9 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             layers: Vec<ThermalLayer>,
             adjacent_room_id: Option<String>,
             mirrored: bool,
+            source_id: String,
+            ifc_global_id: Option<String>,
+            design_u: Option<(f64, String)>,
         }
         let mut grouping_infos: Vec<GroupingInfo> = Vec::new();
 
@@ -741,15 +884,34 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                 // de ruimte een stortvloed aan losse raam-/deur-elementen
                 // zonder onderliggende wand (zie 3056 woonboot, constr-60
                 // met 27 openings op een 0.66 m² wandje).
-                if net_area <= 0.0 {
+                //
+                // Een volledig beglaasde wand (vliesgevel, raam van wand tot
+                // wand) is iets anders: daar passen de openingen wel op de wand.
+                // Dan vervalt alleen het wandvlak en blijven de openingen staan.
+                let fully_glazed = total_opening_area > 0.0
+                    && total_opening_area
+                        <= construction.gross_area_m2 * FULLY_GLAZED_TOLERANCE;
+                if net_area <= 0.0 && !fully_glazed {
                     // Emit warning only once per construction id to avoid
                     // double warnings for shared walls.
                     if matches!(side, ConstructionSide::A) {
-                        warnings.push(format!(
-                            "Constructie '{}' ({}) overgeslagen: netto oppervlak is 0 m²",
-                            construction.id,
-                            construction.revit_type_name.as_deref().unwrap_or("onbekend"),
-                        ));
+                        let type_name =
+                            construction.revit_type_name.as_deref().unwrap_or("onbekend");
+                        warnings.push(if total_opening_area > 0.0 {
+                            format!(
+                                "Constructie '{}' ({}) overgeslagen, inclusief {:.2} m² openingen: \
+                                 de openingen zijn groter dan de wand ({:.2} m²)",
+                                construction.id,
+                                type_name,
+                                total_opening_area,
+                                construction.gross_area_m2,
+                            )
+                        } else {
+                            format!(
+                                "Constructie '{}' ({}) overgeslagen: netto oppervlak is 0 m²",
+                                construction.id, type_name,
+                            )
+                        });
                     }
                     continue;
                 }
@@ -763,48 +925,64 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     None
                 };
 
-                // Ground parameters for ground elements.
+                // u_equivalent 0 = niet opgegeven: de U volgt pas uit de lagen,
+                // dus de kern bepaalt U_equiv en f_ig (calc::ground).
                 let ground_params = if boundary_type == BoundaryType::Ground {
                     Some(GroundParameters {
                         u_equivalent: 0.0,
                         ground_water_factor: 1.0,
                         fg2: 1.0,
+                        b_prime: ground_b_prime,
                     })
                 } else {
                     None
                 };
 
-                elem_counter += 1;
-                raw_elements.push(ConstructionElement {
-                    id: format!("{}-c{}", thermal_room.id, elem_counter),
-                    description: String::new(), // will be set during grouping
-                    area: net_area,
-                    u_value: 0.0, // placeholder — user calculates via Rc-calculator
-                    boundary_type,
-                    material_type: MaterialType::Masonry, // default; user adjusts
-                    temperature_factor: None,
-                    adjacent_room_id: adjacent_room_id.clone(),
-                    adjacent_temperature: None,
-                    vertical_position,
-                    use_forfaitaire_thermal_bridge: boundary_type == BoundaryType::Exterior,
-                    custom_delta_u_tb: None,
-                    ground_params,
-                    has_embedded_heating: false,
-                    catalog_ref: None, // filled in during phase 3
-                    uw_breakdown: None,
-                });
+                if net_area > 0.0 {
+                    elem_counter += 1;
+                    raw_elements.push(ConstructionElement {
+                        id: format!("{}-c{}", thermal_room.id, elem_counter),
+                        description: String::new(), // will be set during grouping
+                        area: net_area,
+                        u_value: 0.0, // placeholder — user calculates via Rc-calculator
+                        boundary_type,
+                        material_type: MaterialType::Masonry, // default; user adjusts
+                        temperature_factor: None,
+                        adjacent_room_id: adjacent_room_id.clone(),
+                        adjacent_temperature: None,
+                        vertical_position,
+                        // Grond: ΔU_TB hoort in formule 2.29.
+                        use_forfaitaire_thermal_bridge: matches!(
+                            boundary_type,
+                            BoundaryType::Exterior | BoundaryType::Ground
+                        ),
+                        custom_delta_u_tb: None,
+                        ground_params,
+                        has_embedded_heating: false,
+                        catalog_ref: None, // filled in during phase 3
+                        uw_breakdown: None,
+                    });
 
-                grouping_infos.push(GroupingInfo {
-                    revit_type_name: construction
-                        .revit_type_name
-                        .clone()
-                        .unwrap_or_else(|| "onbekend".to_string()),
-                    boundary_type,
-                    orientation,
-                    layers: construction.layers.clone(),
-                    adjacent_room_id,
-                    mirrored: orientation != construction.orientation,
-                });
+                    grouping_infos.push(GroupingInfo {
+                        revit_type_name: construction
+                            .revit_type_name
+                            .clone()
+                            .unwrap_or_else(|| "onbekend".to_string()),
+                        boundary_type,
+                        orientation,
+                        layers: construction.layers.clone(),
+                        adjacent_room_id,
+                        mirrored: orientation != construction.orientation,
+                        source_id: construction.id.clone(),
+                        ifc_global_id: construction.ifc_global_id.clone(),
+                        // Tussen twee verwarmde ruimten geen toets op de ontwerp-U:
+                        // die geldt voor de schil.
+                        design_u: construction
+                            .design_u_value
+                            .filter(|_| boundary_type != BoundaryType::AdjacentRoom)
+                            .map(|u| (u, construction.design_u_source.clone().unwrap_or_default())),
+                    });
+                }
 
                 // Map openings as separate ConstructionElements (not grouped).
                 // Openings zijn expres *binnen* de net_area > 0 branch gezet
@@ -841,6 +1019,11 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                         };
 
                         elem_counter += 1;
+                        element_sources.push(ElementSource {
+                            element_id: format!("{}-c{}", thermal_room.id, elem_counter),
+                            source_ids: vec![opening.id.clone()],
+                            ifc_global_ids: opening.ifc_global_id.iter().cloned().collect(),
+                        });
                         opening_elements.push(ConstructionElement {
                             id: format!("{}-c{}", thermal_room.id, elem_counter),
                             description: opening_desc,
@@ -892,13 +1075,21 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     .map(|r| r.name.clone())
                     .unwrap_or_else(|| (*other_room_id).to_string());
 
+                let other_is_unheated = room_map
+                    .get(*other_room_id)
+                    .is_some_and(|r| r.room_type == ThermalRoomType::Unheated);
+
                 oc_counter += 1;
                 oc_elements.push(ConstructionElement {
                     id: format!("{}-oc{}", thermal_room.id, oc_counter),
                     description: format!("Open verbinding → {}", other_name),
                     area: *area_m2,
                     u_value: DEFAULT_OPEN_CONNECTION_U,
-                    boundary_type: BoundaryType::AdjacentRoom,
+                    boundary_type: if other_is_unheated {
+                        BoundaryType::UnheatedSpace
+                    } else {
+                        BoundaryType::AdjacentRoom
+                    },
                     material_type: MaterialType::NonMasonry,
                     temperature_factor: None,
                     adjacent_room_id: Some((*other_room_id).to_string()),
@@ -1049,6 +1240,17 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
 
             let group_elem_index = elements.len();
             group_counter += 1;
+            let mut ifc_global_ids: Vec<String> = Vec::new();
+            for gid in indices.iter().filter_map(|&i| grouping_infos[i].ifc_global_id.as_ref()) {
+                if !ifc_global_ids.contains(gid) {
+                    ifc_global_ids.push(gid.clone());
+                }
+            }
+            element_sources.push(ElementSource {
+                element_id: format!("{}-g{}", thermal_room.id, group_counter),
+                source_ids: indices.iter().map(|&i| grouping_infos[i].source_id.clone()).collect(),
+                ifc_global_ids,
+            });
             elements.push(ConstructionElement {
                 id: format!("{}-g{}", thermal_room.id, group_counter),
                 description,
@@ -1088,6 +1290,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     area_m2: raw_elements[raw_idx].area,
                     room_index,
                     element_index: group_elem_index,
+                    design_u: raw_info.design_u.clone(),
                 });
             }
         }
@@ -1105,9 +1308,20 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             ));
         }
 
-        // Determine room function based on room type.
+        // Verwarmd: de functie uit het model, anders woonkamer (hoogste
+        // ontwerptemperatuur, veilige kant) met een melding na de lus.
         let function = match thermal_room.room_type {
-            ThermalRoomType::Heated => RoomFunction::LivingRoom,   // default; user adjusts
+            ThermalRoomType::Heated => {
+                let term = thermal_room.function.as_deref().unwrap_or("").trim();
+                room_function_from_term(term).unwrap_or_else(|| {
+                    rooms_without_function.push(if term.is_empty() {
+                        thermal_room.name.clone()
+                    } else {
+                        format!("{} ({term})", thermal_room.name)
+                    });
+                    RoomFunction::LivingRoom
+                })
+            }
             ThermalRoomType::Unheated => RoomFunction::Storage,     // default for unheated
             _ => RoomFunction::Custom,
         };
@@ -1116,7 +1330,10 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             id: thermal_room.id.clone(),
             name: thermal_room.name.clone(),
             function,
-            custom_temperature: None,
+            custom_temperature: match thermal_room.room_type {
+                ThermalRoomType::Heated => thermal_room.design_temperature_c,
+                _ => None,
+            },
             floor_area,
             height,
             constructions: elements,
@@ -1129,6 +1346,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: thermal_room.room_type == ThermalRoomType::Unheated,
         });
     }
 
@@ -1141,10 +1359,20 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     // catalog entry.
     let construction_catalog = build_construction_catalog(&raw_surfaces, &mut isso_rooms);
 
-    // Calculate total floor area from heated rooms.
+    if !rooms_without_function.is_empty() {
+        warnings.push(format!(
+            "{} verwarmde ruimte(n) zonder herkende ruimtefunctie: woonkamer ({:.0} °C) aangenomen — {}",
+            rooms_without_function.len(),
+            RoomFunction::LivingRoom.design_temperature(),
+            rooms_without_function.join(", ")
+        ));
+    }
+
+    // Vloeroppervlak van de verwarmde ruimten. Op ruimtetype, niet op functie:
+    // een verwarmde berging of meterkast is ook `Storage` en telt gewoon mee.
     let total_floor_area: f64 = isso_rooms
         .iter()
-        .filter(|r| r.function != RoomFunction::Storage)
+        .filter(|r| !r.unheated)
         .map(|r| r.floor_area)
         .sum();
 
@@ -1202,11 +1430,13 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             dwelling_class: None,
             construction_variant: None,
             construction_year: None,
-            aggregation_method: Default::default(),
+            // Een import is een nieuw project: formule 3.10, met Φ_T,iae.
+            aggregation_method: crate::model::enums::AggregationMethod::NormStrict,
             heating_control_type: Default::default(),
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         },
         climate: DesignConditions::default(),
         ventilation: VentilationConfig {
@@ -1229,6 +1459,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
         true_north_deg,
         construction_geometries,
         opening_geometries,
+        element_sources,
     }
 }
 
@@ -1270,6 +1501,7 @@ fn build_construction_catalog(
         surface_count: usize,
         initial_description: String,
         total_thickness_mm: f64,
+        design_u_values: Vec<DesignUValue>,
     }
 
     let mut pending: Vec<Pending> = Vec::with_capacity(order.len());
@@ -1303,6 +1535,21 @@ fn build_construction_catalog(
             }
         }
 
+        let mut design_u_values: Vec<DesignUValue> = Vec::new();
+        for (u, source) in indices.iter().filter_map(|&i| raw_surfaces[i].design_u.as_ref()) {
+            match design_u_values
+                .iter_mut()
+                .find(|d| d.u_value == *u && d.source == *source)
+            {
+                Some(d) => d.surface_count += 1,
+                None => design_u_values.push(DesignUValue {
+                    u_value: *u,
+                    source: source.clone(),
+                    surface_count: 1,
+                }),
+            }
+        }
+
         let initial_description =
             build_sfb_name(first.boundary_type, first.orientation, &first.layers);
         let thickness = total_thickness_mm(&first.layers);
@@ -1316,6 +1563,7 @@ fn build_construction_catalog(
             surface_count: indices.len(),
             initial_description,
             total_thickness_mm: thickness,
+            design_u_values,
         });
     }
 
@@ -1401,6 +1649,7 @@ fn build_construction_catalog(
             used_for: p.used_for,
             total_area_m2: p.total_area_m2,
             surface_count: p.surface_count,
+            design_u_values: p.design_u_values,
         });
     }
 
@@ -1510,6 +1759,8 @@ mod tests {
             ground_elements[0].ground_params.is_some(),
             "Ground element must have ground_params"
         );
+        // Formule 2.29 telt ΔU_TB mee bij U_k.
+        assert!(ground_elements[0].use_forfaitaire_thermal_bridge);
 
         // room-2's constructions: constr-3 and constr-4, both to room-outside → Exterior
         let room_2 = result
@@ -1688,6 +1939,8 @@ mod tests {
                 height_m: Some(2.6),
                 volume_m3: None,
                 boundary_polygon: None,
+                function: None,
+                design_temperature_c: None,
             },
             ThermalRoom {
                 id: "oc-b".to_string(),
@@ -1699,6 +1952,8 @@ mod tests {
                 height_m: Some(2.6),
                 volume_m3: None,
                 boundary_polygon: None,
+                function: None,
+                design_temperature_c: None,
             },
             ThermalRoom {
                 id: "oc-out".to_string(),
@@ -1710,6 +1965,8 @@ mod tests {
                 height_m: None,
                 volume_m3: None,
                 boundary_polygon: None,
+                function: None,
+                design_temperature_c: None,
             },
         ];
 
@@ -1851,6 +2108,8 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -1862,6 +2121,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -1877,8 +2138,7 @@ mod tests {
                     revit_type_name: Some("Wand met pui".to_string()),
                     layers: vec![],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 // Normal construction with area.
                 ThermalConstruction {
                     id: "c-normal".to_string(),
@@ -1891,8 +2151,7 @@ mod tests {
                     revit_type_name: Some("Spouwmuur".to_string()),
                     layers: vec![],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
             ],
             openings: vec![
                 // Opening consumes all area of c-zero.
@@ -1906,8 +2165,7 @@ mod tests {
                     u_value: Some(1.6),
                     revit_element_id: None,
                     revit_type_name: Some("Pui".to_string()),
-                                    vertices: None,
-},
+                                    vertices: None, ifc_global_id: None, },
             ],
             open_connections: vec![],
                     true_north_deg: None,
@@ -1916,8 +2174,7 @@ mod tests {
         let result = map_thermal_import(input);
         let room = &result.project.rooms[0];
 
-        // The zero-area construction should be filtered out.
-        // Only the normal construction (masonry) + the opening (non-masonry) should remain.
+        // Volledig beglaasde wand: het wandvlak van 0 m² vervalt, het raam blijft.
         let masonry: Vec<&ConstructionElement> = room
             .constructions
             .iter()
@@ -1926,15 +2183,16 @@ mod tests {
         assert_eq!(masonry.len(), 1, "Should have 1 masonry element (the normal wall)");
         assert!((masonry[0].area - 8.0).abs() < 0.01, "Normal wall should have 8.0 m²");
 
-        // Should have a warning about the zero-area construction.
-        let zero_warnings: Vec<&String> = result
-            .warnings
+        let opening_area: f64 = room
+            .constructions
             .iter()
-            .filter(|w| w.contains("c-zero") && w.contains("0 m²"))
-            .collect();
+            .filter(|c| c.material_type == MaterialType::NonMasonry)
+            .map(|c| c.area)
+            .sum();
+        assert!((opening_area - 2.0).abs() < 1e-9, "raam: {opening_area} m²");
         assert!(
-            !zero_warnings.is_empty(),
-            "Should warn about zero area construction. Warnings: {:?}",
+            !result.warnings.iter().any(|w| w.contains("overgeslagen")),
+            "{:?}",
             result.warnings
         );
     }
@@ -1959,6 +2217,8 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -1970,6 +2230,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -2013,8 +2275,7 @@ mod tests {
                         },
                     ],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 ThermalConstruction {
                     id: "c2".to_string(),
                     room_a: "r1".to_string(),
@@ -2055,8 +2316,7 @@ mod tests {
                         },
                     ],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 ThermalConstruction {
                     id: "c3".to_string(),
                     room_a: "r1".to_string(),
@@ -2097,8 +2357,7 @@ mod tests {
                         },
                     ],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
             ],
             openings: vec![],
             open_connections: vec![],
@@ -2240,6 +2499,8 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-out".to_string(),
@@ -2251,6 +2512,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
                 ThermalRoom {
                     id: "r-unheated".to_string(),
@@ -2262,6 +2525,8 @@ mod tests {
                     height_m: Some(2.6),
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -2283,8 +2548,7 @@ mod tests {
                         lambda: Some(1.0),
                     }],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 ThermalConstruction {
                     id: "c2".to_string(),
                     room_a: "r1".to_string(),
@@ -2302,8 +2566,7 @@ mod tests {
                         lambda: Some(1.0),
                     }],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
                 // Different layer fingerprint (different material), same boundary_type → should NOT group.
                 ThermalConstruction {
                     id: "c3".to_string(),
@@ -2322,8 +2585,7 @@ mod tests {
                         lambda: Some(0.25),
                     }],
                                     vertices: None,
-                    pair_id: None,
-},
+                    pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, },
             ],
             openings: vec![],
             open_connections: vec![],
@@ -2377,6 +2639,8 @@ mod tests {
             height_m: Some(2.6),
             volume_m3: None,
             boundary_polygon: None,
+            function: None,
+            design_temperature_c: None,
         }];
         rooms.extend(peer_rooms);
         ThermalImport {
@@ -2404,6 +2668,8 @@ mod tests {
             height_m: Some(2.6),
             volume_m3: None,
             boundary_polygon: None,
+            function: None,
+            design_temperature_c: None,
         }
     }
 
@@ -2425,8 +2691,7 @@ mod tests {
             revit_type_name: Some(revit_type.to_string()),
             layers: vec![],
                     vertices: None,
-            pair_id: None,
-}
+            pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, }
     }
 
     #[test]
@@ -2694,6 +2959,8 @@ mod tests {
             height_m: Some(2.6),
             volume_m3: None,
             boundary_polygon: None,
+            function: None,
+            design_temperature_c: None,
         }
     }
 
@@ -2716,8 +2983,7 @@ mod tests {
             revit_type_name: None,
             layers,
                     vertices: None,
-            pair_id: None,
-}
+            pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, }
     }
 
     #[test]
@@ -2760,6 +3026,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -2870,6 +3138,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3008,6 +3278,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3076,6 +3348,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3145,6 +3419,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3201,6 +3477,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![
@@ -3255,6 +3533,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![wall_with_layers("c1", "r1", "r-out", 10.0, layers)],
@@ -3268,8 +3548,7 @@ mod tests {
                 u_value: Some(1.4),
                 revit_element_id: None,
                 revit_type_name: Some("Raam standaard".to_string()),
-                            vertices: None,
-}],
+                            vertices: None, ifc_global_id: None, }],
             open_connections: vec![],
                     true_north_deg: None,
 };
@@ -3679,6 +3958,8 @@ mod tests {
                     height_m: None,
                     volume_m3: None,
                     boundary_polygon: None,
+                    function: None,
+                    design_temperature_c: None,
                 },
             ],
             constructions: vec![ThermalConstruction {
@@ -3698,8 +3979,7 @@ mod tests {
                     lambda: Some(2.5),
                 }],
                             vertices: None,
-                pair_id: None,
-}],
+                pair_id: None, ifc_global_id: None, design_u_value: None, design_u_source: None, }],
             openings: vec![],
             open_connections: vec![],
                     true_north_deg: None,

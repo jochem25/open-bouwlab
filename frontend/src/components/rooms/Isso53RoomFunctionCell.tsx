@@ -19,6 +19,7 @@ import type {
   Isso53RuimteType,
 } from "../../types/projectV2";
 import { EditableSelect } from "./EditableSelect";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 const GEBRUIKS_FUNCTIES: Isso53GebruiksFunctie[] = [
   "kantoor",
@@ -125,14 +126,12 @@ export function Isso53RoomFunctionCell({ roomId }: Isso53RoomFunctionCellProps) 
       />
       <label className="flex items-center gap-1 text-xs text-on-surface-variant">
         <span className="shrink-0">{t("isso53.room.personenLabel")}</span>
-        <input
-          type="number"
-          min={0}
-          step={1}
+        <NumberInputBare
+          live
           value={personen ?? ""}
           placeholder={t("isso53.room.personenPlaceholder")}
-          onChange={(e) => {
-            const raw = e.target.value;
+          onCommit={(text) => {
+            const raw = text;
             updateIsso53Room(roomId, {
               personen: raw === "" ? null : Number(raw),
             });
@@ -175,15 +174,12 @@ export function Isso53RoomFunctionCell({ roomId }: Isso53RoomFunctionCellProps) 
           <span className="shrink-0">
             {t("isso53.room.unheatedFactorLabel")}
           </span>
-          <input
-            type="number"
-            min={0}
-            max={1}
-            step={0.01}
+          <NumberInputBare
+            live
             value={unheatedFactor ?? ""}
             placeholder={t("isso53.room.unheatedFactorPlaceholder")}
-            onChange={(e) => {
-              const raw = e.target.value;
+            onCommit={(text) => {
+              const raw = text;
               updateIsso53Room(roomId, {
                 unheatedFactor: raw === "" ? undefined : Number(raw),
               });

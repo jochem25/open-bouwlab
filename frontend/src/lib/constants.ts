@@ -62,11 +62,23 @@ export const VENTILATION_SYSTEM_LABELS: Record<string, string> = {
   system_e: "Systeem E (combinatie)",
 };
 
-/** Security class labels. */
+/**
+ * Aangrenzende panden: c_z volgens ISSO 51:2023 par. 2.8. Klasse a en b (editie
+ * 2017) rekenen gelijk; a blijft alleen bestaan voor eerder opgeslagen projecten.
+ */
 export const SECURITY_CLASS_LABELS: Record<string, string> = {
-  a: "Klasse A (c_z = 0)",
-  b: "Klasse B (c_z = 0,5)",
-  c: "Klasse C (c_z = 1,0)",
+  a: "Woningen (tabel 2.16)",
+  b: "Woningen (tabel 2.16)",
+  c: "Niet-woningen (c_z = 1)",
+};
+
+/** Forfaitaire koudebrugtoeslag, ISSO 51:2023 tabel 2.2 [W/(m²·K)]. */
+export const THERMAL_BRIDGE_LABELS: Record<string, string> = {
+  other: "Overige situaties (0,10)",
+  new_building: "Nieuw gebouw (0,05)",
+  new_with_provisions: "Nieuw, met speciale voorzieningen (0,02)",
+  internal_insulation: "Binnenisolatie, doorbroken door vloeren (0,15)",
+  included_in_u: "Al verrekend in de U-waarde (0)",
 };
 
 /** Boundary type labels (NL). */
@@ -102,19 +114,19 @@ export const VERTICAL_POSITION_LABELS: Record<string, string> = {
   ceiling: "Plafond",
 };
 
-/** Frost protection type labels (NL). ISSO 51 Tabel 2.14 (erratum). */
+/** Vorstbeveiliging van de WTW (NL). De toevoertemperatuur volgt uit `wtwSupplyTemperature`. */
 export const FROST_PROTECTION_LABELS: Record<string, string> = {
-  unknown: "Onbekend (θ_t = 10°C)",
-  central_reduced_speed: "Centraal — toerenverlaging (θ_t = 10°C)",
-  central_enthalpy: "Centraal — enthalpiewisselaar (θ_t = 12°C)",
-  central_preheating: "Centraal — voorverwarming (θ_t = 16°C)",
-  decentral_reduced_speed: "Decentraal — toerenverlaging (θ_t = 10°C)",
-  decentral_enthalpy: "Decentraal — enthalpiewisselaar (θ_t = 12°C)",
-  decentral_preheating: "Decentraal — voorverwarming (θ_t = 14°C)",
-  electric_preheating: "Elektrisch voorverwarmen (θ_t = 5°C)",
+  unknown: "Onbekend",
+  central_reduced_speed: "Centraal — toerenverlaging",
+  central_enthalpy: "Centraal — enthalpiewisselaar",
+  central_preheating: "Centraal — voorverwarming",
+  decentral_reduced_speed: "Decentraal — toerenverlaging",
+  decentral_enthalpy: "Decentraal — enthalpiewisselaar",
+  decentral_preheating: "Decentraal — voorverwarming",
+  electric_preheating: "Elektrisch voorverwarmen",
 };
 
-/** Supply temperatures per frost protection type (°C). ISSO 51 Tabel 2.14 (erratum). */
+/** Toevoertemperatuur (°C) als het WTW-rendement niet bekend is. ISSO 51 Tabel 2.14 (erratum). */
 export const FROST_PROTECTION_SUPPLY_TEMP: Record<string, number> = {
   unknown: 10,
   central_reduced_speed: 10,
@@ -127,16 +139,16 @@ export const FROST_PROTECTION_SUPPLY_TEMP: Record<string, number> = {
 };
 
 /**
- * Aggregatiemethode-labels (NL). Default `vabi_compat` matcht Vabi-software
- * output (markt-conventie). `norm_strict` volgt ISSO 51:2023 §3.5.1 letterlijk
- * en levert ~17% hoger aansluitvermogen.
+ * Aggregatiemethode-labels (NL). `norm_strict` telt het verlies via
+ * onverwarmde ruimten mee (ISSO 51:2023 formule 3.10) en is de standaard voor
+ * nieuwe projecten; `vabi_compat` laat het weg, zoals Vabi.
  */
 export const AGGREGATION_METHOD_LABELS: Record<string, string> = {
-  vabi_compat: "Vabi-conform (markt-default)",
-  norm_strict: "Norm-strict (ISSO 51:2023 §3.5.1 letterlijk)",
+  norm_strict: "Volgens ISSO 51 (formule 3.10)",
+  vabi_compat: "Vabi-conform",
 };
 
-/** Default aggregatiemethode — gelijk aan Rust core `serde(default)`. */
+/** Waarde bij een bestaand project zonder keuze, gelijk aan Rust `serde(default)`. */
 export const DEFAULT_AGGREGATION_METHOD = "vabi_compat" as const;
 
 /**

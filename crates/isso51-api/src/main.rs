@@ -13,6 +13,7 @@ mod error;
 mod handlers;
 mod organisatie;
 mod ratelimit;
+mod schema_check;
 mod state;
 
 use std::path::Path;

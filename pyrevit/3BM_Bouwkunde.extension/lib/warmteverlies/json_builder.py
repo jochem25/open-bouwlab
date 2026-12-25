@@ -4,8 +4,9 @@
 Output conform schemas/v1/project.schema.json, direct bruikbaar
 door de isso51-core engine en de web-app.
 """
-import json
 import datetime
+import io
+import json
 
 from warmteverlies.constants import (
     DEFAULT_THETA_E,
@@ -16,6 +17,7 @@ from warmteverlies.constants import (
     DEFAULT_GROUND_WATER_FACTOR,
     DEFAULT_FG2,
 )
+from warmteverlies.opening_extractor import default_opening_u
 from warmteverlies.room_function_mapper import get_design_temperature
 
 
@@ -45,21 +47,28 @@ def build_project_json(config, rooms_with_boundaries):
 
 
 def export_to_file(project_json, file_path):
-    """Exporteer project JSON naar bestand."""
-    with open(file_path, "w") as f:
-        json.dump(project_json, f, indent=2, ensure_ascii=False)
+    """Exporteer project JSON naar bestand.
+
+    IronPython 2.7: open() schrijft accenten niet als UTF-8 en
+    ensure_ascii=True loopt erop vast; io.open met encoding werkt wel.
+    """
+    text = json.dumps(project_json, indent=2, ensure_ascii=False)
+    with io.open(file_path, "w", encoding="utf-8") as f:
+        f.write(text)
     return file_path
 
 
 def _build_info(config):
     """Bouw het info blok."""
     today = datetime.date.today().isoformat()
+    notes = ["Geexporteerd uit Revit via 3BM pyRevit warmteverlies plugin"]
+    notes.extend(config.get("export_warnings", []))
     return {
         "name": config.get("project_name", "Revit Export"),
         "project_number": config.get("project_number", ""),
         "date": today,
         "engineer": "pyRevit ISSO 51 Export",
-        "notes": "Geexporteerd uit Revit via 3BM pyRevit warmteverlies plugin",
+        "notes": "\n".join(notes),
     }
 
 
@@ -77,6 +86,8 @@ def _build_building(config):
         "infiltration_method": config.get(
             "infiltration_method", "per_floor_area"
         ),
+        # Verlies via onverwarmde ruimten telt mee (ISSO 51 formule 3.10).
+        "aggregation_method": "norm_strict",
     }
 
 
@@ -104,11 +115,12 @@ def _build_ventilation(config):
             "heat_recovery_efficiency", 0.80
         )
         vent["frost_protection"] = config.get(
-            "frost_protection", "central_preheating"
+            "frost_protection", "unknown"
         )
-        vent["supply_temperature"] = config.get(
-            "supply_temperature", 17.5
-        )
+        # Alleen een opgegeven waarde: anders volgt de toevoertemperatuur uit
+        # rendement en vorstbeveiliging (ISSO 51 bijlage C).
+        if config.get("supply_temperature") is not None:
+            vent["supply_temperature"] = config["supply_temperature"]
 
     return vent
 
@@ -141,117 +153,73 @@ def _build_room(room_data, config):
     elif function == "custom":
         room["custom_temperature"] = design_temp
 
-    boundaries = room_data.get("boundaries", [])
     openings = room_data.get("openings", {})
+    groups = _group_boundaries(room_data.get("boundaries", []))
+    openings_per_group = _assign_openings(groups, openings)
+    used_ids = {}
 
-    # Groepeer boundaries per type+positie
-    grouped = _group_boundaries(boundaries)
-
-    for key, group in grouped.items():
-        boundary_type, position_type = key
+    for group, wall_openings in zip(groups, openings_per_group):
+        first = group[0]
+        boundary_type = first.get("boundary_type", "exterior")
+        position_type = first.get("position_type", "wall")
         total_area = sum(b["area_m2"] for b in group)
-        u_value = group[0].get("u_value", 0.21)
+        opening_area = sum(o["area_m2"] for o in wall_openings)
+        net_area = max(0.0, total_area - opening_area)
 
-        # Openings aftrekken van wanden
-        wall_openings = []
-        if position_type == "wall":
-            for b in group:
-                host_id = b.get("host_element_id")
-                if host_id and host_id in openings:
-                    wall_openings.extend(openings[host_id])
+        # Een wand die helemaal uit openingen bestaat, levert alleen openingen
+        if net_area >= 0.01:
+            room["constructions"].append(_build_construction(
+                c_id=_unique_id(
+                    room_id,
+                    _make_suffix(boundary_type, position_type, group),
+                    used_ids,
+                ),
+                area=net_area,
+                u_value=_weighted_u(group),
+                group=group,
+            ))
 
-        total_opening_area = sum(o["area_m2"] for o in wall_openings)
-        net_area = max(0.0, total_area - total_opening_area)
-
-        # Skip wanden met 0 m2 netto (volledig bedekt door openings)
-        if net_area < 0.01 and position_type == "wall":
-            # Openings nog wel toevoegen als aparte constructies
-            if wall_openings:
-                opening_groups = _group_openings(wall_openings)
-                for o_key, o_group in opening_groups.items():
-                    o_cat, o_u = o_key
-                    o_area = sum(o["area_m2"] for o in o_group)
-                    o_suffix = "ext-{0}".format(o_cat)
-                    o_id = "{0}-{1}".format(room_id, o_suffix)
-
-                    o_construction = {
-                        "id": o_id,
-                        "description": _opening_description(o_cat, o_group),
-                        "area": round(o_area, 2),
-                        "u_value": o_u,
-                        "boundary_type": boundary_type,
-                        "material_type": "non_masonry",
-                        "vertical_position": "wall",
-                        "use_forfaitaire_thermal_bridge": True,
-                        "has_embedded_heating": False,
-                    }
-                    room["constructions"].append(o_construction)
-            continue
-
-        suffix = _make_suffix(boundary_type, position_type, group)
-        c_id = "{0}-{1}".format(room_id, suffix)
-
-        construction = _build_construction(
-            c_id=c_id,
-            description=_make_description(boundary_type, position_type, group),
-            area=net_area,
-            u_value=u_value,
-            boundary_type=boundary_type,
-            position_type=position_type,
-            group=group,
-        )
-        room["constructions"].append(construction)
-
-        # Openings als aparte ConstructionElements
-        if wall_openings:
-            opening_groups = _group_openings(wall_openings)
-            for o_key, o_group in opening_groups.items():
-                o_cat, o_u = o_key
-                o_area = sum(o["area_m2"] for o in o_group)
-                o_suffix = "ext-{0}".format(o_cat)
-                o_id = "{0}-{1}".format(room_id, o_suffix)
-
-                o_construction = {
-                    "id": o_id,
-                    "description": _opening_description(o_cat, o_group),
-                    "area": round(o_area, 2),
-                    "u_value": o_u,
-                    "boundary_type": boundary_type,
-                    "material_type": "non_masonry",
-                    "vertical_position": "wall",
-                    "use_forfaitaire_thermal_bridge": True,
-                    "has_embedded_heating": False,
-                }
-                room["constructions"].append(o_construction)
+        for o_key, o_group in _group_openings(wall_openings, boundary_type):
+            category, u_value = o_key
+            element = {
+                "id": _unique_id(
+                    room_id,
+                    "{0}-{1}".format(_type_prefix(boundary_type), category),
+                    used_ids,
+                ),
+                "description": _opening_description(category, o_group),
+                "area": round(sum(o["area_m2"] for o in o_group), 2),
+                "u_value": u_value,
+                "boundary_type": boundary_type,
+                "material_type": "non_masonry",
+                "vertical_position": "wall",
+                "use_forfaitaire_thermal_bridge": True,
+                "has_embedded_heating": False,
+            }
+            _add_neighbour(element, group)
+            room["constructions"].append(element)
 
     return room
 
 
-def _build_construction(
-    c_id, description, area, u_value, boundary_type, position_type, group
-):
+def _build_construction(c_id, area, u_value, group):
     """Bouw een enkel ConstructionElement."""
+    first = group[0]
+    boundary_type = first.get("boundary_type", "exterior")
+    position_type = first.get("position_type", "wall")
+    is_glazing = bool(first.get("is_glazing"))
     construction = {
         "id": c_id,
-        "description": description,
+        "description": _make_description(boundary_type, position_type, group),
         "area": round(area, 2),
         "u_value": round(u_value, 3),
         "boundary_type": boundary_type,
-        "material_type": "masonry",
+        "material_type": "non_masonry" if is_glazing else "masonry",
         "vertical_position": position_type,
         "use_forfaitaire_thermal_bridge": True,
         "has_embedded_heating": False,
     }
-
-    if boundary_type == "adjacent_room":
-        adj_temp = group[0].get("adjacent_temperature")
-        if adj_temp is not None:
-            construction["adjacent_temperature"] = adj_temp
-
-    if boundary_type == "unheated_space":
-        tf = group[0].get("temperature_factor")
-        if tf is not None:
-            construction["temperature_factor"] = round(tf, 4)
+    _add_neighbour(construction, group)
 
     if boundary_type == "ground":
         construction["u_value"] = 0.0
@@ -266,56 +234,138 @@ def _build_construction(
     return construction
 
 
-def _group_boundaries(boundaries):
-    """Groepeer boundaries per (boundary_type, position_type)."""
-    groups = {}
-    for b in boundaries:
-        bt = b.get("boundary_type", "exterior")
-        pt = b.get("position_type", "wall")
-        adj_temp = b.get("adjacent_temperature")
-        key = (bt, pt, adj_temp)
+def _add_neighbour(construction, group):
+    """Koppel de buurruimte of de factor voor een onverwarmde ruimte."""
+    first = group[0]
+    if construction["boundary_type"] == "adjacent_room":
+        neighbour = first.get("adjacent_room_data") or {}
+        # De rekenkern haalt de temperatuur zelf bij de buurruimte op.
+        if neighbour.get("id"):
+            construction["adjacent_room_id"] = neighbour["id"]
+        elif first.get("adjacent_temperature") is not None:
+            construction["adjacent_temperature"] = first["adjacent_temperature"]
 
+    if construction["boundary_type"] == "unheated_space":
+        factor = first.get("temperature_factor")
+        if factor is not None:
+            construction["temperature_factor"] = round(factor, 4)
+
+
+def _group_boundaries(boundaries):
+    """Groepeer vlakken die een gelijke constructie vormen.
+
+    Sleutel: grenstype, positie, buurruimte, U-waarde en glas. De U-waarde
+    hoort erbij: anders krijgt een wand met een andere opbouw de U van de
+    eerste wand in de ruimte.
+
+    Returns:
+        list[list[dict]] in volgorde van voorkomen
+    """
+    groups = {}
+    order = []
+    for b in boundaries:
+        neighbour = b.get("adjacent_room_data") or {}
+        key = (
+            b.get("boundary_type", "exterior"),
+            b.get("position_type", "wall"),
+            neighbour.get("element_id"),
+            b.get("adjacent_temperature"),
+            round(b["u_value"], 2),
+            bool(b.get("is_glazing")),
+        )
         if key not in groups:
             groups[key] = []
+            order.append(key)
         groups[key].append(b)
+    return [groups[key] for key in order]
 
-    result = {}
-    for key, group in groups.items():
-        bt, pt, adj_temp = key
-        simple_key = (bt, pt)
-        if simple_key in result:
-            if adj_temp is not None:
-                diff_key = (bt + "-{0}".format(int(adj_temp)), pt)
-            else:
-                diff_key = (bt + "-extra", pt)
-            result[diff_key] = group
-        else:
-            result[simple_key] = group
 
+def _weighted_u(group):
+    """Naar oppervlakte gewogen U, zodat U x A van de groep exact blijft."""
+    total = sum(b["area_m2"] for b in group)
+    if total <= 0:
+        return group[0]["u_value"]
+    return sum(b["area_m2"] * b["u_value"] for b in group) / total
+
+
+def _assign_openings(groups, openings):
+    """Ken elke opening aan precies een groep toe.
+
+    Een wand kan in een ruimte uit meer vlakken bestaan. De opening gaat naar
+    de groep met dezelfde buurruimte, anders naar de eerste groep met die wand.
+
+    Returns:
+        list[list[dict]] parallel aan groups
+    """
+    result = [[] for _ in groups]
+    for host_id, host_openings in openings.items():
+        candidates = [
+            i for i, group in enumerate(groups)
+            if any(
+                b.get("host_element_id") == host_id
+                and b.get("position_type", "wall") == "wall"
+                for b in group
+            )
+        ]
+        if not candidates:
+            continue
+        seen = set()
+        for opening in host_openings:
+            if opening.get("element_id") in seen:
+                continue
+            seen.add(opening.get("element_id"))
+            target = candidates[0]
+            other = opening.get("other_room_id")
+            for i in candidates:
+                neighbour = groups[i][0].get("adjacent_room_data") or {}
+                if other is not None and neighbour.get("element_id") == other:
+                    target = i
+                    break
+            result[target].append(opening)
     return result
 
 
-def _group_openings(openings):
-    """Groepeer openings per (category, u_value)."""
+def _unique_id(room_id, suffix, used_ids):
+    """Id per ruimte; een tweede met dezelfde naam krijgt een volgnummer."""
+    count = used_ids.get(suffix, 0) + 1
+    used_ids[suffix] = count
+    if count == 1:
+        return "{0}-{1}".format(room_id, suffix)
+    return "{0}-{1}-{2}".format(room_id, suffix, count)
+
+
+def _group_openings(openings, boundary_type):
+    """Groepeer openings per (category, u_value), in volgorde van voorkomen."""
     groups = {}
+    order = []
     for o in openings:
-        key = (o["category"], round(o["u_value"], 2))
+        u_value = o.get("u_value")
+        if u_value is None:
+            u_value = default_opening_u(o["category"], boundary_type)
+        key = (o["category"], round(u_value, 2))
         if key not in groups:
             groups[key] = []
+            order.append(key)
         groups[key].append(o)
-    return groups
+    return [(key, groups[key]) for key in order]
 
 
-def _make_suffix(boundary_type, position_type, group):
-    """Maak ID-suffix voor een construction element."""
-    type_map = {
+def _type_prefix(boundary_type):
+    """Voorvoegsel van een id per grenstype."""
+    return {
         "exterior": "ext",
         "adjacent_room": "adj",
         "unheated_space": "uh",
         "ground": "ground",
         "adjacent_building": "adj-bldg",
-    }
-    bt_prefix = type_map.get(boundary_type, "ext")
+    }.get(boundary_type, "ext")
+
+
+def _make_suffix(boundary_type, position_type, group):
+    """Maak ID-suffix voor een construction element."""
+    bt_prefix = _type_prefix(boundary_type)
+    if group[0].get("is_glazing"):
+        return "{0}-curtain".format(bt_prefix)
 
     pos_map = {
         "wall": "wall",
@@ -323,10 +373,6 @@ def _make_suffix(boundary_type, position_type, group):
         "ceiling": "roof" if boundary_type == "exterior" else "ceil",
     }
     pos_suffix = pos_map.get(position_type, "wall")
-
-    adj_temp = group[0].get("adjacent_temperature")
-    if boundary_type == "adjacent_room" and adj_temp is not None:
-        return "{0}-{1}-{2}".format(bt_prefix, int(adj_temp), pos_suffix)
 
     return "{0}-{1}".format(bt_prefix, pos_suffix)
 
@@ -349,13 +395,17 @@ def _make_description(boundary_type, position_type, group):
     bt_name = type_names.get(boundary_type, boundary_type)
     pos_name = pos_names.get(position_type, position_type)
 
-    adj_temp = group[0].get("adjacent_temperature")
-    if boundary_type == "adjacent_room" and adj_temp is not None:
-        return "{0}{1} naar {2} graden C ruimte".format(
-            bt_name, pos_name, int(adj_temp)
-        )
+    if group[0].get("is_glazing"):
+        pos_name = "vliesgevel"
+    text = u"{0} {1}".format(bt_name, pos_name)
 
-    return "{0}{1}".format(bt_name, pos_name)
+    neighbour = group[0].get("adjacent_room_data") or {}
+    if neighbour.get("name"):
+        text = u"{0} naar {1}".format(text, neighbour["name"])
+    if (boundary_type == "unheated_space"
+            and group[0].get("temperature_factor") is None):
+        text = u"{0} (temperatuurfactor invullen)".format(text)
+    return text
 
 
 def _opening_description(category, openings):
