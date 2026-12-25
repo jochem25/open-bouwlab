@@ -38,13 +38,20 @@ describe("2D-detail", () => {
     expect(sleutels(en.detail2d)).toEqual(sleutels(nl.detail2d));
   });
 
-  it("Help noemt methode, status en beide testgevallen, zonder normclaim", () => {
+  it("Help noemt methode, status en alle testgevallen met soort en samenvatting, zonder normclaim", () => {
     const html = renderToString(<HelpVerificatie2d />) + renderToString(<HelpFormules />);
     expect(html).toContain("niet normatief gevalideerd");
     expect(html).toContain("eindige volumes");
-    for (const g of GEVALLEN_2D) expect(html).toContain(g.verwacht.titel);
+    for (const g of GEVALLEN_2D) {
+      expect(html).toContain(g.verwacht.titel);
+      expect(html).toContain(`tests/verification/${g.id}/`);
+    }
+    expect(GEVALLEN_2D.length).toBe(4);
+    expect(html).toContain("4 gevallen (3 referentie, 1 regressie)");
+    expect(html).toContain("regressie, geen validatie");
     expect(html).toContain("Test d: dagkant");
-    expect(html).toContain("thermal2d_dagkant-h001/bron.md");
+    expect(html).toContain("Test e: Febelcem");
+    expect(html).toContain("Licentie:");
     expect(html).not.toMatch(/conform (NEN-EN-)?ISO 10211/i);
   });
 });

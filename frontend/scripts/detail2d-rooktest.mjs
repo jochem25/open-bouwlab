@@ -117,12 +117,20 @@ await foto("2-zelf-getekend");
 await page.reload();
 controleer((await waarde("b [mm]", 1)) === "50", "detail blijft bewaard na herladen");
 await knop("Voorbeeld: hoek").click();
+await knop("Voorbeeld: dagkant").click();
+await reken();
+const dagkant = await resultaat();
+controleer(/ψ\s+0\.064 W/.test(dagkant), "voorbeeld dagkant: psi 0,064");
+controleer(/fRsi\s+0\.698/.test(dagkant), "voorbeeld dagkant: fRsi 0,698");
+await knop("Voorbeeld: hoek").click();
 
 await page.goto(`${BASIS}/help`);
 await knop("Verificatie").click();
 const help = page.getByTestId("help-verificatie-2d");
-await help.getByText("geslaagd", { exact: true }).nth(1).waitFor();
-controleer((await help.getByText("NIET geslaagd").count()) === 0, "Help: beide gevallen live geslaagd");
+await help.getByTestId("verificatie-2d-samenvatting").filter({ hasText: /\d+ geslaagd/ }).waitFor();
+const samenvatting = await help.getByTestId("verificatie-2d-samenvatting").innerText();
+controleer(/4 gevallen \(3 referentie, 1 regressie\), 4 geslaagd/.test(samenvatting), `Help: ${samenvatting}`);
+controleer((await help.getByText("NIET geslaagd").count()) === 0, "Help: alle gevallen live geslaagd");
 await help.scrollIntoViewIfNeeded();
 await help.screenshot({ path: path.join(UIT, "3-help.png") });
 

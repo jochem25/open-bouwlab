@@ -1,0 +1,24 @@
+{
+  "schema": "thermal2d-expected/2",
+  "soort": "regressie",
+  "titel": "Test d: dagkant (horizontale kozijnaansluiting) uit een detailboek, regressie",
+  "bron": "eigen rekenkern c713455 (25-12-2026); geen externe referentiewaarde, detail H001 van project 2459 handmatig overgenomen (maten op schaal, kozijn en glas als blok met equivalente lambda)",
+  "urls": [],
+  "temperaturen": {
+    "wand_ver_binnen": 19.465,
+    "hoek_stuc_dagkant": 19.843,
+    "kozijn_mdf": 14.227
+  },
+  "tolerantie_t": 0.01,
+  "warmtestroom": null,
+  "tolerantie_warmtestroom": null,
+  "lengte_gevel_m": null,
+  "grootheden": [
+    { "id": "l2d", "label": "L2D", "eenheid": "W/(m·K)", "verwacht": 0.7621, "tolerantie": 0.0005 },
+    { "id": "psi", "label": "ψ zijstijl kozijn", "eenheid": "W/(m·K)", "verwacht": 0.0637, "tolerantie": 0.0005 },
+    { "id": "psi", "label": "ψ onder forfaitair (NTA 8800 tabel I.1, pos. 6, kolom B)", "eenheid": "W/(m·K)", "min": 0, "max": 0.19 },
+    { "id": "f_rsi", "label": "fRsi (Rsi 0,13), ter informatie, niet aan het Bbl getoetst", "eenheid": "", "verwacht": 0.698, "tolerantie": 0.001 }
+  ],
+  "controles": { "rand_1d": "binnen wand ver", "tolerantie_u_1d": 0.005, "tolerantie_verdubbeling": 0.02 },
+  "toelichting": "Regressie, geen validatie: de verwachte waarden zijn door deze rekenkern zelf berekend en vastgelegd, zodat een verschuiving zichtbaar wordt. Het koudste punt ligt op de glasrand van het vereenvoudigde paneel (indicatief). fRsi is niet aan Bbl art. 4.119 getoetst: die eis geldt voor constructies met een Rc-eis, niet voor kozijn en glas, en NEN 2778 rekent met een andere Rsi (met Rsi 0,25 komt de dagkanthoek op ongeveer 0,61). Maten, λ-bronnen en aannames in bron.md; in het scherm te laden met \"Voorbeeld: dagkant\"."
+}

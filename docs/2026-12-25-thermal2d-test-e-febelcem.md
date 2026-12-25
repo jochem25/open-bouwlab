@@ -35,3 +35,19 @@ raamvlak in de bronsimulatie (18 mm verklaart alles). De fiche geeft die ligging
 - `crates/thermal2d-core/examples/draai.rs`: rekent een invoer-JSON door naar stdout
   (`cargo run -p thermal2d-core --release --example draai -- input.json`), gebruikt voor de
   variantenstudie.
+
+## Aanvulling 25-12 (wens Jochem 22:52): alle 2D-gevallen live in Help > Verificatie
+
+- `expected.json` schema 2 (`thermal2d-expected/2`): naast meetpunttemperaturen ook grootheden
+  (L2D, Q, ψ, fRsi) met tolerantie of grenzen, `lengte_gevel_m` (L2D en Q herleid naar de
+  gevellengte van de bron), `controles` (1D-rand, verdubbeling), `soort` (referentie of regressie),
+  `licentie` en `toelichting`. Schema 1 blijft geldig voor de twee ISO 10211-gevallen.
+- Eén toetsfunctie voor scherm en tests: `frontend/src/lib/thermal2dVerificatie.ts`
+  (`GEVALLEN_2D`, `toetsGeval`) en `toets_geval_schema2` in `validatie.rs`; beide lezen dezelfde
+  bestanden.
+- Test d is een regressiegeval (bron "eigen rekenkern c713455"), zichtbaar gelabeld
+  "regressie, geen validatie". Test e is een referentiegeval met bron-URL en licentienotitie.
+- Samenvattingsregel boven de sectie: aantal gevallen, geslaagd, rekenkern (bron-hash van de
+  WASM) en app-versie.
+- Rooktest `detail2d-rooktest.mjs`: knop "Voorbeeld: dagkant" en de samenvattingsregel; niet
+  gedraaid in deze sessie (geen playwright-core in de repo).

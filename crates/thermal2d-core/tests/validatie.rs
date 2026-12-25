@@ -324,105 +324,108 @@ fn rand_buiten_de_omtrek_geeft_waarschuwing() {
     assert!((uit.randen[0].lengte - 1000.0).abs() < 1e-6);
 }
 
-/// Test d: horizontale kozijnaansluiting (dagkant) uit een detailboek, zie
-/// `tests/verification/thermal2d_dagkant-h001/bron.md`. Geen externe
-/// referentiewaarde; de controle is 1D (ver van het kozijn moet de wand de
-/// U-waarde van de lagen geven), plausibiliteit van psi tegen de forfaitaire
-/// waarde van NTA 8800 tabel I.1 en roosterconvergentie.
-#[test]
-fn dagkant_h001_1d_controle_psi_en_frsi() {
-    let inv = invoer("dagkant-h001");
+/// Schema 2 van `expected.json`: grootheden (L2D, Q, psi, fRsi) met tolerantie
+/// of grenzen, meetpunttemperaturen, de 1D-controle op een randsegment en de
+/// rasterverdubbeling. Dezelfde regels als `frontend/src/lib/thermal2dVerificatie.ts`,
+/// dat Help > Verificatie en vitest gebruiken.
+fn toets_geval_schema2(geval: &str) -> Uitvoer {
+    let inv = invoer(geval);
     let uit = bereken(&inv).unwrap();
+    let verwacht: Value = serde_json::from_str(&lees(geval, "expected.json")).unwrap();
+    assert_eq!(verwacht["schema"], "thermal2d-expected/2", "{geval}");
     let dt = inv.t_binnen - inv.t_buiten;
-    let u_wand = inv.delen_1d[0].u;
+    let gevel = inv.delen_1d.first();
+    let l2d = match (gevel, verwacht["lengte_gevel_m"].as_f64()) {
+        (Some(g), Some(doel)) => uit.l2d - g.u * (g.lengte / 1000.0 - doel),
+        _ => uit.l2d,
+    };
+    let mut fouten: Vec<String> = Vec::new();
+    println!("{geval} ({}): L2D {l2d:.4} W/(m·K), cellen {}", verwacht["soort"], uit.oplosser.cellen);
 
-    // 1D-controle: warmtestroomdichtheid op de binnenrand ver van het kozijn.
-    let ver = uit.randen.iter().find(|r| r.naam == "binnen wand ver").unwrap();
-    let q_ver = ver.warmtestroom / (ver.lengte / 1000.0);
-    let afwijking_u = (q_ver / dt - u_wand).abs() / u_wand;
-    // Binnenoppervlaktetemperatuur ver van het kozijn tegen de 1D-waarde.
-    let t_1d = inv.t_binnen - dt * u_wand * inv.randen[5].rs.unwrap();
-    let m_ver = uit.meetpunten.iter().find(|m| m.naam == "wand_ver_binnen").unwrap();
+    if let Some(t) = verwacht["temperaturen"].as_object().filter(|t| !t.is_empty()) {
+        let tol = verwacht["tolerantie_t"].as_f64().unwrap();
+        assert_eq!(t.len(), uit.meetpunten.len(), "{geval}: aantal meetpunten");
+        for m in &uit.meetpunten {
+            let r = t[&m.naam].as_f64().unwrap();
+            println!("  {} ({}, {}): {:.3} °C tegen {r}", m.naam, m.x, m.y, m.t);
+            if (m.t - r).abs() > tol {
+                fouten.push(format!("{}: {:.3} tegen {r} (±{tol})", m.naam, m.t));
+            }
+        }
+    }
+    for g in verwacht["grootheden"].as_array().unwrap() {
+        let id = g["id"].as_str().unwrap();
+        let label = g["label"].as_str().unwrap();
+        let w = match id {
+            "l2d" => Some(l2d),
+            "q" => Some(l2d * dt),
+            "psi" => uit.psi,
+            "f_rsi" => uit.f_rsi,
+            _ => panic!("{geval}: onbekende grootheid {id}"),
+        };
+        let Some(w) = w else {
+            fouten.push(format!("{label}: geen waarde"));
+            continue;
+        };
+        println!("  {label}: {w:.4}");
+        if let Some(v) = g["verwacht"].as_f64() {
+            let tol = g["tolerantie"].as_f64().unwrap_or(0.0);
+            if (w - v).abs() > tol {
+                fouten.push(format!("{label}: {w:.4} tegen {v} (±{tol})"));
+            }
+        }
+        if let Some(min) = g["min"].as_f64() {
+            if w <= min {
+                fouten.push(format!("{label}: {w:.4} niet boven {min}"));
+            }
+        }
+        if let Some(max) = g["max"].as_f64() {
+            if w >= max {
+                fouten.push(format!("{label}: {w:.4} niet onder {max}"));
+            }
+        }
+    }
+    let c = &verwacht["controles"];
+    if let Some(naam) = c["rand_1d"].as_str() {
+        let tol = c["tolerantie_u_1d"].as_f64().unwrap_or(0.005);
+        let rand = uit.randen.iter().find(|r| r.naam == naam).unwrap();
+        let g = gevel.expect("1D-controle vraagt delen_1d[0]");
+        let u = rand.warmtestroom / (rand.lengte / 1000.0) / dt;
+        let afwijking = (u - g.u).abs() / g.u;
+        println!("  1D-controle '{naam}': U {u:.5} tegen {:.5} ({:.3} %)", g.u, 100.0 * afwijking);
+        if afwijking >= tol {
+            fouten.push(format!("1D-controle: {:.3} % afwijking", 100.0 * afwijking));
+        }
+    }
+    if let Some(tol) = c["tolerantie_verdubbeling"].as_f64() {
+        let v = uit.verdubbeling.as_ref().expect("controle_verdubbeling aan");
+        let d = v.verschil_psi.unwrap();
+        println!("  verdubbeling: psi {:.4} -> {:.4} ({:+.2} %), cellen {}", uit.psi.unwrap(), v.psi.unwrap(), 100.0 * d, v.cellen);
+        if d.abs() >= tol {
+            fouten.push(format!("verdubbeling: {:.2} % verschil in psi", 100.0 * d));
+        }
+    }
+    assert!(uit.oplosser.balansfout < 1e-6, "{geval}: balansfout {}", uit.oplosser.balansfout);
+    assert!(fouten.is_empty(), "{geval}: {}", fouten.join("; "));
+    uit
+}
 
-    let v = uit.verdubbeling.as_ref().unwrap();
-    println!(
-        "dagkant H001: L2D {:.4} W/(m·K), som U·l {:.4}, psi {:.4} -> {:.4} bij verdubbeling ({:+.2} %), \
-         fRsi {:.3} (Tsi,min {:.2} °C op x {:.0} y {:.0}), U ver {:.5} tegen 1D {:.5} ({:.3} %), \
-         Tsi ver {:.3} tegen 1D {:.3}, cellen {} -> {}",
-        uit.l2d,
-        uit.som_ul,
-        uit.psi.unwrap(),
-        v.psi.unwrap(),
-        100.0 * v.verschil_psi.unwrap(),
-        uit.f_rsi.unwrap(),
-        uit.tsi_min.as_ref().unwrap().t,
-        uit.tsi_min.as_ref().unwrap().x,
-        uit.tsi_min.as_ref().unwrap().y,
-        q_ver / dt,
-        u_wand,
-        100.0 * afwijking_u,
-        m_ver.t,
-        t_1d,
-        uit.oplosser.cellen,
-        v.cellen
-    );
-    for m in &uit.meetpunten {
-        println!("  {} ({}, {}): {:.3} °C", m.naam, m.x, m.y, m.t);
-    }
-    for r in &uit.randen {
-        println!("  rand {:<24} {:>7.1} mm {:>8.4} W/m  T {:.2}..{:.2}", r.naam, r.lengte, r.warmtestroom, r.t_min, r.t_max);
-    }
-    assert!(afwijking_u < 0.005, "U ver van het kozijn wijkt {:.3} % af", 100.0 * afwijking_u);
-    assert!((m_ver.t - t_1d).abs() < 0.02);
-    assert!(uit.oplosser.balansfout < 1e-6, "balansfout {}", uit.oplosser.balansfout);
-    // Plausibel: positief en niet boven de forfaitaire waarde zonder voorwaarden
-    // (NTA 8800 tabel I.1, positie 6, kolom B: 0,19 W/(m·K)).
-    let psi = uit.psi.unwrap();
-    assert!(psi > 0.0 && psi < 0.19, "psi {psi}");
-    assert!(v.verschil_psi.unwrap().abs() < 0.02);
-    // fRsi alleen ter informatie en als regressie: geen toets aan Bbl art. 4.119
-    // (die eis geldt voor constructies met een Rc-eis, niet voor kozijn en glas,
-    // en NEN 2778 rekent met een andere Rsi; die norm staat niet in het corpus).
-    // Het koudste punt ligt hier op de glasrand van het vereenvoudigde paneel.
-    let f = uit.f_rsi.unwrap();
-    assert!((0.65..0.75).contains(&f), "fRsi {f}");
-    let dagkant = uit.meetpunten.iter().find(|m| m.naam == "kozijn_mdf").unwrap();
-    assert!((14.0..14.5).contains(&dagkant.t), "dagkant {}", dagkant.t);
+/// Test d: dagkant (horizontale kozijnaansluiting) uit een detailboek, zie
+/// `tests/verification/thermal2d_dagkant-h001/bron.md`. Regressie, geen
+/// validatie: de verwachte waarden zijn door deze kern zelf berekend (c713455);
+/// daarnaast de 1D-controle ver van het kozijn en psi onder de forfaitaire
+/// waarde van NTA 8800 tabel I.1.
+#[test]
+fn dagkant_h001_regressie_1d_controle_en_forfait() {
+    toets_geval_schema2("dagkant-h001");
 }
 
 /// Test e: Febelcem-fiche S01-08 (zijaansluiting raamkozijn - spouwmuur,
 /// passief) als externe psi-referentie, zie
-/// `tests/verification/thermal2d_febelcem-s01-08/bron.md`. De fiche geeft
-/// Q 28,79 W (20/-10 °C, 1 m gevel + 1 m raam), psi 0,040 en f 0,85; maten,
-/// hulplambda's, Rs en de ligging van het raamvlak zijn aannames, vandaar de
-/// vooraf vastgelegde tolerantie van 0,015 W/(m·K).
+/// `tests/verification/thermal2d_febelcem-s01-08/bron.md`. Tolerantie vooraf
+/// vastgelegd (0,015 W/(m·K)) omdat maten, hulplambda's, Rs en de ligging van
+/// het raamvlak aannames zijn.
 #[test]
-fn febelcem_s01_08_psi_en_frsi_binnen_tolerantie() {
-    let inv = invoer("febelcem-s01-08");
-    let uit = bereken(&inv).unwrap();
-    let dt = inv.t_binnen - inv.t_buiten;
-    let u_wand = inv.delen_1d[0].u;
-    let l_wand = inv.delen_1d[0].lengte / 1000.0;
-
-    let ver = uit.randen.iter().find(|r| r.naam == "binnen wand ver").unwrap();
-    let q_ver = ver.warmtestroom / (ver.lengte / 1000.0);
-    let afwijking_u = (q_ver / dt - u_wand).abs() / u_wand;
-    // Fiche: 1,00 m gevel; het model heeft 1,5 m, het verschil is zuiver 1D.
-    let l2d_1m = uit.l2d - u_wand * (l_wand - 1.0);
-    let psi = uit.psi.unwrap();
-    let f = uit.f_rsi.unwrap();
-    let v = uit.verdubbeling.as_ref().unwrap();
-    println!(
-        "Febelcem S01-08: L2D(1 m + 1 m) {:.4} tegen 0,9597 W/(m·K), Q {:.2} tegen 28,79 W, \
-         psi {:.4} tegen 0,040 (verdubbeld {:.4}), f {:.3} tegen 0,847 (Tsi,min {:.2} °C), \
-         U ver {:.5} tegen 1D {:.5} ({:.3} %), cellen {} -> {}",
-        l2d_1m, l2d_1m * dt, psi, v.psi.unwrap(), f, uit.tsi_min.as_ref().unwrap().t,
-        q_ver / dt, u_wand, 100.0 * afwijking_u, uit.oplosser.cellen, v.cellen
-    );
-    assert!(afwijking_u < 0.005, "U ver van het raam wijkt {:.3} % af", 100.0 * afwijking_u);
-    assert!(uit.oplosser.balansfout < 1e-6, "balansfout {}", uit.oplosser.balansfout);
-    assert!(v.verschil_psi.unwrap().abs() < 0.02);
-    assert!((l2d_1m - 0.9597).abs() <= 0.015, "L2D {l2d_1m}");
-    assert!((psi - 0.040).abs() <= 0.015, "psi {psi}");
-    assert!((f - 0.847).abs() <= 0.03, "f {f}");
+fn febelcem_s01_08_referentie_binnen_tolerantie() {
+    toets_geval_schema2("febelcem-s01-08");
 }

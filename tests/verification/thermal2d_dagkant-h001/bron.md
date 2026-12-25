@@ -94,3 +94,11 @@ binnenranden (review 25-12) wordt fRsi 0,59 op de glasrand en ongeveer 0,61 op d
 Gevoeligheid (review 25-12): psi hangt aan de keuze van de referentielengte van het kozijn. Met het kozijn
 over 65 mm (alleen het profiel) en de gevel tot 2032 mm wordt psi ongeveer 0,11 W/(m·K) in plaats van 0,064.
 Bij verfijning 1, 2, 4 en 8 gaat psi van 0,0638 naar 0,0645 en fRsi van 0,698 naar 0,700.
+
+## Regressie (25-12-2026)
+
+`expected.json` (schema 2) legt de uitkomsten van rekenkern c713455 vast: L2D 0,7621, psi 0,0637,
+fRsi 0,698 en de drie meetpunttemperaturen (±0,01 K). Dat is een regressie, geen validatie: een
+verschuiving wordt zichtbaar, de juistheid blijft ongetoetst. Daarnaast de 1D-controle (0,5 %),
+psi onder de forfaitaire 0,19 en de rasterverdubbeling (2 %). Help > Verificatie rekent het geval
+live door met dezelfde bestanden.

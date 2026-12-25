@@ -12,6 +12,7 @@ import { CONSTRUCTION_CATALOGUE } from "./constructionCatalogue";
 import { calculateRc } from "./rcCalculation";
 import { isotherm, isothermNiveaus, kleurCss, labelPlaats, rasterVerschil, temperatuurOp } from "./thermal2dBeeld";
 import { laadKern, Thermal2dFout, type Thermal2dKern } from "./thermal2dKern";
+import { GEVALLEN_2D, REKENKERN_BRONHASH, toetsGeval } from "./thermal2dVerificatie";
 import {
   type Detail,
   deelsGedekt,
@@ -60,35 +61,18 @@ describe("WASM-kern", () => {
     }
   });
 
-  it("test d (dagkant H001): 1D-controle, psi onder forfaitair, fRsi boven de eis", () => {
-    const invoer = JSON.parse(readFileSync(resolve(ROOT, "tests/verification/thermal2d_dagkant-h001/input.json"), "utf8")) as T2dInvoer;
-    const uit = kern(invoer);
-    const dt = invoer.t_binnen - invoer.t_buiten;
-    const ver = uit.randen.find((r) => r.naam === "binnen wand ver")!;
-    const uVer = ver.warmtestroom / (ver.lengte / 1000) / dt;
-    expect(Math.abs(uVer - invoer.delen_1d[0]!.u) / invoer.delen_1d[0]!.u).toBeLessThan(0.005);
-    expect(uit.psi!).toBeGreaterThan(0);
-    expect(uit.psi!).toBeLessThan(0.19);
-    expect(Math.abs(uit.verdubbeling!.verschil_psi!)).toBeLessThan(0.02);
-    // fRsi ter informatie (geen Bbl-toets: kozijn en glas vallen buiten art. 4.119, NEN 2778 niet in het corpus)
-    expect(uit.f_rsi!).toBeGreaterThan(0.65);
-    expect(uit.f_rsi!).toBeLessThan(0.75);
+  it.each(GEVALLEN_2D.map((g) => [g.id, g] as const))("verificatiegeval %s slaagt met zijn expected.json", (_id, geval) => {
+    const uit = kern(geval.invoer);
+    const toets = toetsGeval(geval, uit);
+    const gefaald = toets.regels.filter((r) => r.ok === false).map((r) => `${r.label}: ${r.berekend} tegen ${r.verwacht} (${r.grens})`);
+    expect(gefaald).toEqual([]);
+    expect(toets.geslaagd).toBe(true);
+    expect(toets.regels.length).toBeGreaterThan(0);
   });
 
-  it("test e (Febelcem S01-08): L2D, psi en f binnen de vooraf vastgelegde tolerantie", () => {
-    const invoer = JSON.parse(readFileSync(resolve(ROOT, "tests/verification/thermal2d_febelcem-s01-08/input.json"), "utf8")) as T2dInvoer;
-    const uit = kern(invoer);
-    const dt = invoer.t_binnen - invoer.t_buiten;
-    const gevel = invoer.delen_1d[0]!;
-    const ver = uit.randen.find((r) => r.naam === "binnen wand ver")!;
-    const uVer = ver.warmtestroom / (ver.lengte / 1000) / dt;
-    expect(Math.abs(uVer - gevel.u) / gevel.u).toBeLessThan(0.005);
-    // Fiche: Q 28,79 W bij 1 m gevel + 1 m raam en 30 K; psi 0,040; f 0,85 (Tsi 15,40 °C).
-    const l2d1m = uit.l2d - gevel.u * (gevel.lengte / 1000 - 1);
-    expect(Math.abs(l2d1m - 0.9597)).toBeLessThanOrEqual(0.015);
-    expect(Math.abs(uit.psi! - 0.04)).toBeLessThanOrEqual(0.015);
-    expect(Math.abs(uit.f_rsi! - 0.847)).toBeLessThanOrEqual(0.03);
-    expect(Math.abs(uit.verdubbeling!.verschil_psi!)).toBeLessThan(0.02);
+  it("de gevallen zijn twee referenties uit validatieverslagen, een fiche en een regressie", () => {
+    expect(GEVALLEN_2D.map((g) => g.verwacht.soort ?? "referentie")).toEqual(["referentie", "referentie", "referentie", "regressie"]);
+    expect(REKENKERN_BRONHASH).toMatch(/^[0-9a-f]{8}$/);
   });
 
   it("meldt omtrekstukken die na het vergroten van een rechthoek maar deels een rand hebben", () => {

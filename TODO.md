@@ -6,7 +6,8 @@
 - [x] Test d: dagkant uit detail H001 van project 2459 (`tests/verification/thermal2d_dagkant-h001/`, 25-12), 1D-controle 0,2 %, psi 0,064, fRsi 0,70; knop "Voorbeeld: dagkant"
 - [ ] Test d: fRsi met Rsi 0,25 (schimmeltoets) en een echt kozijnprofiel in plaats van een blok met equivalente lambda
 - [ ] Review 25-12 kern: oppervlaktetemperatuur op een rand met rs = 0 (t_in_cel telt het verloop langs de rand mee); fRsi bij Ti < Te neemt het gunstigste punt; twee losse stukken met elk een rand komen door de samenhangcontrole; rasterschatting vooraf gebruikt max_cel (extreme min_cel via JSON is traag)
-- [ ] Test e (Febelcem S01-08) ook als kaart in de Help en als knop "Voorbeeld" (nu alleen Rust- en vitest-test); verschil van 0,0135 in psi: navragen bij de bron hoe het raamvlak lag
+- [x] Test e (Febelcem S01-08) als referentiekaart in Help > Verificatie (25-12, expected.json schema 2)
+- [ ] Test e: verschil van 0,0135 in psi navragen bij de bron (ligging raamvlak); knop "Voorbeeld" voor test e
 - [ ] Review 25-12 scherm: uVanSnede precies op een naad valt door naar de onderliggende rechthoek; binnen en buiten op een recht omtrekstuk is niet in te voeren (markeerRand vervangt het hele stuk)
 - [ ] Vergelijking met THERM (niet geinstalleerd)
 - [ ] Review-dual, push, merge en deploy na go
