@@ -107,14 +107,18 @@ export function computeDeltaT(
       //   1. expliciete `ce.temperature_factor` op de constructie,
       //   2. ISSO 53: de per-DOEL-ruimte ingestelde f_k uit de sidecar (via
       //      `resolveUnheatedFactor` op de `adjacent_room_id`),
-      //   3. norm-default 0,5 (`h_t_unheated_element` unwrap_or(0.5)).
+      //   3. ISSO 53: de bekende temperatuur van die ruimte (zonder Δθ, net als
+      //      de andere grensvlakken in deze grafiek),
+      //   4. norm-default 0,5 (`h_t_unheated_element` unwrap_or(0.5)).
       // Zo tonen chart en calc dezelfde waarde. Vroeger viel dit op de volle
       // ΔT terug → chart ~2× te hoog voor onverwarmde grensvlakken.
       const factor =
         ce.temperature_factor ??
-        ctx?.resolveUnheatedFactor?.(ce.adjacent_room_id) ??
-        0.5;
-      return factor * (thetaI - thetaE);
+        ctx?.resolveUnheatedFactor?.(ce.adjacent_room_id);
+      if (factor == null && ctx?.resolveUnheatedFactor && ce.adjacent_temperature != null) {
+        return thetaI - ce.adjacent_temperature;
+      }
+      return (factor ?? 0.5) * (thetaI - thetaE);
     }
     case "adjacent_building":
       return thetaI - (ce.adjacent_temperature ?? thetaE);

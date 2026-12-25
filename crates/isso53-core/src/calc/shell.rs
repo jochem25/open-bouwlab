@@ -5,10 +5,9 @@
 
 use crate::error::Result;
 use crate::model::{Project, BoundaryType, GebruiksFunctie};
-use crate::model::enums::VerticalPosition;
-use crate::tables::thermal_bridge::DELTA_U_TB_DEFAULT;
-use crate::tables::adjacent_unheated::f_k;
-use crate::tables::temperature_stratification::delta_theta_1_corrected;
+use crate::calc::transmission::{
+    calculate_h_t_adjacent_buildings, calculate_h_t_exterior, unheated_factor,
+};
 use crate::calc::ground::calculate_h_t_ground;
 use crate::formulas::RHO_CP_AIR;
 
@@ -49,57 +48,18 @@ pub fn calculate_shell(project: &Project) -> Result<f64> {
             .filter(|e| e.boundary_type == BoundaryType::Ground)
             .collect();
 
-        // Accumulate H_T,ie (exterior)
-        for element in &exterior_elements {
-            // ΔU_TB-voorkeursvolgorde (identiek aan calc/transmission.rs,
-            // de referentie-implementatie): expliciete custom-waarde >
-            // forfaitaire default > 0. Een opgegeven custom ΔU_TB wint dus
-            // altijd over de forfaitaire vlag.
-            let delta_u_tb = element.custom_delta_u_tb
-                .unwrap_or(if element.use_forfaitaire_thermal_bridge {
-                    DELTA_U_TB_DEFAULT
-                } else {
-                    0.0
-                });
-
-            // Gelaagdheid (form. 4.5/4.6): horizontale boven-elementen (vloer
-            // boven buitenlucht / plat dak / plafond) krijgen f_k =
-            // (θ_i + Δθ₁ − θ_e)/(θ_i − θ_e), vide-gecorrigeerd ×(h/4).
-            // Verticale wanden: f_k = 1,0.
-            let delta_t = theta_i_building - theta_e;
-            let is_horizontal = matches!(
-                element.vertical_position,
-                VerticalPosition::Floor | VerticalPosition::Ceiling
-            );
-            let f_k = if is_horizontal && delta_t.abs() > 0.001 {
-                let delta_theta_1 =
-                    delta_theta_1_corrected(project.building.heating_system, room.height);
-                (theta_i_building + delta_theta_1 - theta_e) / delta_t
-            } else {
-                1.0
-            };
-            h_t_exterior += element.area * (element.u_value + delta_u_tb) * f_k;
-        }
-
-        // Accumulate H_T,iae (unheated)
+        // Formules 3.3 t/m 3.13 zijn gelijk aan 4.3 t/m 4.20, met θ_i van het gebouw.
+        let system = project.building.heating_system;
+        h_t_exterior +=
+            calculate_h_t_exterior(&exterior_elements, theta_i_building, theta_e, system, room.height)?;
         for element in &unheated_elements {
-            let f_k_value = element.unheated_space
-                .map(f_k)
-                .or(element.temperature_factor)
+            let f_k_value = unheated_factor(element, theta_i_building, theta_e, system, room.height)
                 .unwrap_or(0.8); // Default fallback for shell method
             h_t_unheated += element.area * element.u_value * f_k_value;
         }
-
-        // Accumulate H_T,iaBE (adjacent buildings)
-        for element in &adjacent_building_elements {
-            let theta_b = element.adjacent_temperature.unwrap_or(15.0);
-            let f_ia_k = if (theta_i_building - theta_e).abs() < 0.001 {
-                0.0
-            } else {
-                (theta_i_building - theta_b) / (theta_i_building - theta_e)
-            };
-            h_t_adjacent_buildings += element.area * element.u_value * f_ia_k;
-        }
+        h_t_adjacent_buildings += calculate_h_t_adjacent_buildings(
+            &adjacent_building_elements, theta_i_building, theta_e, system, room.height,
+        )?;
 
         // Accumulate H_T,ig (ground) - delegate to ground calc
         h_t_ground += calculate_h_t_ground(&ground_elements, theta_i_building, &project.climate, project.building.heating_system)?;

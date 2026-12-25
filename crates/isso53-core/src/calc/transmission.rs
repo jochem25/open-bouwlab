@@ -9,17 +9,32 @@ use crate::tables::temperature::{is_outside_envelope, resolve_theta_i};
 use crate::tables::temperature_stratification::{delta_theta_1_corrected, delta_theta_2};
 use super::ground::calculate_h_t_ground;
 
-/// Of een element een *horizontaal boven-element* is waarop de
-/// gelaagdheidscorrectie Δθ₁ (ISSO 53 tabel 2.3) van toepassing is.
-///
-/// Δθ₁ geldt voor vloeren-boven-buitenlucht, platte daken en plafonds
-/// (form. 4.5/4.6, 4.11/4.12, 4.15/4.16, 4.19/4.20). Verticale wanden krijgen
-/// **geen** Δθ₁ (form. 4.3/4.14).
-fn is_horizontal_above(element: &ConstructionElement) -> bool {
-    matches!(
-        element.vertical_position,
-        VerticalPosition::Floor | VerticalPosition::Ceiling
-    )
+/// Gelaagdheidscorrectie van de eigen ruimte bij een vlak (ISSO 53 tabel 2.3):
+/// Δθ₂ onder in het vertrek (vloer), Δθ₁ bovenin (plat dak, plafond), niets bij
+/// een wand. De vide-correctie ×(h/4) geldt alleen voor Δθ₁ (voetnoot 2).
+fn own_stratification(element: &ConstructionElement, system: HeatingSystem, room_height: f64) -> f64 {
+    match element.vertical_position {
+        VerticalPosition::Wall => 0.0,
+        VerticalPosition::Floor => delta_theta_2(system),
+        VerticalPosition::Ceiling => delta_theta_1_corrected(system, room_height),
+    }
+}
+
+/// ((θ_i + Δθ) − θ_x) / (θ_i − θ_e), met Δθ uit [`own_stratification`] en θ_x de
+/// temperatuur aan de andere zijde. 0 als θ_i gelijk is aan θ_e.
+fn factor_to_temperature(
+    element: &ConstructionElement,
+    theta_i: f64,
+    theta_x: f64,
+    theta_e: f64,
+    system: HeatingSystem,
+    room_height: f64,
+) -> f64 {
+    let delta_t = theta_i - theta_e;
+    if delta_t.abs() < 0.001 {
+        return 0.0;
+    }
+    (theta_i + own_stratification(element, system, room_height) - theta_x) / delta_t
 }
 
 /// Calculate transmission heat losses for a room.
@@ -53,17 +68,17 @@ pub fn calculate_transmission(
     // nooit als f64::MIN in de verlies-berekening lekt.
     let theta_i: f64 = resolve_theta_i(room, climate.theta_e);
 
-    // Stratificatie-context (ISSO 53 tabel 2.3): Δθ₁ geldt op horizontale
-    // boven-elementen, met vide-correctie ×(h/4) op basis van room.height.
+    // Stratificatie-context (ISSO 53 tabel 2.3).
     let heating_system = building.heating_system;
     let room_height = room.height;
 
     // Calculate individual H_T components
     let h_t_exterior =
         calculate_h_t_exterior(&exterior_elements, theta_i, climate.theta_e, heating_system, room_height)?;
-    let h_t_unheated = calculate_h_t_unheated(&unheated_elements)?;
+    let h_t_unheated =
+        calculate_h_t_unheated(&unheated_elements, theta_i, climate.theta_e, heating_system, room_height)?;
     let h_t_adjacent_buildings =
-        calculate_h_t_adjacent_buildings(&adjacent_building_elements, theta_i, climate.theta_e)?;
+        calculate_h_t_adjacent_buildings(&adjacent_building_elements, theta_i, climate.theta_e, heating_system, room_height)?;
     let h_t_adjacent_rooms =
         calculate_h_t_adjacent_rooms(&adjacent_room_elements, room, all_rooms, theta_i, climate.theta_e, heating_system)?;
     let h_t_ground = calculate_h_t_ground(&ground_elements, theta_i, climate, building.heating_system)?;
@@ -85,10 +100,9 @@ pub fn calculate_transmission(
 /// Calculate H_T,ie to exterior air.
 /// ISSO 53 formule 4.3, PDF p.38: H_T,ie = Σ(A_k × (U_k + ΔU_TB) × f_k)
 ///
-/// - **Verticale wanden** (form. 4.3): f_k = 1,0 (geen gelaagdheidscorrectie).
-/// - **Horizontale boven-elementen** — vloer boven buitenlucht / plat dak /
-///   plafond (form. 4.5/4.6): f_k = (θ_i + Δθ₁ − θ_e) / (θ_i − θ_e), met Δθ₁
-///   uit tabel 2.3 (vide-gecorrigeerd ×(h/4) bij h > 4 m, voetnoot 2).
+/// - wand: f_k = 1,0;
+/// - vloer boven buitenlucht (4.5): f_k = (θ_i + Δθ₂ − θ_e) / (θ_i − θ_e);
+/// - plat dak (4.6): f_k = (θ_i + Δθ₁ − θ_e) / (θ_i − θ_e).
 pub fn calculate_h_t_exterior(
     elements: &[&ConstructionElement],
     theta_i: f64,
@@ -109,11 +123,8 @@ pub fn calculate_h_t_exterior(
                 0.0
             });
 
-        // f_k: 1,0 voor wanden; (θ_i + Δθ₁ − θ_e)/(θ_i − θ_e) voor horizontale
-        // boven-elementen (form. 4.5/4.6). Bij Δθ=0 valt dit terug op 1,0.
-        let f_k = if is_horizontal_above(element) && delta_t.abs() > 0.001 {
-            let delta_theta_1 = delta_theta_1_corrected(heating_system, room_height);
-            (theta_i + delta_theta_1 - theta_e) / delta_t
+        let f_k = if delta_t.abs() > 0.001 {
+            factor_to_temperature(element, theta_i, theta_e, theta_e, heating_system, room_height)
         } else {
             1.0
         };
@@ -124,19 +135,41 @@ pub fn calculate_h_t_exterior(
     Ok(h_t_ie)
 }
 
+/// f_k voor een vlak naar een onverwarmde ruimte (ISSO 53 par. 4.4): tabel 4.2,
+/// anders een opgegeven factor, anders formule 4.14 t/m 4.16 met de bekende
+/// temperatuur van de ruimte. `None` als geen van drieën is ingevuld.
+///
+/// De eerste twee zijn forfaitair en krijgen geen Δθ.
+pub(crate) fn unheated_factor(
+    element: &ConstructionElement,
+    theta_i: f64,
+    theta_e: f64,
+    heating_system: HeatingSystem,
+    room_height: f64,
+) -> Option<f64> {
+    element.unheated_space.map(f_k).or(element.temperature_factor).or_else(|| {
+        element.adjacent_temperature.map(|theta_a| {
+            factor_to_temperature(element, theta_i, theta_a, theta_e, heating_system, room_height)
+        })
+    })
+}
+
 /// Calculate H_T,iae to unheated spaces.
-/// ISSO 53 formule 4.13, PDF p.40: H_T,iae = Σ(A_k × U_k × f_k)
-/// where f_k comes from tabel 4.2 based on unheated space characteristics.
-pub fn calculate_h_t_unheated(elements: &[&ConstructionElement]) -> Result<f64> {
+/// ISSO 53 formule 4.13, PDF p.40: H_T,iae = Σ(A_k × U_k × f_k), f_k uit
+/// [`unheated_factor`].
+pub fn calculate_h_t_unheated(
+    elements: &[&ConstructionElement],
+    theta_i: f64,
+    theta_e: f64,
+    heating_system: HeatingSystem,
+    room_height: f64,
+) -> Result<f64> {
     let mut h_t_iae = 0.0;
 
     for element in elements {
-        // Get correction factor f_k from tabel 4.2 for unheated space
-        let f_k_value = element.unheated_space
-            .map(f_k)
-            .or(element.temperature_factor)
+        let f_k_value = unheated_factor(element, theta_i, theta_e, heating_system, room_height)
             .ok_or_else(|| crate::error::Isso53Error::InvalidInput(format!(
-                "element {} (boundary=Unheated): vereist unheated_space of temperature_factor",
+                "element {} (boundary=Unheated): vereist unheated_space, temperature_factor of adjacent_temperature",
                 element.id
             )))?;
 
@@ -249,19 +282,17 @@ pub fn calculate_h_t_adjacent_rooms(
                 0.0
             } else {
                 let outside = neighbour.is_some_and(is_outside_envelope);
-                let (delta_own, delta_adj) = match element.vertical_position {
-                    VerticalPosition::Wall => (0.0, 0.0),
-                    VerticalPosition::Floor => (
-                        delta_theta_2(heating_system),
-                        delta_theta_1_corrected(heating_system, neighbour.map_or(0.0, |n| n.height)),
-                    ),
-                    VerticalPosition::Ceiling => (
-                        delta_theta_1_corrected(heating_system, room.height),
-                        delta_theta_2(heating_system),
-                    ),
+                let delta_adj = match element.vertical_position {
+                    _ if outside => 0.0,
+                    VerticalPosition::Wall => 0.0,
+                    VerticalPosition::Floor => {
+                        delta_theta_1_corrected(heating_system, neighbour.map_or(0.0, |n| n.height))
+                    }
+                    VerticalPosition::Ceiling => delta_theta_2(heating_system),
                 };
-                let delta_adj = if outside { 0.0 } else { delta_adj };
-                ((theta_i + delta_own) - (theta_adj + delta_adj)) / (theta_i - theta_e)
+                factor_to_temperature(
+                    element, theta_i, theta_adj + delta_adj, theta_e, heating_system, room.height,
+                )
             }
         };
         h_t_ia += element.area * element.u_value * f_ia_k;
@@ -271,29 +302,23 @@ pub fn calculate_h_t_adjacent_rooms(
 
 /// Calculate H_T,iaBE to adjacent buildings.
 /// ISSO 53 formule 4.17, PDF p.42: H_T,iaBE = Σ(A_k × U_k × f_ia,k)
-/// where f_ia,k is calculated from formules 4.18-4.20 based on neighbor temperature.
 ///
-// TODO A5-vervolg: tweezijdige Δθ₁/Δθ_a1 + Δθ₂/Δθ_a2 (form. 4.19/4.20) vereist
-// per-element buur-heating_system in het model — geparkeerd. Eenzijdig θ_i+Δθ₁
-// overschat structureel; tot dat model-veld er is laten we deze tak zónder Δθ.
+/// f_ia,k volgens 4.18 (wand), 4.19 (vloer, Δθ₂) en 4.20 (plafond, Δθ₁). De norm
+/// corrigeert hier alleen de eigen ruimte, niet θ_b. Zonder opgegeven temperatuur
+/// geldt θ_b = 15 °C (par. 4.5).
 pub fn calculate_h_t_adjacent_buildings(
     elements: &[&ConstructionElement],
     theta_i: f64,
     theta_e: f64,
+    heating_system: HeatingSystem,
+    room_height: f64,
 ) -> Result<f64> {
     let mut h_t_iabe = 0.0;
 
     for element in elements {
-        // Calculate f_ia,k using formule 4.18: f_ia,k = (θ_i - θ_b) / (θ_i - θ_e)
-        // where θ_b is adjacent building temperature (ISSO 53 §4.5 default: 15°C)
         let theta_b = element.adjacent_temperature.unwrap_or(15.0);
-
-        let f_ia_k = if (theta_i - theta_e).abs() < 0.001 {
-            0.0 // Avoid division by zero
-        } else {
-            (theta_i - theta_b) / (theta_i - theta_e)
-        };
-
+        let f_ia_k =
+            factor_to_temperature(element, theta_i, theta_b, theta_e, heating_system, room_height);
         h_t_iabe += element.area * element.u_value * f_ia_k;
     }
 
@@ -698,15 +723,57 @@ mod tests {
         assert!((h - 18.7 * 2.43 * 30.5 / 28.5).abs() < 1e-9, "{h}");
     }
 
-    /// PM-besluit A5: aangrenzend-gebouw krijgt (nog) GEEN Δθ₁, ook horizontaal.
-    /// θ_i=20, θ_b=15, θ_e=−10 → f=5/30.
+    /// Formule 4.5: een vloer boven buitenlucht rekent met Δθ₂, ook in een hoge
+    /// ruimte (de vide-correctie geldt alleen voor Δθ₁).
     #[test]
-    fn test_h_t_adjacent_buildings_horizontal_no_delta() {
-        let mut floor = roof_element(12.0, 0.4);
-        floor.boundary_type = BoundaryType::AdjacentBuilding;
+    fn floor_above_outside_air_uses_delta_theta_2() {
+        let mut floor = roof_element(10.0, 0.3);
         floor.vertical_position = VerticalPosition::Floor;
-        let h = calculate_h_t_adjacent_buildings(&[&floor], 20.0, -10.0).unwrap();
-        let expected = 12.0 * 0.4 * ((20.0 - 15.0) / 30.0); // 5/30, GEEN Δθ₁
-        assert!((h - expected).abs() < 1e-9, "Expected {expected}, got {h}");
+        for height in [3.0, 8.0] {
+            let h = calculate_h_t_exterior(&[&floor], 20.0, -10.0, LT, height).unwrap();
+            assert!((h - 10.0 * 0.3 * 29.0 / 30.0).abs() < 1e-9, "{h}");
+        }
+    }
+
+    /// Vloer, plafond en wand naar 15 °C, θ_i 20, θ_e −10: (20 + Δθ − 15) / 30.
+    fn towards_15_degrees(boundary: BoundaryType) -> Vec<(ConstructionElement, f64)> {
+        [
+            (VerticalPosition::Wall, 5.0),
+            (VerticalPosition::Floor, 4.0),
+            (VerticalPosition::Ceiling, 7.0),
+        ]
+        .into_iter()
+        .map(|(position, delta)| {
+            let mut element = roof_element(10.0, 0.6);
+            element.boundary_type = boundary;
+            element.vertical_position = position;
+            element.adjacent_temperature = Some(15.0);
+            (element, 10.0 * 0.6 * delta / 30.0)
+        })
+        .collect()
+    }
+
+    /// Formule 4.18, 4.19 en 4.20.
+    #[test]
+    fn adjacent_building_is_stratified() {
+        for (element, expected) in towards_15_degrees(BoundaryType::AdjacentBuilding) {
+            let h = calculate_h_t_adjacent_buildings(&[&element], 20.0, -10.0, LT, 3.0).unwrap();
+            assert!((h - expected).abs() < 1e-9, "{:?}: {h}", element.vertical_position);
+        }
+    }
+
+    /// Formule 4.14, 4.15 en 4.16; een opgegeven factor gaat voor en blijft kaal.
+    #[test]
+    fn unheated_space_with_known_temperature_is_stratified() {
+        for (mut element, expected) in towards_15_degrees(BoundaryType::Unheated) {
+            let h = calculate_h_t_unheated(&[&element], 20.0, -10.0, LT, 3.0).unwrap();
+            assert!((h - expected).abs() < 1e-9, "{:?}: {h}", element.vertical_position);
+            element.temperature_factor = Some(0.5);
+            let h = calculate_h_t_unheated(&[&element], 20.0, -10.0, LT, 3.0).unwrap();
+            assert!((h - 3.0).abs() < 1e-9, "{h}");
+            element.temperature_factor = None;
+            element.adjacent_temperature = None;
+            assert!(calculate_h_t_unheated(&[&element], 20.0, -10.0, LT, 3.0).is_err());
+        }
     }
 }

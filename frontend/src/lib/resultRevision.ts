@@ -2,7 +2,7 @@
  * Versie van de rekenregels achter een opgeslagen resultaat. Verhoog dit getal
  * bij elke wijziging in de rekenkern die uitkomsten verschuift.
  */
-export const RESULT_REVISION = 4;
+export const RESULT_REVISION = 5;
 
 /** Hoort het opgeslagen resultaat bij oudere invoer of oudere rekenregels? */
 export function storedResultIsStale(

@@ -49,7 +49,8 @@
 - [x] Ventilatie bij IFC-import (G-8, G-27): toevoer, gebruiksfunctie, ruimtetype en personen per ruimte
 - [ ] ISSO 51: lucht uit een andere ruimte (overstroom) telt na IFC-import niet mee; bron en temperatuur staan niet in het model
 - [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
-- [ ] ISSO 53-kern: vloer boven buitenlucht rekent met Δθ1, formule 4.5 zegt Δθ2; onverwarmde ruimte met bekende temperatuur en aangrenzend pand (4.15, 4.16, 4.19, 4.20) rekenen zonder Δθ. Verandert bestaande uitkomsten
+- [x] ISSO 53-kern: vloer boven buitenlucht met Δθ2 (4.5); onverwarmde ruimte met bekende temperatuur en aangrenzend pand met Δθ (4.15, 4.16, 4.19, 4.20) (G-33)
+- [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand telt nog mee; par. 4.2, 4.4 en 4.5 zeggen factor 0. Nu alleen bij grond en verwarmde ruimte toegepast
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
 - [x] B' uit de ruimtecontouren bij import (G-31)
 - [ ] B' per woning als een IFC meer woningen bevat (ISSO 51 par. 2.5.5); nu één waarde per model

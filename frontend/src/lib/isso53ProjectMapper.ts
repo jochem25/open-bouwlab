@@ -118,7 +118,8 @@ function mapInfo(info: ProjectInfo): Record<string, unknown> {
  * `temperatureFactor`: onverwarmd (`unheated_space`) → een expliciete
  * `c.temperature_factor` op de constructie wint altijd; anders de per-DOEL-
  * ruimte ingestelde f_k uit de sidecar van de aangrenzende onverwarmde ruimte
- * (`isso53Rooms[c.adjacent_room_id].unheatedFactor`); anders de norm-default
+ * (`isso53Rooms[c.adjacent_room_id].unheatedFactor`); anders, bij een bekende
+ * `adjacent_temperature`, geen factor; anders de norm-default
  * 0.5 (isso51-consistent, `h_t_unheated_element` unwrap_or(0.5)). Zo telt één
  * f_k per onverwarmde ruimte door op álle wanden die eraan grenzen. Andere
  * grensvlaktypes houden `null` — die vereisen geen f_k.
@@ -158,7 +159,9 @@ function mapConstruction(
       (isUnheatedBoundary
         ? (c.adjacent_room_id != null
             ? isso53Rooms[c.adjacent_room_id]?.unheatedFactor
-            : undefined) ?? DEFAULT_UNHEATED_FACTOR
+            : undefined) ??
+          // Bekende temperatuur: de kern leidt f_k zelf af (formule 4.14 t/m 4.16).
+          (c.adjacent_temperature != null ? null : DEFAULT_UNHEATED_FACTOR)
         : null),
     adjacentRoomId: c.adjacent_room_id ?? null,
     adjacentTemperature: c.adjacent_temperature ?? null,

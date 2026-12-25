@@ -361,6 +361,38 @@ describe("toIsso53LegacyProject", () => {
     expect(cons[0].temperatureFactor).toBe(0.17);
   });
 
+  it("laat f_k weg bij een bekende temperatuur, tenzij er een factor is ingesteld", () => {
+    const base = makeProject();
+    const map = (extra: Partial<Project["rooms"][0]["constructions"][0]>) => {
+      const proj: Project = {
+        ...base,
+        rooms: [
+          {
+            ...base.rooms[0],
+            constructions: [
+              {
+                id: "vloer-garage",
+                description: "Vloer boven garage",
+                area: 5,
+                u_value: 0.5,
+                boundary_type: "unheated_space",
+                material_type: "masonry",
+                vertical_position: "floor",
+                adjacent_temperature: 5,
+                ...extra,
+              },
+            ],
+          },
+        ],
+      };
+      const o = toIsso53LegacyProject(proj, building53, rooms53);
+      return (o.rooms as Array<{ constructions: Array<Record<string, unknown>> }>)[0]
+        .constructions[0];
+    };
+    expect(map({})).toMatchObject({ temperatureFactor: null, adjacentTemperature: 5 });
+    expect(map({ temperature_factor: 0.8 }).temperatureFactor).toBe(0.8);
+  });
+
   it("valt terug op 0.5 als de DOEL-ruimte-sidecar geen unheatedFactor heeft", () => {
     const base = makeProject();
     const proj: Project = {

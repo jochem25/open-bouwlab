@@ -1,11 +1,10 @@
 //! Temperatuur-gelaagdheid (Δθ₁, Δθ₂, Δθ_v) per verwarmingssysteem
 //! volgens ISSO 53 tabel 2.3 (PDF p.21-22).
 //!
-//! - **Δθ₁ / Δθ_a1** — gelaagdheidscorrectie voor *horizontale* boven-elementen
-//!   (vloer boven buitenlucht, plat dak, plafond) in de transmissie-formules
-//!   4.5/4.6, 4.11/4.12, 4.15/4.16, 4.19/4.20.
-//! - **Δθ₂ / Δθ_a2** — gelaagdheidscorrectie voor *vloer*-elementen (form. 4.23
-//!   grond, 4.11/4.12, 4.19/4.20). Reeds in gebruik in `ground.rs`.
+//! - **Δθ₁ / Δθ_a1** — correctie boven in de ruimte: plat dak en plafond
+//!   (form. 4.6, 4.12, 4.16, 4.20) en de ruimte onder een vloer (4.11).
+//! - **Δθ₂ / Δθ_a2** — correctie onder in de ruimte: vloeren (form. 4.5, 4.11,
+//!   4.15, 4.19, 4.23) en de ruimte boven een plafond (4.12).
 //! - **Δθ_v** — gelaagdheidscorrectie ventilatielucht (form. 4.30/4.38/4.39).
 //!   Kolom afhankelijk van het oppervlakte-gewogen gemiddelde R_c van de
 //!   uitwendige scheidingsconstructies (< 3,5 vs ≥ 3,5; voetnoot 4).
@@ -21,9 +20,8 @@ pub const STRATIFICATION_REFERENCE_HEIGHT_M: f64 = 4.0;
 
 /// Temperatuur-correctie Δθ₁ (resp. Δθ_a1) volgens ISSO 53 tabel 2.3.
 ///
-/// Wordt toegepast op horizontale boven-elementen (plafonds/daken/vloeren boven
-/// buitenlucht) in de transmissie-formules 4.5/4.6, 4.11/4.12, 4.15/4.16,
-/// 4.19/4.20. Vorm: `f_k = (θ_i + Δθ₁ − θ_a) / (θ_i − θ_e)`.
+/// Voor platte daken en plafonds (form. 4.6, 4.12, 4.16, 4.20) en als Δθ_a1 voor
+/// de ruimte onder een vloer (4.11). Vorm: `f_k = (θ_i + Δθ₁ − θ_a) / (θ_i − θ_e)`.
 ///
 /// Eenheid: K.
 pub fn delta_theta_1(system: HeatingSystem) -> f64 {
@@ -102,7 +100,8 @@ pub fn delta_theta_1_corrected(system: HeatingSystem, height_m: f64) -> f64 {
 }
 
 /// Temperatuur-correctie voor temperatuurgelaagdheid volgens ISSO 53 tabel 2.3.
-/// Gebruikt in formule 4.23 voor vloer-f_ig berekening.
+/// Voor vloeren (form. 4.5, 4.11, 4.15, 4.19, 4.23) en als Δθ_a2 voor de ruimte
+/// boven een plafond (4.12).
 ///
 /// Formule 4.23: f_ig,k = ((θ_i + Δθ_2) − θ_me) / (θ_i − θ_e)
 pub fn delta_theta_2(system: HeatingSystem) -> f64 {
