@@ -37,6 +37,9 @@ pub mod ns {
     /// Ventilation config on project/building.
     pub const VENTILATION: &str = "isso51::ventilation";
 
+    /// Meldingen bij het inlezen, lijst van teksten op het IfcProject.
+    pub const CALC_WARNINGS: &str = "isso51::calc::warnings";
+
     /// Transmission result per space.
     pub const CALC_TRANSMISSION: &str = "isso51::calc::transmission";
 

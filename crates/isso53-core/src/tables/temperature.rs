@@ -95,6 +95,13 @@ pub fn design_indoor_temperature(functie: GebruiksFunctie, ruimte: RuimteType) -
     }
 }
 
+/// Ligt de ruimte buiten de thermische schil (garage zonder eigen temperatuur)?
+/// Dan geldt θ_i = θ_e, zie [`resolve_theta_i`].
+pub fn is_outside_envelope(room: &Room) -> bool {
+    room.custom_temperature.is_none()
+        && design_indoor_temperature(room.gebruiks_functie, room.ruimte_type) == TEMPERATURE_IS_EXTERIOR
+}
+
 /// Bepaal de effectieve ontwerpbinnentemperatuur θ_i voor een ruimte.
 ///
 /// Respecteert in volgorde:

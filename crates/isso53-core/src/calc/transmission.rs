@@ -5,8 +5,8 @@ use crate::model::{BoundaryType, ConstructionElement, DesignConditions, Room, Bu
 use crate::model::enums::{HeatingSystem, VerticalPosition};
 use crate::tables::thermal_bridge::DELTA_U_TB_DEFAULT;
 use crate::tables::adjacent_unheated::f_k;
-use crate::tables::temperature::resolve_theta_i;
-use crate::tables::temperature_stratification::delta_theta_1_corrected;
+use crate::tables::temperature::{is_outside_envelope, resolve_theta_i};
+use crate::tables::temperature_stratification::{delta_theta_1_corrected, delta_theta_2};
 use super::ground::calculate_h_t_ground;
 
 /// Of een element een *horizontaal boven-element* is waarop de
@@ -65,7 +65,7 @@ pub fn calculate_transmission(
     let h_t_adjacent_buildings =
         calculate_h_t_adjacent_buildings(&adjacent_building_elements, theta_i, climate.theta_e)?;
     let h_t_adjacent_rooms =
-        calculate_h_t_adjacent_rooms(&adjacent_room_elements, all_rooms, theta_i, climate.theta_e)?;
+        calculate_h_t_adjacent_rooms(&adjacent_room_elements, room, all_rooms, theta_i, climate.theta_e, heating_system)?;
     let h_t_ground = calculate_h_t_ground(&ground_elements, theta_i, climate, building.heating_system)?;
 
     // Calculate total transmission heat loss: Φ_T,i = H_T,total × (θ_i - θ_e)
@@ -146,12 +146,39 @@ pub fn calculate_h_t_unheated(elements: &[&ConstructionElement]) -> Result<f64> 
     Ok(h_t_iae)
 }
 
-/// Calculate H_T,ia to adjacent heated/cooled rooms (within same building).
-/// Calculate H_T,ia to adjacent rooms.
-/// ISSO 53 formule 4.18, PDF p.43: H_T,ia = Σ(A_k × U_k × f_ia,k)
-/// waarbij f_ia,k = (θ_i - θ_adjacent) / (θ_i - θ_e)
+/// Ligt aan de andere kant van dit vlak vloer- of plafondverwarming?
 ///
-/// Geen thermische brug correctie (interne elementen — ISSO 53 §4.4).
+/// Het tegenvlak staat bij de buurruimte: haar vloer boven ons plafond, of haar
+/// plafond onder onze vloer, met een verwijzing terug naar deze ruimte.
+fn opposite_side_is_heated(element: &ConstructionElement, room: &Room, neighbour: &Room) -> bool {
+    let opposite = match element.vertical_position {
+        VerticalPosition::Floor => VerticalPosition::Ceiling,
+        VerticalPosition::Ceiling => VerticalPosition::Floor,
+        VerticalPosition::Wall => VerticalPosition::Wall,
+    };
+    neighbour.constructions.iter().any(|c| {
+        c.has_embedded_heating
+            && c.vertical_position == opposite
+            && c.adjacent_room_id.as_deref() == Some(room.id.as_str())
+    })
+}
+
+/// Calculate H_T,ia to adjacent heated rooms (within same building).
+/// ISSO 53 formule 4.9, par. 4.3 (p.40): H_T,ia = Σ(A_k × U_k × f_ia,k)
+///
+/// | Vlak | f_ia,k | Formule |
+/// |---|---|---|
+/// | wand | (θ_i − θ_a) / (θ_i − θ_e) | 4.10 |
+/// | vloer naar ondergelegen vertrek | ((θ_i + Δθ₂) − (θ_a + Δθ_a1)) / (θ_i − θ_e) | 4.11 |
+/// | plafond naar bovengelegen vertrek | ((θ_i + Δθ₁) − (θ_a + Δθ_a2)) / (θ_i − θ_e) | 4.12 |
+/// | verwarmd vlak, ook aan de andere zijde | 0 | par. 4.3 |
+///
+/// Tussen twee ruimten van gelijke temperatuur verliest het plafond dus warmte en
+/// wint de vloer erboven evenveel. Δθ komt uit tabel 2.3. Het verwarmingssysteem
+/// staat in ISSO 53-projecten op gebouwniveau, dus Δθ_a volgt uit hetzelfde
+/// systeem; de vide-correctie op Δθ_a1 gebruikt de hoogte van de buurruimte.
+///
+/// Geen thermische brug correctie (interne elementen).
 ///
 /// f_ia,k resolution (M4a):
 /// 1. If `element.temperature_factor` is expliciet gezet → gebruik die DIRECT
@@ -166,15 +193,16 @@ pub fn calculate_h_t_unheated(elements: &[&ConstructionElement]) -> Result<f64> 
 /// 3. Error als geen van drieën (temperature_factor, adjacent_room_id,
 ///    adjacent_temperature) gezet is.
 ///
-// TODO A5-vervolg: tweezijdige Δθ₁/Δθ_a1 + Δθ₂/Δθ_a2 (form. 4.11/4.12) vereist
-// per-element buur-heating_system in het model — geparkeerd. Eenzijdig θ_i+Δθ₁
-// overschat structureel (de Δθ_a1 van de buurruimte compenseert deels), dus tot
-// dat model-veld er is laten we deze tak zónder Δθ — dichter bij correct dan half.
+/// Een buurruimte buiten de thermische schil (garage) heeft θ_a = θ_e en krijgt
+/// geen Δθ_a. Is alleen `adjacent_temperature` bekend, dan geldt voor de buur de
+/// tabelwaarde zonder vide-correctie.
 pub fn calculate_h_t_adjacent_rooms(
     elements: &[&ConstructionElement],
-    all_rooms: &[crate::model::Room],
+    room: &Room,
+    all_rooms: &[Room],
     theta_i: f64,
     theta_e: f64,
+    heating_system: HeatingSystem,
 ) -> Result<f64> {
     let mut h_t_ia = 0.0;
     for element in elements {
@@ -183,6 +211,7 @@ pub fn calculate_h_t_adjacent_rooms(
         let f_ia_k = if let Some(factor) = element.temperature_factor {
             factor
         } else {
+            let mut neighbour: Option<&Room> = None;
             let theta_adj = if let Some(adjacent_room_id) = &element.adjacent_room_id {
                 // Lookup adjacent room by ID
                 let adjacent_room = all_rooms
@@ -193,6 +222,7 @@ pub fn calculate_h_t_adjacent_rooms(
                         adjacent_room_id, element.id
                     )))?;
 
+                neighbour = Some(adjacent_room);
                 // θ van de buurruimte via resolve_theta_i: custom wint, anders
                 // tabel 2.2, en de garage-sentinel TEMPERATURE_IS_EXTERIOR wordt
                 // vervangen door θ_e (f_ia,k = 1 → telt als buitenschil).
@@ -207,10 +237,25 @@ pub fn calculate_h_t_adjacent_rooms(
                 )));
             };
 
-            if (theta_i - theta_e).abs() < 0.001 {
+            let heated = element.has_embedded_heating
+                || neighbour.is_some_and(|n| opposite_side_is_heated(element, room, n));
+            if heated || (theta_i - theta_e).abs() < 0.001 {
                 0.0
             } else {
-                (theta_i - theta_adj) / (theta_i - theta_e)
+                let outside = neighbour.is_some_and(is_outside_envelope);
+                let (delta_own, delta_adj) = match element.vertical_position {
+                    VerticalPosition::Wall => (0.0, 0.0),
+                    VerticalPosition::Floor => (
+                        delta_theta_2(heating_system),
+                        delta_theta_1_corrected(heating_system, neighbour.map_or(0.0, |n| n.height)),
+                    ),
+                    VerticalPosition::Ceiling => (
+                        delta_theta_1_corrected(heating_system, room.height),
+                        delta_theta_2(heating_system),
+                    ),
+                };
+                let delta_adj = if outside { 0.0 } else { delta_adj };
+                ((theta_i + delta_own) - (theta_adj + delta_adj)) / (theta_i - theta_e)
             }
         };
         h_t_ia += element.area * element.u_value * f_ia_k;
@@ -334,7 +379,7 @@ mod tests {
 
         let theta_i = 21.0;
         let theta_e = -10.0;
-        let result = calculate_h_t_adjacent_rooms(&[&element], &rooms, theta_i, theta_e);
+        let result = calculate_h_t_adjacent_rooms(&[&element], &own_room(), &rooms, theta_i, theta_e, LT);
         assert!(result.is_ok(), "Error: {:?}", result);
         let h_t_ia = result.unwrap();
         let expected = 20.0 * 0.5 * (3.0 / 31.0); // ≈ 0.968
@@ -369,7 +414,7 @@ mod tests {
         };
         let rooms: Vec<Room> = vec![];
 
-        let h_t_ia = calculate_h_t_adjacent_rooms(&[&element], &rooms, 20.0, -8.5).unwrap();
+        let h_t_ia = calculate_h_t_adjacent_rooms(&[&element], &own_room(), &rooms, 20.0, -8.5, LT).unwrap();
         let expected = 18.7 * 2.43 * 0.105;
         assert!(
             (h_t_ia - expected).abs() < 1e-9,
@@ -403,7 +448,7 @@ mod tests {
         };
         let rooms: Vec<Room> = vec![];
 
-        let result = calculate_h_t_adjacent_rooms(&[&element], &rooms, 20.0, -10.0);
+        let result = calculate_h_t_adjacent_rooms(&[&element], &own_room(), &rooms, 20.0, -10.0, LT);
         assert!(result.is_ok(), "temperature_factor-only element moet geldig zijn: {:?}", result);
         let expected = 10.0 * 1.0 * 0.2;
         assert!((result.unwrap() - expected).abs() < 1e-9);
@@ -433,7 +478,7 @@ mod tests {
         };
         let rooms: Vec<Room> = vec![];
 
-        let result = calculate_h_t_adjacent_rooms(&[&element], &rooms, 20.0, -10.0);
+        let result = calculate_h_t_adjacent_rooms(&[&element], &own_room(), &rooms, 20.0, -10.0, LT);
         assert!(result.is_err());
         let err = result.unwrap_err().to_string();
         assert!(err.contains("temperature_factor"));
@@ -465,7 +510,7 @@ mod tests {
         // Empty rooms list - should error because room2 not found and no adjacent_temperature
         let rooms: Vec<Room> = vec![];
 
-        let result = calculate_h_t_adjacent_rooms(&[&element], &rooms, 21.0, -10.0);
+        let result = calculate_h_t_adjacent_rooms(&[&element], &own_room(), &rooms, 21.0, -10.0, LT);
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert!(err.to_string().contains("room2"));
@@ -553,20 +598,93 @@ mod tests {
         assert!((h - 3.0).abs() < 1e-9, "Wand mag geen Δθ₁ krijgen; got {h}");
     }
 
-    /// Horizontaal plafond naar aangrenzend vertrek krijgt Δθ₁ in de teller
-    /// (form. 4.11/4.12). θ_i=21, Δθ₁=3, θ_adj=18, θ_e=−10 → f=6/31.
-    /// PM-besluit A5: aangrenzend-vertrek krijgt (nog) GEEN Δθ₁ — eenzijdige
-    /// toepassing overschat zonder de Δθ_a1-compensatie van de buur. Ook een
-    /// horizontaal plafond blijft op f_ia,k = (θ_i − θ_adj)/(θ_i − θ_e).
+    const LT: HeatingSystem = HeatingSystem::RadiatorenConvLt; // Δθ₁ = 2, Δθ₂ = −1
+
+    fn test_room(id: &str, constructions: Vec<ConstructionElement>) -> Room {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "name": id, "gebruiksFunctie": "kantoor", "ruimteType": "verblijfsruimte",
+            "floorArea": 20.0, "height": 3.0, "customTemperature": 20.0, "bezetting": {},
+            "constructions": serde_json::to_value(constructions).unwrap(),
+        }))
+        .unwrap()
+    }
+
+    fn own_room() -> Room {
+        test_room("eigen", vec![])
+    }
+
+    /// Tussenvloer van 18,7 m² met U 2,43 (ISSO 53 par. 6.2) naar ruimte `to`.
+    fn slab(position: VerticalPosition, to: &str) -> ConstructionElement {
+        let mut slab = roof_element(18.7, 2.43);
+        slab.boundary_type = BoundaryType::AdjacentRoom;
+        slab.vertical_position = position;
+        slab.adjacent_room_id = Some(to.to_string());
+        slab
+    }
+
+    fn h_t_ia(element: &ConstructionElement, neighbour: Room, system: HeatingSystem) -> f64 {
+        calculate_h_t_adjacent_rooms(&[element], &own_room(), &[neighbour], 20.0, -8.5, system).unwrap()
+    }
+
+    /// Formule 4.12 en 4.11 op het voorbeeld van par. 6.2: beide ruimten 20 °C,
+    /// θ_e −8,5, lt-radiatoren. Plafond (22 − 19)/28,5 = 0,105 geeft 4,77 W/K;
+    /// de vloer van de ruimte erboven −4,77 W/K.
     #[test]
-    fn test_h_t_adjacent_rooms_horizontal_no_delta() {
-        let mut ceiling = roof_element(20.0, 0.5);
-        ceiling.boundary_type = BoundaryType::AdjacentRoom;
+    fn slab_between_equal_temperatures_matches_isso53_example() {
+        let up = h_t_ia(&slab(VerticalPosition::Ceiling, "buur"), test_room("buur", vec![]), LT);
+        let down = h_t_ia(&slab(VerticalPosition::Floor, "buur"), test_room("buur", vec![]), LT);
+        assert!((up - 18.7 * 2.43 * 3.0 / 28.5).abs() < 1e-9, "{up}");
+        assert!((up - 4.77).abs() < 0.02, "{up}");
+        assert!((up + down).abs() < 1e-9, "{up} en {down}");
+    }
+
+    #[test]
+    fn slab_with_only_a_neighbour_temperature_is_stratified() {
+        let mut ceiling = slab(VerticalPosition::Ceiling, "");
+        ceiling.adjacent_room_id = None;
         ceiling.adjacent_temperature = Some(18.0);
-        let rooms: Vec<Room> = vec![];
-        let h = calculate_h_t_adjacent_rooms(&[&ceiling], &rooms, 21.0, -10.0).unwrap();
-        let expected = 20.0 * 0.5 * ((21.0 - 18.0) / 31.0); // 3/31, GEEN Δθ₁
-        assert!((h - expected).abs() < 1e-9, "Expected {expected}, got {h}");
+        let h = calculate_h_t_adjacent_rooms(&[&ceiling], &own_room(), &[], 20.0, -10.0, LT).unwrap();
+        // (20 + 2) − (18 − 1) = 5 K
+        assert!((h - 18.7 * 2.43 * 5.0 / 30.0).abs() < 1e-9, "{h}");
+    }
+
+    #[test]
+    fn wall_between_equal_temperatures_stays_zero() {
+        let h = h_t_ia(&slab(VerticalPosition::Wall, "buur"), test_room("buur", vec![]), LT);
+        assert_eq!(h, 0.0);
+    }
+
+    /// Tabel 2.3 voetnoot 2: de hoogte van de ruimte eronder telt voor Δθ_a1.
+    #[test]
+    fn floor_uses_the_height_of_the_room_below() {
+        let mut hall = test_room("buur", vec![]);
+        hall.height = 8.0;
+        let h = h_t_ia(&slab(VerticalPosition::Floor, "buur"), hall, LT);
+        // (20 − 1) − (20 + 2 × 8/4) = −5 K
+        assert!((h - 18.7 * 2.43 * -5.0 / 28.5).abs() < 1e-9, "{h}");
+    }
+
+    /// Par. 4.3: f_ia = 0 voor verwarmde vlakken, ook als de andere zijde verwarmd is.
+    #[test]
+    fn heated_slab_has_no_loss_on_either_side() {
+        let system = HeatingSystem::VloerverwarmingPlusHtRadi; // Δθ₁ = 3, Δθ₂ = 0
+        let mut floor_above = slab(VerticalPosition::Floor, "eigen");
+        floor_above.has_embedded_heating = true;
+        let ceiling = slab(VerticalPosition::Ceiling, "buur");
+        assert_eq!(h_t_ia(&ceiling, test_room("buur", vec![floor_above.clone()]), system), 0.0);
+        assert!(h_t_ia(&ceiling, test_room("buur", vec![]), system) > 0.0);
+        floor_above.adjacent_room_id = Some("buur".to_string());
+        assert_eq!(h_t_ia(&floor_above, test_room("buur", vec![]), system), 0.0);
+    }
+
+    /// Een garage rekent als buitenlucht en heeft geen eigen gelaagdheid.
+    #[test]
+    fn neighbour_outside_the_envelope_has_no_stratification() {
+        let mut garage = test_room("buur", vec![]);
+        garage.custom_temperature = None;
+        garage.ruimte_type = crate::model::enums::RuimteType::Garage;
+        let h = h_t_ia(&slab(VerticalPosition::Ceiling, "buur"), garage, LT);
+        assert!((h - 18.7 * 2.43 * 30.5 / 28.5).abs() < 1e-9, "{h}");
     }
 
     /// PM-besluit A5: aangrenzend-gebouw krijgt (nog) GEEN Δθ₁, ook horizontaal.

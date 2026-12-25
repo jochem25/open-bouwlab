@@ -25,7 +25,7 @@ pub mod to_ifcx;
 // Re-export key types
 pub use document::{compose, IfcxDataEntry, IfcxDocument};
 pub use error::{IfcxError, Result};
-pub use from_ifcx::project_from_ifcx;
+pub use from_ifcx::{project_from_ifcx, project_from_ifcx_with_warnings};
 pub use to_ifcx::{project_to_ifcx, result_to_ifcx};
 
 /// Generate the JSON schema for the `IfcxDocument` type.
@@ -40,11 +40,20 @@ pub fn ifcx_schema() -> String {
 ///
 /// Takes an IFCX document containing isso51:: input data,
 /// extracts the Project, runs the calculation, and returns
-/// an IFCX overlay document with isso51::calc:: result attributes.
+/// an IFCX overlay document with isso51::calc:: result attributes. Meldingen bij
+/// het inlezen staan als `isso51::calc::warnings` op het IfcProject.
 pub fn calculate_ifcx(doc: &IfcxDocument) -> Result<IfcxDocument> {
-    let project = project_from_ifcx(doc)?;
+    let (project, warnings) = project_from_ifcx_with_warnings(doc)?;
     let result = isso51_core::calculate(&project)?;
-    Ok(result_to_ifcx(doc, &project, &result))
+    let mut overlay = result_to_ifcx(doc, &project, &result);
+    if !warnings.is_empty() {
+        if let Some(source) = doc.find_by_class(document::ifc_class::PROJECT).first() {
+            let mut entry = IfcxDataEntry::new(&source.path);
+            entry.set_attr(namespace::ns::CALC_WARNINGS, &warnings);
+            overlay.data.push(entry);
+        }
+    }
+    Ok(overlay)
 }
 
 #[cfg(test)]

@@ -48,7 +48,8 @@
 - [x] Keten-gaten referentiemodel: ontwerptemperatuur (G-13), hoofdgroep- en toepassing-terugval matcher (G-12), maaiveld t.o.v. peil (G-5), 10 %-toets niet tussen verwarmde ruimten
 - [x] Ventilatie bij IFC-import (G-8, G-27): toevoer, gebruiksfunctie, ruimtetype en personen per ruimte
 - [ ] ISSO 51: lucht uit een andere ruimte (overstroom) telt na IFC-import niet mee; bron en temperatuur staan niet in het model
-- [ ] ISSO 53-kern: vloer of plafond naar een ruimte met dezelfde temperatuur geeft 0 W; formule 4.11 en 4.12 rekenen met Δθ1 en Δθ2 (G-32). Verandert bestaande uitkomsten
+- [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
+- [ ] ISSO 53-kern: vloer boven buitenlucht rekent met Δθ1, formule 4.5 zegt Δθ2; onverwarmde ruimte met bekende temperatuur en aangrenzend pand (4.15, 4.16, 4.19, 4.20) rekenen zonder Δθ. Verandert bestaande uitkomsten
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
 - [x] B' uit de ruimtecontouren bij import (G-31)
 - [ ] Omtrek van de woning (en grondwaterstand) invoeren bij handmatige invoer: B' staat daar op de ondergrens 2

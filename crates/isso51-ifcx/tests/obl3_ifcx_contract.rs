@@ -3,7 +3,7 @@
 //! waarden geven een fout en constructies houden volgorde en id.
 use isso51_ifcx::error::IfcxError;
 use isso51_ifcx::namespace::ns;
-use isso51_ifcx::{compose, project_from_ifcx, project_to_ifcx, IfcxDocument};
+use isso51_ifcx::{calculate_ifcx, compose, project_from_ifcx, project_from_ifcx_with_warnings, project_to_ifcx, IfcxDocument};
 use isso51_core::model::*;
 use isso51_core::model::construction::ConstructionElement;
 
@@ -159,6 +159,31 @@ fn onbekende_enumwaarde_is_een_fout_met_veldnaam() {
             anders => panic!("{veld}: verwacht UnknownValue, kreeg {anders:?}"),
         }
     }
+}
+
+#[test]
+fn onbekende_vorstbeveiliging_geeft_een_melding() {
+    let doc = met_veld("IfcProject", ns::VENTILATION, "frost_protection", "bestaat_niet".into());
+    let (project, meldingen) = project_from_ifcx_with_warnings(&doc).unwrap();
+    assert!(project.ventilation.frost_protection.is_none());
+    assert_eq!(meldingen.len(), 1);
+    assert!(meldingen[0].contains("frost_protection") && meldingen[0].contains("bestaat_niet"));
+
+    // Zichtbaar in het antwoord van /calculate/ifcx.
+    let overlay = calculate_ifcx(&doc).unwrap();
+    let op_project: Vec<Vec<String>> =
+        overlay.data.iter().filter_map(|e| e.get_attr(ns::CALC_WARNINGS)).collect();
+    assert_eq!(op_project, vec![meldingen]);
+}
+
+#[test]
+fn bekende_vorstbeveiliging_geeft_geen_melding() {
+    let doc = met_veld("IfcProject", ns::VENTILATION, "frost_protection", "central_enthalpy".into());
+    let (project, meldingen) = project_from_ifcx_with_warnings(&doc).unwrap();
+    assert_eq!(project.ventilation.frost_protection, Some(FrostProtectionType::CentralEnthalpy));
+    assert!(meldingen.is_empty());
+    let overlay = calculate_ifcx(&doc).unwrap();
+    assert!(overlay.data.iter().all(|e| !e.attributes.contains_key(ns::CALC_WARNINGS)));
 }
 
 #[test]

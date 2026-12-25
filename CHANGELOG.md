@@ -8,6 +8,8 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 - IFC-import neemt de toevoer per ruimte (dm³/s) uit het model over in het vertrek; ISSO 51 en ISSO 53 rekenen ermee. Alleen toevoer telt: een ruimte met afvoer en zonder toevoer krijgt 0. Staat de toevoer overal op 0, dan geldt het veld als niet ingevuld
 - Voor ISSO 53 gaan ook gebruiksfunctie, ruimtetype en personen mee, voor zover het model ze noemt. Norm, ventilatiesysteem en luchtdichtheid blijven een keuze in het project
+- ISSO 53: vloeren en plafonds naar een andere verwarmde ruimte rekenen met temperatuurgelaagdheid (formule 4.11 en 4.12). Het plafond verliest warmte en de vloer erboven wint evenveel, ook bij gelijke temperatuur. Een verwarmd vlak telt als 0. **Bestaande ISSO 53-projecten met verdiepingen krijgen andere uitkomsten per ruimte**; opgeslagen resultaten worden als verouderd gemarkeerd
+- `POST /calculate/ifcx`: een onbekende waarde voor vorstbeveiliging gaf stil "onbekend"; de uitkomst bevat nu een melding (`isso51::calc::warnings` op het IfcProject)
 - Grondvloer bij Revit- en IFC-import: B' komt uit de ruimtecontouren in plaats van de ondergrens 2. Bestaande projecten veranderen pas na een nieuwe import
 
 ### Uitrol 25-12-2026 (O-2026-12-25-01, obl-deploy)
