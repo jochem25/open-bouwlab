@@ -14,7 +14,7 @@
 - [ ] IFCX bewaart een handmatige toevoertemperatuur en voorverwarming zonder WTW niet
 - [ ] cargo audit, 3 over: lopdf 0.31 (via printpdf 0.7), libsqlite3-sys (rusqlite en sqlx samen ophogen), rsa (staat via sqlx in de lockfile, wordt niet meegebouwd)
 - [x] Rapport: vertrektabel na te rekenen (review B9)
-- [ ] test.yml: branch feat/obl-herstel weer uit de push-trigger halen bij de merge
+- [x] test.yml: branch feat/obl-herstel weer uit de push-trigger halen bij de merge (25-12, O-2026-12-25-01)
 - [x] Deploy-pad: Build & Push bouwt pas na groene tests en verzet `latest` niet meer; dat doet alleen de handmatige workflow "Live zetten" (`release.yml`)
 - [ ] Na de merge: "Live zetten" een keer proefdraaien (kan pas als hij op main staat)
 - [x] D-29: ventilatie-eis per persoon buiten de woonfunctie (Bbl tabel 4.121)

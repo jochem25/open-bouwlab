@@ -4,6 +4,11 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Uitrol 25-12-2026 (O-2026-12-25-01, obl-deploy)
+
+- feat/obl-herstel naar main; `RESULT_REVISION` 1 -> 2, zodat een opgeslagen uitkomst van voor deze uitrol als verouderd wordt gemeld en eenmaal opnieuw berekend moet worden
+- test.yml draait alleen nog op main en als poort in Build & Push
+
 ### 🐛 Hersteld na review (O-2026-12-24-05): uitkomsten kunnen verschuiven
 
 Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen uitkomst die niet meer bij de invoer hoort, krijgt een melding.

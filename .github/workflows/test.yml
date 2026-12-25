@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, feat/obl-herstel]
+    branches: [main]
   pull_request:
   # Testpoort van deploy.yml
   workflow_call:
