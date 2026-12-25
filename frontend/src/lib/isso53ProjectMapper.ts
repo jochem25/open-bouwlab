@@ -282,16 +282,16 @@ export function toIsso53LegacyProject(
   };
 
   // ventilation: systemType uit de sidecar (al camelCase ISSO 53-vorm).
-  // Overige velden uit V1 VentilationConfig (snake→camel). frost_protection
-  // is in V1 een enum-string (FrostProtectionType); de ISSO 53-kern verwacht
-  // `Option<f64>` → niet 1:1 mapbaar, dus weglaten (serde skip = None).
+  // Overige velden uit V1 VentilationConfig (snake→camel, ook de enum-waarde
+  // van frost_protection).
   const v = project.ventilation;
   const ventilation: Record<string, unknown> = {
     systemType: isso53Building.ventilationSystem,
     bouwfase: isso53Building.bouwfase,
     hasHeatRecovery: v?.has_heat_recovery ?? false,
     heatRecoveryEfficiency: v?.heat_recovery_efficiency ?? null,
-    frostProtection: null,
+    frostProtection:
+      v?.frost_protection?.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) ?? null,
     supplyTemperature: v?.supply_temperature ?? null,
     hasPreheating: v?.has_preheating ?? false,
     preheatingTemperature: v?.preheating_temperature ?? null,

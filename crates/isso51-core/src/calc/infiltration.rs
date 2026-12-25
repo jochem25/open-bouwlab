@@ -241,6 +241,7 @@ mod measured_qv10_tests {
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         };
         let qi = compute_norm_qi(&b, VentilationSystemType::SystemD).unwrap();
         let qi_per_ag = qi / b.total_floor_area;
@@ -303,6 +304,7 @@ mod norm_method_tests {
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         }
     }
 

@@ -43,7 +43,8 @@ export function HelpGebruik() {
           <Step nr={4} title="Ventilatie instellen">
             Kies het ventilatiesysteem (A t/m E) en de debieten per vertrek.
             Bij systeem D met WTW wordt de toevoertemperatuur θ_t afgeleid uit
-            het WTW-rendement (ISSO 51 Tabel 2.14, erratum). De{" "}
+            het WTW-rendement en de vorstbeveiliging (ISSO 51 bijlage C; bij
+            onbekend telt 75% van het rendement mee). De{" "}
             <Kbd>Ventilatiebalans</Kbd>-pagina helpt bij het opstellen van een
             kloppende toevoer/afvoer-balans volgens BBL-minimums.
           </Step>

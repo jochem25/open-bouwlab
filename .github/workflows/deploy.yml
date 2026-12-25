@@ -1,5 +1,8 @@
 name: Build & Push
 
+# Bouwt na groene tests een image met een versielabel. Dat staat daarmee nog
+# niet live: `:latest` wordt alleen verzet door release.yml (handmatig).
+
 on:
   push:
     branches: [main]
@@ -27,7 +30,13 @@ env:
   IMAGE_NAME: jochem25/open-bouwlab
 
 jobs:
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
   build-and-push:
+    needs: tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,6 +52,7 @@ jobs:
           VERSION="${SEMVER}-build.${{ github.run_number }}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Version: $VERSION"
+          echo "Versielabel voor release.yml: $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Log in to GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -56,9 +66,10 @@ jobs:
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=${{ steps.version.outputs.version }}
-            type=raw,value=latest
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0

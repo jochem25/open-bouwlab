@@ -104,8 +104,17 @@ pub fn import_uniec3(bytes: &[u8]) -> Result<Uniec3Import> {
                 return Err(Uniec3ImportError::UtilityUnsupported(tgeb.to_string()));
             }
         }
-        None => false,
+        None => {
+            warnings.push("GEB_TYPEGEB ontbreekt → woning aangenomen".to_string());
+            false
+        }
     };
+    if raw.building_count > 1 {
+        warnings.push(format!(
+            "het bestand bevat {} gebouwen → alleen het eerste is ingelezen",
+            raw.building_count
+        ));
+    }
 
     let project_name = raw
         .summary
@@ -115,6 +124,10 @@ pub fn import_uniec3(bytes: &[u8]) -> Result<Uniec3Import> {
         .to_string();
 
     let idx = parse::EntityIndex::new(raw.entities, raw.relations);
+
+    let construction_year = idx.of_type("GEB").into_iter().find_map(|g| {
+        g.num("GEB_OPLVJR").or_else(|| g.num("GEB_BWJR")).map(|jaar| jaar as u32)
+    });
 
     let beng_geometry = geometry::map_geometry(&idx, &mut warnings)?;
     beng_geometry
@@ -145,6 +158,7 @@ pub fn import_uniec3(bytes: &[u8]) -> Result<Uniec3Import> {
     project.shared.building_type = building_type;
     project.shared.gross_floor_area_m2 = Some(gross_floor_area);
     project.shared.q_v10_spec_dm3_s_m2 = q_v10;
+    project.shared.construction_year = construction_year;
     project.beng_geometry = Some(beng_geometry);
     project.energy = Some(energy);
 

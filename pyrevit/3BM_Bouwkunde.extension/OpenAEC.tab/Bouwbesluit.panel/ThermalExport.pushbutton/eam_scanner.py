@@ -28,12 +28,17 @@ import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "lib"))
 from warmteverlies.unit_utils import (
+    eid_value,
     internal_to_sqm,
     internal_to_meters,
     internal_to_mm,
     get_param_value,
 )
-from warmteverlies.constants import FEET_TO_M
+from warmteverlies.constants import (
+    CONDUCTIVITY_TO_SI,
+    FEET_TO_M,
+    GROUND_LEVEL_MAX_M,
+)
 
 
 # =============================================================================
@@ -60,16 +65,35 @@ def _angle_to_compass(angle_deg):
     return best
 
 
-def _normal_to_compass(normal):
-    """Bereken kompasrichting uit een surface normal XYZ vector.
+def get_project_north_deg(doc):
+    """Werkelijke richting van projectnoord (Y-as), graden met de klok mee.
 
-    Revit: X = Oost, Y = Noord. We berekenen de hoek vanaf Noord (Y-as), CW.
+    0 als projectnoord gelijk is aan het echte noorden. Gemeten met twee
+    punten in gedeelde coordinaten, dus zonder aanname over het teken.
+    """
+    try:
+        location = doc.ActiveProjectLocation
+        origin = location.GetProjectPosition(XYZ(0, 0, 0))
+        north = location.GetProjectPosition(XYZ(0, 100, 0))
+        return math.degrees(math.atan2(
+            north.EastWest - origin.EastWest,
+            north.NorthSouth - origin.NorthSouth,
+        )) % 360
+    except Exception:
+        return None
+
+
+def _normal_to_compass(normal, project_north_deg=0.0):
+    """Bereken de werkelijke kompasrichting uit een surface normal.
+
+    In het model is Y projectnoord; project_north_deg draait dat naar het
+    echte noorden.
     """
     angle_rad = math.atan2(normal.X, normal.Y)
     angle_deg = math.degrees(angle_rad)
     if angle_deg < 0:
         angle_deg += 360
-    return _angle_to_compass(angle_deg)
+    return _angle_to_compass(angle_deg + (project_north_deg or 0.0))
 
 
 # =============================================================================
@@ -135,6 +159,11 @@ def _polyloop_area_sqft(polyloop):
         area += normal.X * cross.X + normal.Y * cross.Y + normal.Z * cross.Z
 
     return abs(area) / 2.0
+
+
+def _lowest_point_m(polyloop):
+    """Laagste punt van een polyloop in meters."""
+    return min(p.Z for p in polyloop.GetPoints()) * FEET_TO_M
 
 
 def _polyloop_to_2d(polyloop):
@@ -236,7 +265,7 @@ def _get_lambda(material):
         if thermal_asset is None:
             return None
 
-        return thermal_asset.ThermalConductivity
+        return thermal_asset.ThermalConductivity * CONDUCTIVITY_TO_SI
     except Exception:
         return None
 
@@ -277,13 +306,20 @@ def _extract_eam_opening(doc, opening, constr_id, opening_idx):
             dy = max(ys) - min(ys)
             dz = max(zs) - min(zs)
 
-            # Breedte = max van dx, dy; hoogte = dz (voor wanden)
-            width_ft = max(dx, dy)
-            height_ft = dz if dz > 0.01 else max(dx, dy)
             if dz < 0.01:
-                # Horizontale opening (daklicht) — gebruik dx en dy
+                # Horizontale opening (daklicht)
                 width_ft = dx
                 height_ft = dy
+            else:
+                # Horizontaal gemeten langs de wand; dx of dy alleen is te
+                # klein bij een wand die schuin op de assen staat.
+                width_ft = math.sqrt(dx ** 2 + dy ** 2)
+                height_ft = dz
+            # Oppervlakte is leidend: ook bij een schuin dakraam of een
+            # niet-rechthoekige opening klopt breedte x hoogte dan.
+            area_sqft = _polyloop_area_sqft(polyloop)
+            if area_sqft > 0 and dz >= 0.01:
+                height_ft = area_sqft / width_ft
 
             opening_dict["width_mm"] = round(width_ft * FEET_TO_M * 1000, 0)
             opening_dict["height_mm"] = round(height_ft * FEET_TO_M * 1000, 0)
@@ -313,7 +349,7 @@ def _extract_eam_opening(doc, opening, constr_id, opening_idx):
     try:
         orig_id = opening.OriginatingElementId
         if orig_id is not None and orig_id != ElementId.InvalidElementId:
-            opening_dict["revit_element_id"] = orig_id.IntegerValue
+            opening_dict["revit_element_id"] = eid_value(orig_id)
             orig_elem = doc.GetElement(orig_id)
             if orig_elem is not None:
                 try:
@@ -367,7 +403,7 @@ def _build_room_map(doc, eam, output):
             continue
 
         space_name = space_elem.SpaceName or "Space"
-        space_id = space.IntegerValue
+        space_id = eid_value(space)
 
         # Probeer gekoppelde Revit Room te vinden via CADObjectUniqueId
         revit_room = None
@@ -384,7 +420,7 @@ def _build_room_map(doc, eam, output):
                 for room in collector:
                     if room.UniqueId == cad_uid:
                         revit_room = room
-                        revit_id = room.Id.IntegerValue
+                        revit_id = eid_value(room.Id)
                         break
         except Exception:
             pass
@@ -523,6 +559,8 @@ def scan_thermal_shell(doc, output=None):
     constructions = []
     openings = []
     constr_counter = 0
+    floors_above_outside = 0
+    project_north_deg = get_project_north_deg(doc)
     opening_counter = 0
 
     surfaces = eam.GetAnalyticalSurfaces()
@@ -562,7 +600,7 @@ def scan_thermal_shell(doc, output=None):
             try:
                 analytical_space = surface.GetAnalyticalSpace()
                 if analytical_space is not None:
-                    space_int_id = analytical_space.IntegerValue
+                    space_int_id = eid_value(analytical_space)
                     room_a_dict = room_map.get(space_int_id)
             except Exception:
                 pass
@@ -577,7 +615,7 @@ def scan_thermal_shell(doc, output=None):
             try:
                 adj_space = surface.GetAdjacentAnalyticalSpace()
                 if adj_space is not None and adj_space != ElementId.InvalidElementId:
-                    adj_int_id = adj_space.IntegerValue
+                    adj_int_id = eid_value(adj_space)
                     room_b_dict = room_map.get(adj_int_id)
                     if room_b_dict is not None:
                         adj_type = "room"
@@ -586,11 +624,15 @@ def scan_thermal_shell(doc, output=None):
 
             if room_b_dict is None:
                 # Geen adjacent space: buiten of grond
-                if orientation == "floor":
+                if orientation == "floor" and (
+                    _lowest_point_m(polyloop) < GROUND_LEVEL_MAX_M
+                ):
                     room_b_dict = _PSEUDO_GROUND
                     adj_type = "ground"
                     has_ground = True
                 else:
+                    if orientation == "floor":
+                        floors_above_outside += 1
                     room_b_dict = _PSEUDO_OUTSIDE
                     adj_type = "outside"
                     has_outside = True
@@ -601,7 +643,7 @@ def scan_thermal_shell(doc, output=None):
             # Compass richting voor wanden
             compass = None
             if is_vertical:
-                compass = _normal_to_compass(normal)
+                compass = _normal_to_compass(normal, project_north_deg)
 
             # Source element voor laagopbouw
             source_element = None
@@ -611,7 +653,7 @@ def scan_thermal_shell(doc, output=None):
                 orig_id = surface.OriginatingElementId
                 if orig_id is not None and orig_id != ElementId.InvalidElementId:
                     source_element = doc.GetElement(orig_id)
-                    revit_element_id = orig_id.IntegerValue
+                    revit_element_id = eid_value(orig_id)
                     if source_element is not None:
                         try:
                             et = doc.GetElement(source_element.GetTypeId())
@@ -696,6 +738,19 @@ def scan_thermal_shell(doc, output=None):
         "openings": openings,
         "open_connections": [],
     }
+
+    if output and floors_above_outside:
+        output.print_md(
+            "**Controleren:** {0} vloer(en) boven maaiveld zonder ruimte "
+            "eronder zijn als buitenlucht geexporteerd.".format(
+                floors_above_outside
+            )
+        )
+    if output and project_north_deg is None:
+        output.print_md(
+            "**Controleren:** het echte noorden is niet te bepalen; "
+            "kompasrichtingen volgen projectnoord."
+        )
 
     if output:
         output.print_md(

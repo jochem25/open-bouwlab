@@ -23,6 +23,7 @@ export function useVentilationBalance() {
     (s) => s.updateVentilationRoom,
   );
   const setVentilationSystem = useProjectStore((s) => s.setVentilationSystem);
+  const setOccupancyDensity = useProjectStore((s) => s.setOccupancyDensity);
   const addVentilationUnit = useProjectStore((s) => s.addVentilationUnit);
   const updateVentilationUnit = useProjectStore(
     (s) => s.updateVentilationUnit,
@@ -36,8 +37,13 @@ export function useVentilationBalance() {
 
   // Per-room BBL-eis (dm³/s), afgeleid uit project.rooms + bestaande sidecar.
   const ventilationRooms = useMemo(
-    () => deriveVentilationDemand(project, ventilation.rooms),
-    [project, ventilation.rooms],
+    () =>
+      deriveVentilationDemand(
+        project,
+        ventilation.rooms,
+        ventilation.occupancyDensities,
+      ),
+    [project, ventilation.rooms, ventilation.occupancyDensities],
   );
 
   // Gebouwbrede overdruk-verdeling: toevoer-overschot naar afvoerruimtes,
@@ -58,7 +64,7 @@ export function useVentilationBalance() {
   );
 
   /**
-   * Schrijf de bezetting (personen-toeslag). Schrijft óók de huidige
+   * Schrijf het aantal personen. Schrijft óók de huidige
    * effectieve functie mee zodat een verse sidecar-entry niet terugvalt op de
    * generieke base-default ("verblijfsruimte") en daarmee bv. een
    * keuken-classificatie zou overschrijven.
@@ -79,9 +85,11 @@ export function useVentilationBalance() {
   const unitCapacity = useMemo(() => {
     let supply = 0;
     let exhaust = 0;
+    let occupancyMissing = 0;
     for (const vr of Object.values(ventilationRooms)) {
       supply += vr.requiredSupplyDm3s;
       exhaust += vr.requiredExhaustDm3s;
+      if (vr.occupancySource === "missing") occupancyMissing += 1;
     }
     return checkUnitCapacity(
       ventilation.units,
@@ -89,6 +97,7 @@ export function useVentilationBalance() {
       supply,
       exhaust,
       ventilation.system,
+      occupancyMissing,
     );
   }, [
     ventilationRooms,
@@ -129,6 +138,7 @@ export function useVentilationBalance() {
     changeFunction,
     changeOccupancy,
     setSystem: setVentilationSystem,
+    setOccupancyDensity,
     unitCapacity,
     assignCatalogUnit,
     addCustomUnit,

@@ -64,6 +64,8 @@ pub fn calculate_from_json(input_json: &str) -> Result<String> {
 /// Complete ProjectResult with per-room and building-level results.
 pub fn calculate(project: &Project) -> Result<ProjectResult> {
     validate::validate_project(project)?;
+    let project = resolve_thermal_bridges(project);
+    let project = &resolve_unheated_rooms(&project);
 
     // Single-pass berekening (ISSO 51:2023 §4.3.1): elk vertrek krijgt
     // onafhankelijk `Φ_hu,i = P × A_g` (Formule 4.15). Geen hoofdruimte-
@@ -72,7 +74,7 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
     // Bereken Ū (oppervlakte-gewogen gemiddelde U-waarde van de schil) over
     // alle vertrekken. Stuurt twee dingen:
     //  1. Δθ_v-selectie: delta_v_high (Ū > 0.5) of delta_v_low (Ū ≤ 0.5).
-    //  2. Opwarmtoeslag-afkoeling: 2 K nieuwbouw, resp. 1 K bij Ū ≤ 0.5.
+    //  2. Opwarmtoeslag-afkoeling (Afb. 2.6/2.7): 1 K bij Ū ≤ 0.5.
     //
     // Definitie (ISSO 51:2023 p.44, opmerking bij Afb. 2.7, letterlijk):
     //   "Ū = oppervlakte gewogen gemiddelde U-waarde (incl. thermische
@@ -84,7 +86,8 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
     // zijn gewone U-waarde — de norm spreekt van "U-waarde", niet van de
     // equivalente U_e uit Figuur 4.2, dus géén U_equiv hier. Grondwanden
     // (kelderwanden) noemt de norm niet en blijven buiten de weging.
-    let (total_a_ext, total_au_ext) = project.rooms.iter().fold((0.0, 0.0), |(a, au), room| {
+    let heated_rooms = || project.rooms.iter().filter(|r| !r.unheated);
+    let (total_a_ext, total_au_ext) = heated_rooms().fold((0.0, 0.0), |(a, au), room| {
         room.constructions
             .iter()
             .filter(|c| {
@@ -103,8 +106,8 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
     });
     // Fallback bij een lege externe schil (total_a_ext == 0.0 — bv. een puur
     // intern vertrek of een ontaarde test-input): geen division-by-zero, maar
-    // Ū = 1.0. Dat is een conservatieve keuze — Ū = 1.0 > 0.5 → afkoeling 2 K
-    // (hoogste nieuwbouw-P) en delta_v_high — i.p.v. stilzwijgend de
+    // Ū = 1.0. Dat is een conservatieve keuze — Ū = 1.0 > 0.5 → afkoeling uit
+    // Afb. 2.7 en delta_v_high — i.p.v. stilzwijgend de
     // best-geïsoleerde 1 K-tak te kiezen voor een gebouw waarvan de isolatie
     // onbekend is.
     let u_bar = if total_a_ext > 0.0 { total_au_ext / total_a_ext } else { 1.0 };
@@ -113,7 +116,12 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
     // Gebouwbrede opwarmtoeslag-ingangen (Tabel 2.10). Afkoeling uit Ū,
     // zwaarte uit c_eff. Deze zijn voor alle vertrekken gelijk; alleen A_g
     // (room.floor_area) varieert per vertrek.
-    let hu_cooling_k = calc::heating_up::newbuild_cooling_k(u_bar);
+    let hu_cooling_k = calc::heating_up::cooling_k(
+        &project.building,
+        calc::heating_up::is_between_neighbors(&project.rooms),
+        project.ventilation.has_heat_recovery,
+        u_bar,
+    );
     let hu_mass = calc::heating_up::building_thermal_mass(&project.building);
 
     // Vloerverwarming-in-alle-vertrekken (ISSO 51:2023 §4.3 p.70 → Φ_hu = 0)
@@ -124,11 +132,15 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
     // verplicht: een lege `.all()` is vacuously true en zou anders ten onrechte
     // Φ_hu = 0 forceren voor een project zonder vertrekken.
     let all_floor_heating =
-        !project.rooms.is_empty() && project.rooms.iter().all(|r| r.heating_system.is_floor_heating());
+        heated_rooms().count() > 0 && heated_rooms().all(|r| r.heating_system.is_floor_heating());
 
     let mut room_results: Vec<result::RoomResult> = Vec::with_capacity(project.rooms.len());
 
     for room in &project.rooms {
+        if room.unheated {
+            room_results.push(result::RoomResult::unheated(room));
+            continue;
+        }
         let room_result = calc::room_load::calculate_room(
             room,
             &project.rooms,
@@ -143,9 +155,22 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
         room_results.push(room_result);
     }
 
+    // Gebouwniveau gebruikt c_z uit tabel 2.15, de vertrekken uit tabel 2.16.
+    let phi_t_iabe_shell = heated_rooms()
+        .map(|room| {
+            calc::room_load::neighbor_loss_shell(
+                room,
+                &project.rooms,
+                &project.building,
+                &project.climate,
+            )
+        })
+        .sum();
+
     // Build summary
     let summary = build_summary(
         &room_results,
+        phi_t_iabe_shell,
         project.climate.theta_e,
         project.ventilation.system_type,
         project.building.aggregation_method,
@@ -155,6 +180,48 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
         rooms: room_results,
         summary,
     })
+}
+
+/// Vul de projectkeuze voor de forfaitaire koudebrugtoeslag (tabel 2.2) in op
+/// de elementen, zodat elke afnemer (H_T,ie, Ū, grond) dezelfde ΔU_TB ziet. Een
+/// eigen `custom_delta_u_tb` op een element gaat voor.
+fn resolve_thermal_bridges(project: &Project) -> std::borrow::Cow<'_, Project> {
+    use std::borrow::Cow;
+    let Some(situation) = project.building.thermal_bridge_situation else {
+        return Cow::Borrowed(project);
+    };
+    let mut resolved = project.clone();
+    for element in resolved.rooms.iter_mut().flat_map(|r| &mut r.constructions) {
+        if element.use_forfaitaire_thermal_bridge && element.custom_delta_u_tb.is_none() {
+            element.custom_delta_u_tb = Some(situation.delta_u_tb());
+        }
+    }
+    Cow::Owned(resolved)
+}
+
+/// Vlakken naar een ruimte die als onverwarmd is gemarkeerd rekenen met f_k
+/// (formule 4.10), ook als ze nog als binnenvlak zijn ingevoerd.
+fn resolve_unheated_rooms(project: &Project) -> std::borrow::Cow<'_, Project> {
+    use model::enums::BoundaryType;
+    use std::borrow::Cow;
+    let unheated: Vec<String> = project
+        .rooms
+        .iter()
+        .filter(|r| r.unheated)
+        .map(|r| r.id.clone())
+        .collect();
+    if unheated.is_empty() {
+        return Cow::Borrowed(project);
+    }
+    let mut resolved = project.clone();
+    for element in resolved.rooms.iter_mut().flat_map(|r| &mut r.constructions) {
+        if element.boundary_type == BoundaryType::AdjacentRoom
+            && element.adjacent_room_id.as_ref().is_some_and(|id| unheated.contains(id))
+        {
+            element.boundary_type = BoundaryType::UnheatedSpace;
+        }
+    }
+    Cow::Owned(resolved)
 }
 
 /// Build the building-level summary from per-room results.
@@ -179,6 +246,7 @@ pub fn calculate(project: &Project) -> Result<ProjectResult> {
 /// - `connection_capacity = Φ_basis_total + Φ_extra_quadratic`.
 fn build_summary(
     rooms: &[result::RoomResult],
+    phi_t_iabe_shell: f64,
     theta_e: f64,
     ventilation_system_type: model::enums::VentilationSystemType,
     aggregation_method: model::enums::AggregationMethod,
@@ -187,7 +255,6 @@ fn build_summary(
 
     let mut total_envelope_loss = 0.0; // inclusief Φ_T,iae (h_t_unheated × Δθ)
     let mut total_envelope_no_iae = 0.0; // exclusief Φ_T,iae (Vabi-conventie)
-    let mut total_neighbor_loss = 0.0;
     let mut total_ventilation_loss = 0.0;
     let mut total_heating_up = 0.0;
     let mut total_system_losses = 0.0;
@@ -203,8 +270,6 @@ fn build_summary(
 
         total_envelope_loss += phi_t_ie + phi_t_iae + phi_t_ig + phi_t_iw;
         total_envelope_no_iae += phi_t_ie + phi_t_ig + phi_t_iw;
-
-        total_neighbor_loss += r.transmission.h_t_adjacent_buildings * theta_diff;
 
         total_ventilation_loss += r.ventilation.phi_v;
         total_heating_up += r.heating_up.phi_hu;
@@ -258,8 +323,8 @@ fn build_summary(
         | VentilationSystemType::SystemE => total_ventilation_loss.max(0.0),
     };
 
-    // Φ_T,iaBE = som van transmissie naar aangrenzende gebouwen.
-    let phi_t_iabe_building = total_neighbor_loss;
+    // Φ_T,iaBE = transmissie naar aangrenzende gebouwen, c_z uit tabel 2.15.
+    let phi_t_iabe_building = phi_t_iabe_shell;
 
     let phi_hu_building = total_heating_up;
 
@@ -302,7 +367,7 @@ fn build_summary(
 
     BuildingSummary {
         total_envelope_loss,
-        total_neighbor_loss,
+        total_neighbor_loss: phi_t_iabe_shell,
         total_ventilation_loss,
         total_heating_up,
         total_system_losses,
@@ -395,6 +460,7 @@ mod tests {
                 c_eff: None,
                 built_after_2015: true,
                 all_floor_heating: false,
+                thermal_bridge_situation: None,
             },
             // Old ISSO 51 example used θ_b = 15°C (erratum 2023 changed to 17°C)
             climate: DesignConditions {
@@ -667,6 +733,7 @@ mod tests {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         }
     }
 
@@ -690,10 +757,12 @@ mod tests {
             r1.transmission.h_t_adjacent_rooms
         );
 
-        // Expected: Φ_T ≈ 1247 W
+        // Het rekenvoorbeeld (oude editie) geeft 1247 W met c_z = 0,5 voor alle
+        // buren. ISSO 51:2023 par. 2.8.1: wand 0,67, plafond 0,5, vloer 0, dus
+        // H_T,ib = 0,67 × 6,27 + 0,5 × 16,45 = 12,43 en Φ_T ≈ 1138 W.
         assert!(
-            (r1.transmission.phi_t - 1247.0).abs() < 20.0,
-            "Φ_T = {}, expected ~1247",
+            (r1.transmission.phi_t - 1138.0).abs() < 20.0,
+            "Φ_T = {}, expected ~1138",
             r1.transmission.phi_t
         );
     }
@@ -729,10 +798,10 @@ mod tests {
     }
 
     /// FIX C — lege externe schil (`total_a_ext == 0.0`) mag niet paniekken of
-    /// NaN produceren; de `u_bar`-fallback van 1.0 moet de conservatieve 2 K-tak
-    /// kiezen (P uit de 2 K-kolom van Tabel 2.10), niet de 1 K-tak.
+    /// NaN produceren; de `u_bar`-fallback van 1.0 moet Afb. 2.7 volgen
+    /// (portiek tussen buren, zonder WTW: 2 K), niet de 1 K-tak.
     #[test]
-    fn test_u_bar_fallback_empty_envelope_uses_2k() {
+    fn test_u_bar_fallback_empty_envelope_uses_figure_2_7() {
         let mut project = create_portiekwoning();
         // Strip alle Exterior-constructies → total_a_ext == 0.0 in `calculate`.
         for room in &mut project.rooms {
@@ -757,7 +826,7 @@ mod tests {
         // (geen c_eff → Heavy default). Bevestigt dat de fallback de 2 K-kolom
         // pakt en geen NaN/0 oplevert.
         assert_eq!(
-            calc::heating_up::newbuild_cooling_k(1.0),
+            calc::heating_up::cooling_k(&project.building, true, false, 1.0),
             2.0,
             "u_bar-fallback moet 2 K geven"
         );
@@ -784,11 +853,12 @@ mod tests {
     ///
     /// (a) Een slecht geïsoleerde grondvloer moet de klassegrens Ū = 0,5
     ///     kunnen verschuiven: wand U=0,4 + grondvloer U=0,8 → Ū = 0,6 > 0,5
-    ///     → afkoeling 2 K → P = 22 W/m² (Tabel 2.10, Z, 2 h).
+    ///     → afkoeling 3 K (Afb. 2.7, geen onderbuur) → P = 33 W/m²
+    ///     (Tabel 2.10, Z, 2 h).
     /// (b) Controle: zelfde geometrie met goed geïsoleerde grondvloer U=0,1
     ///     → Ū = 0,25 ≤ 0,5 → afkoeling 1 K → P = 11 W/m².
     /// (c) ΔU_TB-aspect: wand U=0,45 forfaitair (+0,1) → Ū = 0,55 > 0,5 →
-    ///     P = 22; zonder forfaitaire vlag Ū = 0,45 ≤ 0,5 → P = 11.
+    ///     P = 33; zonder forfaitaire vlag Ū = 0,45 ≤ 0,5 → P = 11.
     #[test]
     fn test_u_bar_includes_ground_floor_and_delta_u_tb() {
         use construction::ConstructionElement;
@@ -818,7 +888,7 @@ mod tests {
             uw_breakdown: None,
         };
 
-        let mut with_constructions = |constructions: Vec<ConstructionElement>| {
+        let with_constructions = |constructions: Vec<ConstructionElement>| {
             let mut project = create_portiekwoning();
             project.rooms[0].constructions = constructions;
             calculate(&project).unwrap().rooms[0].heating_up.p
@@ -830,8 +900,8 @@ mod tests {
             mk_element("grondvloer", 10.0, 0.8, BoundaryType::Ground, VerticalPosition::Floor, false),
         ]);
         assert!(
-            (p_bad_floor - 22.0).abs() < 1e-9,
-            "grondvloer U=0,8 → Ū=0,6 > 0,5 → 2 K → P=22, kreeg {p_bad_floor}"
+            (p_bad_floor - 33.0).abs() < 1e-9,
+            "grondvloer U=0,8 → Ū=0,6 > 0,5 → 3 K → P=33, kreeg {p_bad_floor}"
         );
 
         // (b) Goed geïsoleerde grondvloer houdt Ū onder 0,5: (4+1)/20 = 0,25.
@@ -852,8 +922,8 @@ mod tests {
             mk_element("wand", 10.0, 0.45, BoundaryType::Exterior, VerticalPosition::Wall, false),
         ]);
         assert!(
-            (p_with_tb - 22.0).abs() < 1e-9,
-            "forfaitaire ΔU_TB → Ū=0,55 > 0,5 → P=22, kreeg {p_with_tb}"
+            (p_with_tb - 33.0).abs() < 1e-9,
+            "forfaitaire ΔU_TB → Ū=0,55 > 0,5 → P=33, kreeg {p_with_tb}"
         );
         assert!(
             (p_without_tb - 11.0).abs() < 1e-9,

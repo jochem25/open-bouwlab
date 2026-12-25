@@ -380,8 +380,10 @@ export function applyEditsToProject(
 
       // Update room function if user changed type from heated↔unheated
       let updatedRoom = room;
-      if (editedType === "unheated" && room.function !== "storage") {
-        updatedRoom = { ...room, function: "storage" };
+      if (editedType === "unheated") {
+        updatedRoom = { ...room, function: "storage", unheated: true };
+      } else if (editedType === "heated" && room.unheated) {
+        updatedRoom = { ...room, unheated: false };
       }
 
       // Zone-koppeling uit de Revit-export (zie doc-comment).

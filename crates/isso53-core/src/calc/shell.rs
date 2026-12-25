@@ -4,7 +4,7 @@
 //! capacity during preliminary design / feasibility study.
 
 use crate::error::Result;
-use crate::model::{Project, BoundaryType, GebruiksFunctie, VentilationSystemType};
+use crate::model::{Project, BoundaryType, GebruiksFunctie};
 use crate::model::enums::VerticalPosition;
 use crate::tables::thermal_bridge::DELTA_U_TB_DEFAULT;
 use crate::tables::adjacent_unheated::f_k;
@@ -123,15 +123,12 @@ pub fn calculate_shell(project: &Project) -> Result<f64> {
     let phi_t_build = h_t_total * (theta_i_building - theta_e);
 
     // Calculate Φ_V,build based on ventilation system type
-    let phi_v_build = match project.ventilation.system_type {
-        VentilationSystemType::SystemD => {
-            // Mechanical supply + extract: Φ_V = (H_i + H_v) × Δθ (formule 3.18)
-            (h_i_total + h_v_total) * (theta_i_building - theta_e)
-        },
-        _ => {
-            // Natural supply: Φ_V = max(H_i, H_v) × Δθ (formule 3.19)
-            h_i_total.max(h_v_total) * (theta_i_building - theta_e)
-        }
+    let phi_v_build = if project.ventilation.system_type.has_natural_supply() {
+        // Natural supply: Φ_V = max(H_i, H_v) × Δθ (formule 3.19)
+        h_i_total.max(h_v_total) * (theta_i_building - theta_e)
+    } else {
+        // Mechanical supply: Φ_V = (H_i + H_v) × Δθ (formule 3.18)
+        (h_i_total + h_v_total) * (theta_i_building - theta_e)
     };
 
     // For shell method: simplified assumptions

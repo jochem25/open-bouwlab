@@ -10,7 +10,7 @@
  * Pure functies — geen React, geen store, geen side-effects.
  */
 
-import type { Spacer, UwBreakdown } from "../types/project";
+import type { FrameType, Spacer, UwBreakdown } from "../types/project";
 
 import { spacerPsiG } from "./spacerTable";
 
@@ -38,6 +38,8 @@ export interface UwInput {
   u_f: number;
   /** Randafstandhouder-type; `null` = volledig handmatige Ψ_g. */
   spacer: Spacer | null;
+  /** Kozijnmateriaal voor de Ψ_g-tabelwaarde; afwezig = hout of kunststof. */
+  frame_type?: FrameType;
   /** Effectieve Ψ_g in W/(m·K) — relevant zodra `psi_g_is_manual` true is. */
   psi_g: number;
   /** `true` = `psi_g` is een handmatige override op de spacer-tabelwaarde. */
@@ -100,7 +102,7 @@ function round(value: number, decimals: number): number {
  */
 export function resolvePsiG(input: UwInput): number {
   if (input.psi_g_is_manual) return input.psi_g;
-  const fromTable = spacerPsiG(input.spacer);
+  const fromTable = spacerPsiG(input.spacer, input.frame_type);
   return fromTable ?? input.psi_g;
 }
 
@@ -311,6 +313,7 @@ export function toUwBreakdown(
     l_g_m: result.geometry.l_g_m,
     u_w: result.u_w,
   };
+  if (input.frame_type) breakdown.frame_type = input.frame_type;
   if (sources?.u_g_source) breakdown.u_g_source = sources.u_g_source;
   if (sources?.u_f_source) breakdown.u_f_source = sources.u_f_source;
   return breakdown;
@@ -327,6 +330,7 @@ export function fromUwBreakdown(b: UwBreakdown): UwInput {
     u_g: b.u_g,
     u_f: b.u_f,
     spacer: b.spacer ?? null,
+    ...(b.frame_type ? { frame_type: b.frame_type } : {}),
     psi_g: b.psi_g,
     psi_g_is_manual: b.psi_g_is_manual,
   };

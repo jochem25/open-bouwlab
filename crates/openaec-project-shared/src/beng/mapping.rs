@@ -6,7 +6,7 @@
 //! `-automation`) hebben elk hun eigen runtime-typen. Deze module is de enige
 //! plek waar die twee werelden elkaar raken. **Alle defaults-bij-`None` horen
 //! hier** (HR-107 als HR-klasse afwezig, η_dist 0,95, f_reg 0,97, SFP-forfait
-//! tabel 11.23 = 0,125 W/(m³/h), DWTW-douche-aandeel 0,4, warmtepomp-SCOP-
+//! tabel 11.23 = 0,125 W/(m³/h), DWTW-douche-aandeel uit tabel 13.7, warmtepomp-SCOP-
 //! forfaits): zo blijft [`crate::beng::compute_beng`] vrij van
 //! magische getallen en staat elke aanname op één traceerbare plek.
 //!
@@ -16,12 +16,14 @@
 //! zijn invoermodel is bewust **niet** overgenomen (dat concurreert met
 //! [`crate::ProjectV2`]).
 
-use nta8800_automation::{AutomationConfig, BacsClass};
+use nta8800_automation::{AutomationConfig, BacsClass, InstallationPower};
 use nta8800_cooling::CoolingSystem;
+use nta8800_dhw::model::recovery::{douche_aandeel, DwtwAansluiting};
 use nta8800_dhw::model::{DhwGenerationSystem, DouchewtwRecovery};
 use nta8800_ep::EnergyCarrier as EpCarrier;
 use nta8800_heating::model::{
-    ControlFactor, DistributionSystem, EmissionSystem, GenerationSystem, HRClass,
+    ControlSystem, DistributionSystem, EmissionSystem, GenerationSystem, HRClass, HeatEmission,
+    HydraulicBalancing,
 };
 use nta8800_model::zoning::UsageFunction;
 use nta8800_pv::{PvError, PvSystem};
@@ -29,7 +31,7 @@ use nta8800_ventilation::model::{AirFlow, VentilationSystem, WtwSpecification};
 
 use crate::energy::{
     AutomationInput, BacsClassInput, CoolingGeneratorType, CoolingInput, DhwGeneratorType, DhwInput,
-    HeatEmissionType, HeatGeneratorType, HeatingInput, HrBoilerClass, PvInput, VentilationInput,
+    DwtwConnection, HeatingControlType, HydraulicBalancingType, HeatEmissionType, HeatGeneratorType, HeatingInput, HrBoilerClass, PvInput, VentilationInput,
     VentilationSystemType,
 };
 
@@ -42,22 +44,14 @@ use crate::energy::{
 /// [`DistributionSystem::default_insulated`].
 pub const DEFAULT_DISTRIBUTION_EFFICIENCY: f64 = 0.95;
 
-/// Regelfactor f_reg bij afwezige invoer (modulerende regeling). Consistent met
-/// de [`crate::energy::HeatingInput::control_factor`]-documentatie.
-pub const DEFAULT_CONTROL_FACTOR: f64 = 0.97;
-
 /// Forfaitair specifiek ventilatorvermogen f_SFP in W/(m³/h) — NTA 8800
 /// tabel 11.23, moderne DC-unit. Zelfde waarde als de TO-juli-keten.
 pub const DEFAULT_SFP_W_PER_M3H: f64 = 0.125;
 
-/// Aandeel douche in Q_W;nd (C_W;nd;sh) bij afwezige invoer — NTA 8800 §13.5.3
-/// woningbouw-forfait.
-pub const DEFAULT_DOUCHE_AANDEEL: f64 = 0.4;
-
-/// Forfaitaire grensvlak-factor voor stadsverwarming bij afwezige invoer.
-/// `< 1` reflecteert het verlies tussen gebouwgrens en afgifte; de primaire-
-/// energiefactor van het net zelf zit in H.5.
-pub const DEFAULT_DISTRICT_FACTOR: f64 = 0.9;
+/// Opwekkingsrendement bij externe warmtelevering: vaste waarde 1,0 voor
+/// verwarming (NTA 8800 par. 9.6.7.2, p. 356) en tapwater (par. 13.8.4.9.2,
+/// p. 652). De primaire-energiefactor van het net zit in H.5.
+pub const DEFAULT_DISTRICT_FACTOR: f64 = 1.0;
 
 /// **F3-stub** — forfaitaire SCOP voor een lucht/water-warmtepomp verwarming
 /// wanneer geen COP is opgegeven. NTA 8800 kent geen blanco-SCOP; deze waarde
@@ -98,28 +92,26 @@ pub const DEFAULT_PV_INVERTER_EFFICIENCY: f64 = 0.96;
 // Verwarming — [`HeatingInput`] → `nta8800-heating`
 // ---------------------------------------------------------------------------
 
-/// De vier keten-componenten die [`nta8800_heating::calculate_heating`] verwacht.
+/// De drie keten-componenten die [`nta8800_heating::calculate_heating`] verwacht.
 #[derive(Debug, Clone)]
 pub struct HeatingMapping {
     /// Opwekker (HR-ketel / warmtepomp / weerstand / stadsverwarming).
     pub generation: GenerationSystem,
-    /// Afgiftesysteem (bepaalt η_em).
-    pub emission: EmissionSystem,
+    /// Afgiftesysteem met regeling en inregeling (bepaalt Δθ_int;inc).
+    pub emission: HeatEmission,
     /// Distributiesysteem (η_dist).
     pub distribution: DistributionSystem,
-    /// Regelfactor f_reg.
-    pub control: ControlFactor,
 }
 
 /// Vertaal een [`HeatingInput`] naar de `nta8800-heating`-runtime-structs.
 ///
-/// Defaults-bij-`None`: HR-klasse → HR-107; η_dist → 0,95; f_reg → 0,97;
-/// afgifte → radiator HT; warmtepomp-SCOP → [`DEFAULT_HEAT_PUMP_SCOP_AIR`]/
+/// Defaults-bij-`None`: HR-klasse → HR-107; η_dist → 0,95;
+/// afgifte → radiator HT; regeling en inregelen → onbekend; warmtepomp-SCOP → [`DEFAULT_HEAT_PUMP_SCOP_AIR`]/
 /// [`DEFAULT_HEAT_PUMP_SCOP_GROUND`]; stadswarmte-factor →
 /// [`DEFAULT_DISTRICT_FACTOR`].
 ///
-/// De `η_dist`/`f_reg`-velden worden als struct-literal gezet (geen validatie
-/// hier); [`nta8800_heating::calculate_heating`] valideert ze en geeft een
+/// `η_dist` wordt als struct-literal gezet (geen validatie hier);
+/// [`nta8800_heating::calculate_heating`] valideert hem en geeft een
 /// [`nta8800_heating::HeatingError`] bij een waarde buiten (0, 1].
 #[must_use]
 pub fn map_heating(input: &HeatingInput) -> HeatingMapping {
@@ -147,16 +139,29 @@ pub fn map_heating(input: &HeatingInput) -> HeatingMapping {
         Some(HeatEmissionType::RadiantPanel) => EmissionSystem::RadiantPanel,
     };
 
+    let control = match input.control_type {
+        Some(HeatingControlType::MainRoomThermostat) => ControlSystem::MainRoomThermostat,
+        Some(HeatingControlType::CentralWithRoomValves) => ControlSystem::CentralWithRoomValves,
+        Some(HeatingControlType::IndividualPerRoom) => ControlSystem::IndividualPerRoom,
+        Some(HeatingControlType::Unknown) | None => ControlSystem::Unknown,
+    };
+    let balancing = match input.hydraulic_balancing {
+        Some(HydraulicBalancingType::Static) => HydraulicBalancing::Static,
+        Some(HydraulicBalancingType::Dynamic) => HydraulicBalancing::Dynamic,
+        Some(HydraulicBalancingType::NoneOrUnknown) | None => HydraulicBalancing::NoneOrUnknown,
+    };
+
     HeatingMapping {
         generation,
-        emission,
+        emission: HeatEmission {
+            system: emission,
+            control,
+            balancing,
+        },
         distribution: DistributionSystem {
             efficiency: input
                 .distribution_efficiency
                 .unwrap_or(DEFAULT_DISTRIBUTION_EFFICIENCY),
-        },
-        control: ControlFactor {
-            factor: input.control_factor.unwrap_or(DEFAULT_CONTROL_FACTOR),
         },
     }
 }
@@ -204,14 +209,24 @@ pub fn map_dhw_generation(input: &DhwInput) -> DhwGenerationSystem {
 }
 
 /// Vertaal het optionele DWTW-blok naar [`DouchewtwRecovery`]. `None` = geen
-/// unit. Douche-aandeel → [`DEFAULT_DOUCHE_AANDEEL`] bij afwezigheid.
+/// unit. Douche-aandeel bij afwezigheid uit tabel 13.7 voor `usage`;
+/// aansluitwijze bij afwezigheid onbekend.
 #[must_use]
-pub fn map_dwtw(input: &DhwInput) -> Option<DouchewtwRecovery> {
+pub fn map_dwtw(input: &DhwInput, usage: UsageFunction) -> Option<DouchewtwRecovery> {
     input.dwtw.as_ref().map(|d| {
+        let aansluiting = match d.aansluiting {
+            Some(DwtwConnection::MixerAndAppliance) => DwtwAansluiting::MengkraanEnToestel,
+            Some(DwtwConnection::MixerOnly) => DwtwAansluiting::AlleenMengkraan,
+            Some(DwtwConnection::ApplianceOnly) => DwtwAansluiting::AlleenToestel,
+            Some(DwtwConnection::SharedOrUnknown) | None => {
+                DwtwAansluiting::GezamenlijkOfOnbekend
+            }
+        };
         DouchewtwRecovery::with_aandeel(
             d.efficiency,
-            d.douche_aandeel.unwrap_or(DEFAULT_DOUCHE_AANDEEL),
+            d.douche_aandeel.unwrap_or_else(|| douche_aandeel(usage)),
         )
+        .met_aansluiting(aansluiting)
     })
 }
 
@@ -374,12 +389,25 @@ fn normalize_azimuth_to_pm180(azimuth_0_360: f64) -> f64 {
 // Automatisering — [`AutomationInput`] → `nta8800-automation`
 // ---------------------------------------------------------------------------
 
-/// Vertaal een [`AutomationInput`] naar een uniforme [`AutomationConfig`]
-/// (dezelfde BACS-klasse voor alle diensten — de DTO differentieert niet per
-/// dienst; dat is V2).
+/// Vertaal een [`AutomationInput`] naar [`AutomationConfig`]. Geen invoer = geen
+/// gebouwautomatiseringssysteem. Een ontbrekende energiemanagementklasse telt
+/// als D: par. 5.5.8.1 (p. 99-100) toetst beide klassen apart.
 #[must_use]
-pub fn map_automation(input: &AutomationInput) -> AutomationConfig {
-    AutomationConfig::uniform(map_bacs_class(input.bacs_class))
+pub fn map_automation(input: Option<&AutomationInput>) -> AutomationConfig {
+    input.map_or(AutomationConfig::None, |a| AutomationConfig::Installed {
+        control: map_bacs_class(a.bacs_class),
+        energy_management: map_bacs_class(a.energy_management_class.unwrap_or(BacsClassInput::D)),
+    })
+}
+
+/// Vermogen ten opzichte van de 290 kW-grens; `None` = onbekend.
+#[must_use]
+pub fn map_installation_power(above_290_kw: Option<bool>) -> InstallationPower {
+    match above_290_kw {
+        Some(true) => InstallationPower::Above290Kw,
+        Some(false) => InstallationPower::UpTo290Kw,
+        None => InstallationPower::Unknown,
+    }
 }
 
 /// BACS-klasse-mapping.
@@ -513,14 +541,15 @@ mod tests {
             emission: None,
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         };
         let m = map_heating(&input);
         assert_eq!(m.generation, GenerationSystem::HRBoiler { class: HRClass::HR107 });
-        assert_eq!(m.emission, EmissionSystem::RadiatorHighTemp);
+        assert_eq!(m.emission, HeatEmission::new(EmissionSystem::RadiatorHighTemp));
         assert!((m.distribution.efficiency - 0.95).abs() < 1e-12);
-        assert!((m.control.factor - 0.97).abs() < 1e-12);
     }
 
     #[test]
@@ -533,6 +562,8 @@ mod tests {
             emission: Some(HeatEmissionType::FloorHeating),
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: 1.0,
             source: None,
         };
@@ -541,7 +572,7 @@ mod tests {
             m.generation,
             GenerationSystem::HeatPump { scop: DEFAULT_HEAT_PUMP_SCOP_GROUND }
         );
-        assert_eq!(m.emission, EmissionSystem::FloorHeating);
+        assert_eq!(m.emission.system, EmissionSystem::FloorHeating);
     }
 
     #[test]
@@ -554,13 +585,16 @@ mod tests {
             emission: None,
             distribution_efficiency: Some(0.90),
             control_factor: Some(1.0),
+            control_type: Some(HeatingControlType::IndividualPerRoom),
+            hydraulic_balancing: Some(HydraulicBalancingType::Dynamic),
             coverage_fraction: 1.0,
             source: None,
         };
         let m = map_heating(&input);
         assert_eq!(m.generation, GenerationSystem::HeatPump { scop: 3.9 });
         assert!((m.distribution.efficiency - 0.90).abs() < 1e-12);
-        assert!((m.control.factor - 1.0).abs() < 1e-12);
+        assert_eq!(m.emission.control, ControlSystem::IndividualPerRoom);
+        assert_eq!(m.emission.balancing, HydraulicBalancing::Dynamic);
     }
 
     #[test]
@@ -577,7 +611,7 @@ mod tests {
             map_dhw_generation(&input),
             DhwGenerationSystem::ElectricBoiler { storage_loss_factor: 0.90 }
         );
-        assert!(map_dwtw(&input).is_none());
+        assert!(map_dwtw(&input, UsageFunction::Woonfunctie).is_none());
     }
 
     #[test]
@@ -585,7 +619,12 @@ mod tests {
         let input = DhwInput {
             generator: DhwGeneratorType::HeatPump,
             efficiency: None,
-            dwtw: Some(DwtwInput { efficiency: 0.45, douche_aandeel: None, source: None }),
+            dwtw: Some(DwtwInput {
+                efficiency: 0.45,
+                douche_aandeel: None,
+                aansluiting: None,
+                source: None,
+            }),
             has_solar_boiler: false,
             solar_boiler_fraction: None,
             source: None,
@@ -594,9 +633,12 @@ mod tests {
             map_dhw_generation(&input),
             DhwGenerationSystem::HeatPumpDhw { scop_dhw: DEFAULT_DHW_HEAT_PUMP_SCOP }
         );
-        let dwtw = map_dwtw(&input).unwrap();
+        let dwtw = map_dwtw(&input, UsageFunction::Woonfunctie).unwrap();
         assert!((dwtw.efficiency - 0.45).abs() < 1e-12);
-        assert!((dwtw.douche_aandeel - 0.4).abs() < 1e-12);
+        assert!((dwtw.douche_aandeel - 0.8).abs() < 1e-12);
+        // Kantoor: geen douche in tabel 13.7, dus geen terugwinning.
+        let kantoor = map_dwtw(&input, UsageFunction::Kantoorfunctie).unwrap();
+        assert!(kantoor.douche_aandeel.abs() < 1e-12);
     }
 
     #[test]
@@ -717,10 +759,30 @@ mod tests {
     }
 
     #[test]
-    fn automation_maps_uniform_class() {
-        let cfg = map_automation(&AutomationInput { bacs_class: BacsClassInput::A });
-        assert_eq!(cfg.heating, BacsClass::A);
-        assert_eq!(cfg.ventilation, BacsClass::A);
+    fn automation_maps_both_classes() {
+        let cfg = map_automation(Some(&AutomationInput {
+            bacs_class: BacsClassInput::C,
+            energy_management_class: Some(BacsClassInput::B),
+        }));
+        assert_eq!(
+            cfg,
+            AutomationConfig::Installed {
+                control: BacsClass::C,
+                energy_management: BacsClass::B,
+            }
+        );
+        let zonder_klasse = map_automation(Some(&AutomationInput {
+            bacs_class: BacsClassInput::A,
+            energy_management_class: None,
+        }));
+        assert_eq!(
+            zonder_klasse,
+            AutomationConfig::Installed {
+                control: BacsClass::A,
+                energy_management: BacsClass::D,
+            }
+        );
+        assert_eq!(map_automation(None), AutomationConfig::None);
     }
 
     #[test]

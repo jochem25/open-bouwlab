@@ -36,6 +36,7 @@ import type {
   HwaSurfaceResult,
   HwaSystemMode,
 } from "../types/hwa";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 const inputClass =
   "rounded-md border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-2 py-1 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary";
@@ -116,13 +117,11 @@ export function HwaCalculator() {
                   [l/(min·m²)]
                 </span>
               </span>
-              <input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInputBare
+                live
                 value={rainIntensityLpMinM2}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
+                onCommit={(text) => {
+                  const n = parseFloat(text);
                   setRainIntensity(Number.isFinite(n) && n >= 0 ? n : 0);
                 }}
                 className={inputClass}
@@ -142,13 +141,11 @@ export function HwaCalculator() {
                     [l/min]
                   </span>
                 </span>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
+                <NumberInputBare
+                  live
                   value={uvSystemCapacityLpMin ?? ""}
-                  onChange={(e) => {
-                    const n = parseFloat(e.target.value);
+                  onCommit={(text) => {
+                    const n = parseFloat(text);
                     setUvSystemCapacity(
                       Number.isFinite(n) && n >= 0 ? n : undefined,
                     );
@@ -323,13 +320,11 @@ function SurfaceRow({
               <span className="font-medium text-on-surface-secondary">
                 {t("hwa.lengthM")} [m]
               </span>
-              <input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInputBare
+                live
                 value={surface.lengthM ?? ""}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
+                onCommit={(text) => {
+                  const n = parseFloat(text);
                   onUpdate({ lengthM: Number.isFinite(n) && n >= 0 ? n : undefined });
                 }}
                 className={inputClass}
@@ -339,13 +334,11 @@ function SurfaceRow({
               <span className="font-medium text-on-surface-secondary">
                 {t("hwa.widthM")} [m]
               </span>
-              <input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInputBare
+                live
                 value={surface.widthM ?? ""}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
+                onCommit={(text) => {
+                  const n = parseFloat(text);
                   onUpdate({ widthM: Number.isFinite(n) && n >= 0 ? n : undefined });
                 }}
                 className={inputClass}
@@ -357,13 +350,11 @@ function SurfaceRow({
             <span className="font-medium text-on-surface-secondary">
               {t("hwa.areaM2")} [m²]
             </span>
-            <input
-              type="number"
-              min={0}
-              step="any"
+            <NumberInputBare
+              live
               value={surface.areaM2 ?? ""}
-              onChange={(e) => {
-                const n = parseFloat(e.target.value);
+              onCommit={(text) => {
+                const n = parseFloat(text);
                 onUpdate({ areaM2: Number.isFinite(n) && n >= 0 ? n : undefined });
               }}
               className={inputClass}
@@ -375,14 +366,11 @@ function SurfaceRow({
           <span className="font-medium text-on-surface-secondary">
             {t("hwa.pitchDeg")} [°]
           </span>
-          <input
-            type="number"
-            min={0}
-            max={90}
-            step="any"
+          <NumberInputBare
+            live
             value={surface.pitchDeg}
-            onChange={(e) => {
-              const n = parseFloat(e.target.value);
+            onCommit={(text) => {
+              const n = parseFloat(text);
               onUpdate({ pitchDeg: Number.isFinite(n) ? n : 0 });
             }}
             className={inputClass}
@@ -414,13 +402,11 @@ function SurfaceRow({
             <span className="font-medium text-on-surface-secondary">
               {t("hwa.afschotMmPerM")} [mm/m]
             </span>
-            <input
-              type="number"
-              min={0}
-              step="any"
+            <NumberInputBare
+              live
               value={surface.afschotMmPerM ?? ""}
-              onChange={(e) => {
-                const n = parseFloat(e.target.value);
+              onCommit={(text) => {
+                const n = parseFloat(text);
                 onUpdate({
                   afschotMmPerM: Number.isFinite(n) && n >= 0 ? n : undefined,
                 });
@@ -434,13 +420,11 @@ function SurfaceRow({
           <span className="font-medium text-on-surface-secondary">
             {t("hwa.facadeContribution")} [m²]
           </span>
-          <input
-            type="number"
-            min={0}
-            step="any"
+          <NumberInputBare
+            live
             value={surface.facadeContributionM2}
-            onChange={(e) => {
-              const n = parseFloat(e.target.value);
+            onCommit={(text) => {
+              const n = parseFloat(text);
               onUpdate({ facadeContributionM2: Number.isFinite(n) && n >= 0 ? n : 0 });
             }}
             className={inputClass}
@@ -451,13 +435,11 @@ function SurfaceRow({
           <span className="font-medium text-on-surface-secondary">
             {t("hwa.downpipeCount")}
           </span>
-          <input
-            type="number"
-            min={1}
-            step={1}
+          <NumberInputBare
+            live
             value={surface.downpipeCount}
-            onChange={(e) => {
-              const n = parseInt(e.target.value, 10);
+            onCommit={(text) => {
+              const n = parseInt(text, 10);
               onUpdate({ downpipeCount: Number.isFinite(n) && n >= 1 ? n : 1 });
             }}
             className={inputClass}

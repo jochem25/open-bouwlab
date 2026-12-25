@@ -36,6 +36,10 @@ const DEFAULT_INTERIOR_OPENING_U: f64 = 1.8;
 /// Engineering-default, geen norm-waarde.
 const DEFAULT_OPEN_CONNECTION_U: f64 = 1.9;
 
+/// Openingen tot 2% groter dan de wand gelden als volledig beglaasde wand
+/// (afronding van maten in de export), niet als fout gekoppelde openingen.
+const FULLY_GLAZED_TOLERANCE: f64 = 1.02;
+
 // ─── Input types (deserialized from thermal-import JSON) ───
 
 /// Top-level container for a Revit thermal export.
@@ -741,15 +745,34 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                 // de ruimte een stortvloed aan losse raam-/deur-elementen
                 // zonder onderliggende wand (zie 3056 woonboot, constr-60
                 // met 27 openings op een 0.66 m² wandje).
-                if net_area <= 0.0 {
+                //
+                // Een volledig beglaasde wand (vliesgevel, raam van wand tot
+                // wand) is iets anders: daar passen de openingen wel op de wand.
+                // Dan vervalt alleen het wandvlak en blijven de openingen staan.
+                let fully_glazed = total_opening_area > 0.0
+                    && total_opening_area
+                        <= construction.gross_area_m2 * FULLY_GLAZED_TOLERANCE;
+                if net_area <= 0.0 && !fully_glazed {
                     // Emit warning only once per construction id to avoid
                     // double warnings for shared walls.
                     if matches!(side, ConstructionSide::A) {
-                        warnings.push(format!(
-                            "Constructie '{}' ({}) overgeslagen: netto oppervlak is 0 m²",
-                            construction.id,
-                            construction.revit_type_name.as_deref().unwrap_or("onbekend"),
-                        ));
+                        let type_name =
+                            construction.revit_type_name.as_deref().unwrap_or("onbekend");
+                        warnings.push(if total_opening_area > 0.0 {
+                            format!(
+                                "Constructie '{}' ({}) overgeslagen, inclusief {:.2} m² openingen: \
+                                 de openingen zijn groter dan de wand ({:.2} m²)",
+                                construction.id,
+                                type_name,
+                                total_opening_area,
+                                construction.gross_area_m2,
+                            )
+                        } else {
+                            format!(
+                                "Constructie '{}' ({}) overgeslagen: netto oppervlak is 0 m²",
+                                construction.id, type_name,
+                            )
+                        });
                     }
                     continue;
                 }
@@ -774,37 +797,39 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     None
                 };
 
-                elem_counter += 1;
-                raw_elements.push(ConstructionElement {
-                    id: format!("{}-c{}", thermal_room.id, elem_counter),
-                    description: String::new(), // will be set during grouping
-                    area: net_area,
-                    u_value: 0.0, // placeholder — user calculates via Rc-calculator
-                    boundary_type,
-                    material_type: MaterialType::Masonry, // default; user adjusts
-                    temperature_factor: None,
-                    adjacent_room_id: adjacent_room_id.clone(),
-                    adjacent_temperature: None,
-                    vertical_position,
-                    use_forfaitaire_thermal_bridge: boundary_type == BoundaryType::Exterior,
-                    custom_delta_u_tb: None,
-                    ground_params,
-                    has_embedded_heating: false,
-                    catalog_ref: None, // filled in during phase 3
-                    uw_breakdown: None,
-                });
+                if net_area > 0.0 {
+                    elem_counter += 1;
+                    raw_elements.push(ConstructionElement {
+                        id: format!("{}-c{}", thermal_room.id, elem_counter),
+                        description: String::new(), // will be set during grouping
+                        area: net_area,
+                        u_value: 0.0, // placeholder — user calculates via Rc-calculator
+                        boundary_type,
+                        material_type: MaterialType::Masonry, // default; user adjusts
+                        temperature_factor: None,
+                        adjacent_room_id: adjacent_room_id.clone(),
+                        adjacent_temperature: None,
+                        vertical_position,
+                        use_forfaitaire_thermal_bridge: boundary_type == BoundaryType::Exterior,
+                        custom_delta_u_tb: None,
+                        ground_params,
+                        has_embedded_heating: false,
+                        catalog_ref: None, // filled in during phase 3
+                        uw_breakdown: None,
+                    });
 
-                grouping_infos.push(GroupingInfo {
-                    revit_type_name: construction
-                        .revit_type_name
-                        .clone()
-                        .unwrap_or_else(|| "onbekend".to_string()),
-                    boundary_type,
-                    orientation,
-                    layers: construction.layers.clone(),
-                    adjacent_room_id,
-                    mirrored: orientation != construction.orientation,
-                });
+                    grouping_infos.push(GroupingInfo {
+                        revit_type_name: construction
+                            .revit_type_name
+                            .clone()
+                            .unwrap_or_else(|| "onbekend".to_string()),
+                        boundary_type,
+                        orientation,
+                        layers: construction.layers.clone(),
+                        adjacent_room_id,
+                        mirrored: orientation != construction.orientation,
+                    });
+                }
 
                 // Map openings as separate ConstructionElements (not grouped).
                 // Openings zijn expres *binnen* de net_area > 0 branch gezet
@@ -892,13 +917,21 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
                     .map(|r| r.name.clone())
                     .unwrap_or_else(|| (*other_room_id).to_string());
 
+                let other_is_unheated = room_map
+                    .get(*other_room_id)
+                    .is_some_and(|r| r.room_type == ThermalRoomType::Unheated);
+
                 oc_counter += 1;
                 oc_elements.push(ConstructionElement {
                     id: format!("{}-oc{}", thermal_room.id, oc_counter),
                     description: format!("Open verbinding → {}", other_name),
                     area: *area_m2,
                     u_value: DEFAULT_OPEN_CONNECTION_U,
-                    boundary_type: BoundaryType::AdjacentRoom,
+                    boundary_type: if other_is_unheated {
+                        BoundaryType::UnheatedSpace
+                    } else {
+                        BoundaryType::AdjacentRoom
+                    },
                     material_type: MaterialType::NonMasonry,
                     temperature_factor: None,
                     adjacent_room_id: Some((*other_room_id).to_string()),
@@ -1129,6 +1162,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: thermal_room.room_type == ThermalRoomType::Unheated,
         });
     }
 
@@ -1144,7 +1178,7 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     // Calculate total floor area from heated rooms.
     let total_floor_area: f64 = isso_rooms
         .iter()
-        .filter(|r| r.function != RoomFunction::Storage)
+        .filter(|r| !r.unheated)
         .map(|r| r.floor_area)
         .sum();
 
@@ -1202,11 +1236,13 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
             dwelling_class: None,
             construction_variant: None,
             construction_year: None,
-            aggregation_method: Default::default(),
+            // Een import is een nieuw project: formule 3.10, met Φ_T,iae.
+            aggregation_method: crate::model::enums::AggregationMethod::NormStrict,
             heating_control_type: Default::default(),
             c_eff: None,
             built_after_2015: true,
             all_floor_heating: false,
+            thermal_bridge_situation: None,
         },
         climate: DesignConditions::default(),
         ventilation: VentilationConfig {
@@ -1916,8 +1952,7 @@ mod tests {
         let result = map_thermal_import(input);
         let room = &result.project.rooms[0];
 
-        // The zero-area construction should be filtered out.
-        // Only the normal construction (masonry) + the opening (non-masonry) should remain.
+        // Volledig beglaasde wand: het wandvlak van 0 m² vervalt, het raam blijft.
         let masonry: Vec<&ConstructionElement> = room
             .constructions
             .iter()
@@ -1926,15 +1961,16 @@ mod tests {
         assert_eq!(masonry.len(), 1, "Should have 1 masonry element (the normal wall)");
         assert!((masonry[0].area - 8.0).abs() < 0.01, "Normal wall should have 8.0 m²");
 
-        // Should have a warning about the zero-area construction.
-        let zero_warnings: Vec<&String> = result
-            .warnings
+        let opening_area: f64 = room
+            .constructions
             .iter()
-            .filter(|w| w.contains("c-zero") && w.contains("0 m²"))
-            .collect();
+            .filter(|c| c.material_type == MaterialType::NonMasonry)
+            .map(|c| c.area)
+            .sum();
+        assert!((opening_area - 2.0).abs() < 1e-9, "raam: {opening_area} m²");
         assert!(
-            !zero_warnings.is_empty(),
-            "Should warn about zero area construction. Warnings: {:?}",
+            !result.warnings.iter().any(|w| w.contains("overgeslagen")),
+            "{:?}",
             result.warnings
         );
     }

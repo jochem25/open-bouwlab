@@ -96,6 +96,8 @@ pub struct Isso51Building {
     pub warmup_time: f64,
     pub num_floors: Option<u32>,
     pub infiltration_method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thermal_bridge_situation: Option<isso51_core::model::enums::ThermalBridgeSituation>,
 }
 
 /// Room-level input properties.
@@ -113,6 +115,8 @@ pub struct Isso51Room {
     #[serde(default = "default_one")]
     pub fraction_outside_air: f64,
     pub heating_system: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unheated: bool,
 }
 
 fn default_one() -> f64 {
@@ -205,6 +209,9 @@ pub struct Isso51Ventilation {
     #[serde(default)]
     pub has_heat_recovery: bool,
     pub heat_recovery_efficiency: Option<f64>,
+    /// Vorstbeveiliging van de WTW, bijv. "central_preheating".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frost_protection: Option<String>,
 }
 
 // ---------------------------------------------------------------------------

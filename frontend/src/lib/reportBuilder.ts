@@ -16,19 +16,22 @@ import {
   BOUNDARY_TYPE_LABELS,
   BUILDING_TYPE_LABELS,
   DEFAULT_THETA_WATER,
+  FROST_PROTECTION_LABELS,
   getHeatingSystemLabels,
   ROOM_FUNCTION_LABELS,
   ROOM_FUNCTION_TEMPERATURES,
   SECURITY_CLASS_LABELS,
+  THERMAL_BRIDGE_LABELS,
   VENTILATION_SYSTEM_LABELS,
   VERTICAL_POSITION_LABELS,
 } from "./constants";
 import { isIsso53Heating } from "./normSwitch";
 import { CATALOGUE_U_NOTE, uDiffers } from "./catalogueUNote";
-import { calculateRc, roundUValue, type LayerInput } from "./rcCalculation";
+import { calculateRc, toLayerInputs, roundUValue, type LayerInput } from "./rcCalculation";
 import { getMaterialById } from "./materialsDatabase";
 import { bblMinimumVentilationRate } from "./roomDefaults";
-import { SPACER_LABELS_NL } from "./spacerTable";
+import { wtwEfficiencyFraction } from "./wtwSupplyTemperature";
+import { DEFAULT_FRAME_TYPE, FRAME_TYPE_LABELS_NL, SPACER_LABELS_NL } from "./spacerTable";
 import {
   buildConstructionLossSvg,
   buildStackedBarSvg,
@@ -278,7 +281,11 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
         headers: ["Parameter", "Waarde"],
         rows: [
           ["Gebouwtype", BUILDING_TYPE_LABELS[building.building_type] ?? building.building_type],
-          ["Beveiligingsklasse", SECURITY_CLASS_LABELS[building.security_class] ?? building.security_class],
+          ["Aangrenzende panden", SECURITY_CLASS_LABELS[building.security_class] ?? building.security_class],
+          [
+            "Koudebrugtoeslag (W/m²K)",
+            THERMAL_BRIDGE_LABELS[building.thermal_bridge_situation ?? "other"] ?? "",
+          ],
           ["q_v10-waarde", `${building.qv10} dm³/s`],
           ["Totaal vloeroppervlak", `${building.total_floor_area} m²`],
           ["Aantal bouwlagen", String(building.num_floors ?? 1)],
@@ -317,7 +324,21 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
           ["Systeemtype", VENTILATION_SYSTEM_LABELS[ventilation.system_type] ?? ventilation.system_type],
           ["Warmteterugwinning", ventilation.has_heat_recovery ? "Ja" : "Nee"],
           ...(ventilation.has_heat_recovery && ventilation.heat_recovery_efficiency != null
-            ? [["WTW rendement (η_hr)", `${(ventilation.heat_recovery_efficiency * 100).toFixed(0)}%`]]
+            ? [
+                ["WTW rendement (η_hr)", `${(ventilation.heat_recovery_efficiency * 100).toFixed(0)}%`],
+                [
+                  "WTW vorstbeveiliging",
+                  FROST_PROTECTION_LABELS[ventilation.frost_protection ?? "unknown"] ?? "Onbekend",
+                ],
+                ventilation.supply_temperature != null
+                  ? ["Toevoertemperatuur (opgegeven)", `${fmt2(ventilation.supply_temperature)} °C`]
+                  : ventilation.has_preheating
+                  ? ["Toevoertemperatuur (voorverwarming)", `${fmt2(ventilation.preheating_temperature ?? 5)} °C`]
+                  : [
+                      "Meetellend deel van het rendement (ISSO 51 bijlage C)",
+                      `${wtwEfficiencyFraction(ventilation.frost_protection, "isso51") * 100}%`,
+                    ],
+              ]
             : []),
         ],
       },
@@ -335,6 +356,14 @@ function buildUitgangspuntenSection(project: Project): Record<string, unknown> {
     ],
   };
 }
+
+/** Uitleg onder de vertrektabel; gelijk aan `ROOM_SUM_NOTE` in gen_pdf.rs. */
+const ROOM_SUM_NOTE = [
+  "Φ_totaal = Φ_basis + Φ_extra (Φ_basis en Φ_extra staan per vertrek onder Totaal).",
+  "Φ_basis = Φ_T - Φ_buren + Φ_i.",
+  "Φ_extra = √(Φ_vent² + Φ_buren² + Φ_hu²): deze verliezen treden niet altijd gelijktijdig op en worden daarom kwadratisch opgeteld (ISSO 51, formule 4.22).",
+  "Φ_buren is het deel van Φ_T naar aangrenzende gebouwen; een negatieve waarde telt in Φ_extra als 0. Φ_vent is het ventilatieverlies dat meetelt, bij natuurlijke toevoer na aftrek van Φ_i. Φ_sys telt niet mee in Φ_totaal. Een negatief totaal kan op 0 zijn gezet.",
+].join("<br>");
 
 /** Sectie "Vertrekken" — parent met overzicht-tabel + sub-chapters per vertrek.
  *
@@ -357,6 +386,7 @@ function buildVertrekkenChapter(
   if (!toggles.vertrekkenOverzicht && !toggles.perVertrek) {
     return [];
   }
+  const thetaE = project.climate.theta_e ?? DEFAULT_THETA_E;
   const parentContent: Record<string, unknown>[] = [];
   if (toggles.vertrekkenOverzicht) {
     parentContent.push({
@@ -366,23 +396,30 @@ function buildVertrekkenChapter(
         "Vertrek",
         "θ_i [°C]",
         "Φ_T [W]",
+        "Φ_buren [W]",
         "Φ_i [W]",
-        "Φ_v [W]",
+        "Φ_vent [W]",
         "Φ_hu [W]",
-        "Φ_sys [W]",
         "Φ_totaal [W]",
+        "Φ_sys [W]",
       ],
+      column_widths: [34, 16, 16, 19, 15, 19, 17, 21, 17],
       rows: result.rooms.map((r) => [
         r.room_name,
         fmt2(r.theta_i),
         fmtW(r.transmission.phi_t),
+        fmtW(r.transmission.h_t_adjacent_buildings * (r.theta_i - thetaE)),
         fmtW(r.infiltration.phi_i),
-        fmtW(r.ventilation.phi_v),
+        fmtW(r.ventilation.phi_vent),
         fmtW(r.heating_up.phi_hu),
-        fmtW(r.system_losses.phi_system_total),
         fmtW(r.total_heat_loss),
+        fmtW(r.system_losses.phi_system_total),
       ]),
     });
+    parentContent.push(
+      { type: "spacer", height_mm: 2 },
+      { type: "paragraph", text: ROOM_SUM_NOTE },
+    );
   }
   const parent: Record<string, unknown> = {
     title: "Vertrekken",
@@ -817,7 +854,7 @@ function usedUValuesByConstruction(rooms: Room[]): Map<string, number[]> {
 
 /** Build the "Constructie-opbouw & Rc-waarden" section.
  *
- * Per ProjectConstruction met layers: ISO 6946 Rc/U-resultaat via `calculateRc`.
+ * Per ProjectConstruction met layers: Rc/U-resultaat (NTA 8800 bijlage C) via `calculateRc`.
  * Voor elke layered opbouw ook een temperatuurverloop-grafiek
  * (`buildTemperatureGradientSvg` → PNG) zodat de lezer per laag de
  * grensvlak-temperaturen ziet bij ontwerpcondities θ_i / θ_e.
@@ -850,12 +887,7 @@ async function buildConstructiesSection(
     }
     try {
       const rcResult = calculateRc(
-        pc.layers.map((l) => ({
-          materialId: l.materialId,
-          thickness: l.thickness,
-          lambdaOverride: l.lambdaOverride,
-          stud: l.stud,
-        })),
+        toLayerInputs(pc.layers),
         pc.verticalPosition,
       );
       return [pc.name, typeLabel, fmt2(rcResult.rc), fmt2(rcResult.uValue)];
@@ -890,15 +922,10 @@ async function buildConstructiesSection(
     content.push({ type: "spacer", height_mm: 1 });
 
     if (pc.layers.length > 0) {
-      // Layered construction — compute Rc via ISO 6946.
+      // Layered construction — compute Rc via NTA 8800 bijlage C.
       // ProjectConstruction.layers IS already CatalogueLayer[] which matches
       // LayerInput shape (materialId / thickness / lambdaOverride / stud).
-      const layerInputs: LayerInput[] = pc.layers.map((l) => ({
-        materialId: l.materialId,
-        thickness: l.thickness,
-        lambdaOverride: l.lambdaOverride,
-        stud: l.stud,
-      }));
+      const layerInputs: LayerInput[] = toLayerInputs(pc.layers);
 
       let rcResult;
       try {
@@ -960,16 +987,20 @@ async function buildConstructiesSection(
         }
       }
 
+      if (rcResult.weightFactor !== undefined) {
+        resultRows.push(["Weegfactor a' (tabel C.1)", fmt2(rcResult.weightFactor)]);
+      }
+
       if (rcResult.deltaUf != null && rcResult.deltaUf > 0) {
         resultRows.push([
           "ΔU_f (bevestigingsmiddelen)",
-          `${fmt2(rcResult.deltaUf)} W/m²·K`,
+          `${rcResult.deltaUf.toFixed(4)} W/m²·K ${rcResult.deltaUfApplied ? "(in U en Rc verwerkt)" : "(< 3 % van U, telt niet mee)"}`,
         ]);
       }
 
       content.push({
         type: "table",
-        title: "Resultaten (ISO 6946)",
+        title: "Resultaten (NTA 8800 bijlage C)",
         headers: ["Parameter", "Waarde"],
         rows: resultRows,
       });
@@ -1098,7 +1129,7 @@ function buildUwBreakdownSection(
     const psiGSource =
       b.psi_g_is_manual || !b.spacer
         ? "handmatige invoer"
-        : `tabelwaarde — ${SPACER_LABELS_NL[b.spacer]}`;
+        : `tabelwaarde — ${SPACER_LABELS_NL[b.spacer]}, kozijn ${FRAME_TYPE_LABELS_NL[b.frame_type ?? DEFAULT_FRAME_TYPE]} (NTA 8800 bijlage L)`;
 
     const label = element.description
       ? `${element.description} — ${roomName}`

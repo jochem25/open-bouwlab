@@ -48,6 +48,7 @@
   "calculationFailed": "Berekening mislukt",
   "reportGenerated": "Rapport gegenereerd",
   "reportFailed": "Rapport genereren mislukt",
+  "resultStale": "De invoer is gewijzigd na de laatste berekening. Deze uitkomst is verouderd; bereken opnieuw voordat je een rapport maakt.",
   "projectExported": "Project geexporteerd",
   "saveStatus": {
     "saved": "Project opgeslagen",
@@ -362,7 +363,7 @@
         "persMin": "Pers. min.",
         "chosen": "Gekozen",
         "setBbl": "=BBL",
-        "setBblTitle": "Neem BBL-minimum (0,9 dm³/s·m²) over als gekozen q_v",
+        "setBblTitle": "Neem het Bbl-minimum (art. 4.122, per persoon) over als gekozen q_v",
         "setPers": "=pers",
         "setPersTitle": "Neem bezettings-minimum (personen × tarief tabel 4.10) over als gekozen q_v",
         "setMax": "=max",
@@ -523,6 +524,12 @@
       "uG": "U_g — glas [W/(m²·K)]",
       "uF": "U_f — profiel [W/(m²·K)]",
       "spacer": "Randafstandhouder",
+      "frameType": "Kozijnmateriaal (voor Ψ_g)",
+      "frameTypes": {
+        "wood_pvc": "Hout of kunststof",
+        "metal_thermal_break": "Metaal, thermisch onderbroken",
+        "metal_no_break": "Metaal, niet onderbroken"
+      },
       "psiG": "Ψ_g [W/(m·K)]",
       "profileCatalog": "Profielsysteem",
       "glazingCatalog": "Glasopbouw"
@@ -550,8 +557,21 @@
     "reportSuccess": "Rapport gegenereerd",
     "reportFailed": "Rapport mislukt",
     "reportError": "Onbekende fout",
-    "indicativeBadge": "indicatief — bezetting invullen",
-    "indicativeHint": "Persoon-gebaseerde gebruiksfunctie (Bbl art. 4.122 lid 2): de eis geldt per persoon. Zonder bezetting is de getoonde eis een indicatieve m²-benadering — vul de bezetting in.",
+    "occupancy": {
+      "missing": "personen ontbreekt",
+      "missingHint": "Voor deze gebruiksfunctie geldt een eis per persoon (Bbl art. 4.122 lid 2). Vul het aantal personen in, of een bezetting per gebruiksfunctie.",
+      "noVerdict": "niet te bepalen",
+      "fromDensity_one": "{{count}} persoon, uit m² per persoon",
+      "fromDensity_other": "{{count}} personen, uit m² per persoon",
+      "fromStandard_one": "{{count}} persoon, aanname ISSO 53",
+      "fromStandard_other": "{{count}} personen, aanname ISSO 53",
+      "incomplete_one": "Bij {{count}} vertrek ontbreekt het aantal personen. De eis hieronder is daardoor te laag.",
+      "incomplete_other": "Bij {{count}} vertrekken ontbreekt het aantal personen. De eis hieronder is daardoor te laag.",
+      "inputHint": "Aantal personen. Verplicht als de eis per persoon geldt.",
+      "cardTitle": "Bezetting per gebruiksfunctie",
+      "cardIntro": "Voor deze functies geldt een eis per persoon. Vul bij de vertrekken het aantal personen in. Waar dat ontbreekt, rekent de balans met de m² per persoon hieronder. Een grijs getal is een aanname uit ISSO 53 tabel 4.11; vul zelf een waarde in om die te vervangen.",
+      "densityUnit": "m² per persoon ({{rate}} dm³/s per persoon)"
+    },
     "units": {
       "cardTitle": "Ventilatie-units (WTW/MV)",
       "intro": "Wijs WTW- of MV-units toe en toets de capaciteit tegen de gecombineerde eis van systeem {{system}}.",

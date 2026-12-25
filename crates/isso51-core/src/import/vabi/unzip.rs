@@ -43,7 +43,7 @@ pub fn extract_elements_database(vp_path: &Path) -> Result<(PathBuf, NamedTempFi
             Isso51Error::VabiZipError(format!("Cannot read ZIP entry {}: {}", i, e))
         })?;
 
-        if file_in_zip.name() == "Elements.sqlite3" {
+        if matches!(file_in_zip.name(), Ok(name) if name == "Elements.sqlite3") {
             elements_file = Some(i);
             break;
         }

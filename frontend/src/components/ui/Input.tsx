@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 
+import { committableDecimal, isPartialDecimal } from "../../lib/decimalInput";
+
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   unit?: string;
@@ -36,11 +38,6 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
  * `value`-prop blijft een number.
  */
 
-/** Vervang de eerste komma door een punt zodat `Number(...)` deze parst. */
-function normalizeDecimal(raw: string): string {
-  return raw.replace(",", ".");
-}
-
 /**
  * Strip binaire float-representatieruis uit een waarde vóór weergave.
  *
@@ -56,16 +53,6 @@ function stripFloatNoise(value: unknown): string {
     return value == null ? "" : String(value);
   }
   return String(Number(value.toPrecision(12)));
-}
-
-/** Tussentijds-validate: accepteer alleen tekens die in een decimaal getal
- *  passen (incl. een leidend minteken). Voorkomt dat plakwerk of een typo
- *  zoals letters in het veld terechtkomt. */
-function isPartialDecimal(raw: string): boolean {
-  if (raw === "") return true;
-  // Optioneel teken, cijfers, optioneel één separator gevolgd door cijfers.
-  // Sta ook "-", ".", "," los toe als prefix-state tijdens typen.
-  return /^-?(\d+([.,]\d*)?|[.,]\d*|)$/.test(raw);
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -142,8 +129,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
 
     // ─────────────────────────────────────────────────────────── numeric path
     const commit = (rawDraft: string) => {
-      const normalized = normalizeDecimal(rawDraft.trim());
-      if (normalized === lastCommittedRef.current) return;
+      const normalized = committableDecimal(rawDraft);
+      if (normalized === null || normalized === lastCommittedRef.current) return;
       // Onveranderd doorgeven via een synthetisch event-shape; React's
       // ChangeEvent is een SyntheticEvent en heeft `target.value` als
       // string, wat alle bestaande callers verwerken via `numVal()`.

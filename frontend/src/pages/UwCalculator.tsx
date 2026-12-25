@@ -24,10 +24,18 @@ import {
   getUwGlazings,
   getUwProfiles,
 } from "../lib/uwCatalog";
-import { SPACER_LABELS_NL, SPACER_ORDER, spacerPsiG } from "../lib/spacerTable";
+import {
+  DEFAULT_FRAME_TYPE,
+  FRAME_TYPE_ORDER,
+  frameTypeForMaterial,
+  SPACER_LABELS_NL,
+  SPACER_ORDER,
+  spacerPsiG,
+} from "../lib/spacerTable";
 import { useProjectStore } from "../store/projectStore";
 import { useToastStore } from "../store/toastStore";
-import type { Spacer } from "../types/project";
+import type { FrameType, Spacer } from "../types/project";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 // ---------- Constanten ----------
 
@@ -97,6 +105,7 @@ export function UwCalculator() {
 
   // Ψ_g — spacer-keuze + handmatige override
   const [spacer, setSpacer] = useState<Spacer>("aluminium");
+  const [frameType, setFrameType] = useState<FrameType>(DEFAULT_FRAME_TYPE);
   const [psiGIsManual, setPsiGIsManual] = useState<boolean>(false);
   const [psiGManual, setPsiGManual] = useState<number>(
     spacerPsiG("aluminium") ?? 0.08,
@@ -113,7 +122,8 @@ export function UwCalculator() {
       u_g: uG,
       u_f: uF,
       spacer: psiGIsManual ? null : spacer,
-      psi_g: psiGIsManual ? psiGManual : (spacerPsiG(spacer) ?? psiGManual),
+      frame_type: frameType,
+      psi_g: psiGIsManual ? psiGManual : (spacerPsiG(spacer, frameType) ?? psiGManual),
       psi_g_is_manual: psiGIsManual,
     }),
     [
@@ -125,6 +135,7 @@ export function UwCalculator() {
       uG,
       uF,
       spacer,
+      frameType,
       psiGIsManual,
       psiGManual,
     ],
@@ -234,13 +245,13 @@ export function UwCalculator() {
   // Spacer-keuze vult Ψ_g (en kantelt terug naar tabel-modus).
   const handleSpacerChange = (next: Spacer) => {
     setSpacer(next);
-    setPsiGManual(spacerPsiG(next) ?? psiGManual);
+    setPsiGManual(spacerPsiG(next, frameType) ?? psiGManual);
   };
 
   // Override aan/uit: bij inschakelen Ψ_g voorvullen met de huidige tabelwaarde.
   const handleToggleManual = (manual: boolean) => {
     setPsiGIsManual(manual);
-    if (manual) setPsiGManual(spacerPsiG(spacer) ?? psiGManual);
+    if (manual) setPsiGManual(spacerPsiG(spacer, frameType) ?? psiGManual);
   };
 
   // Profielcatalogus-keuze vult U_f + herkomst-label. "Handmatig" wist beide.
@@ -253,6 +264,7 @@ export function UwCalculator() {
     const profile = findUwProfile(id);
     if (profile) {
       setUF(profile.u_f);
+      setFrameType(frameTypeForMaterial(profile.material));
       setUFSource(`${profile.manufacturer} — ${profile.system}`);
     }
   };
@@ -339,6 +351,15 @@ export function UwCalculator() {
     setUF(loaded.u_f);
     setPsiGIsManual(loaded.psi_g_is_manual);
     if (loaded.spacer) setSpacer(loaded.spacer);
+    // Oudere bestanden kennen geen kozijnmateriaal: leid het af uit het
+    // profielsysteem, zodat een aluminium kozijn niet als hout telt.
+    const sourceProfile = UW_PROFILES.find(
+      (p) => `${p.manufacturer} — ${p.system}` === b.u_f_source,
+    );
+    setFrameType(
+      loaded.frame_type ??
+        (sourceProfile ? frameTypeForMaterial(sourceProfile.material) : DEFAULT_FRAME_TYPE),
+    );
     setPsiGManual(loaded.psi_g);
     // Herkomst-labels terugladen — leidend voor de weergave; de selector
     // blijft op "Handmatig" staan (rematch is bewust niet nodig).
@@ -380,56 +401,46 @@ export function UwCalculator() {
             <div className="grid grid-cols-3 gap-3 px-4 py-3">
               <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                 <span>{t("uw.fields.width")}</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="10"
+                <NumberInputBare
+                  live
                   value={widthMm || ""}
-                  onChange={(e) => setWidthMm(Number(e.target.value) || 0)}
+                  onCommit={(text) => setWidthMm(Number(text) || 0)}
                   className={inputClass}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                 <span>{t("uw.fields.height")}</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="10"
+                <NumberInputBare
+                  live
                   value={heightMm || ""}
-                  onChange={(e) => setHeightMm(Number(e.target.value) || 0)}
+                  onCommit={(text) => setHeightMm(Number(text) || 0)}
                   className={inputClass}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                 <span>{t("uw.fields.frameWidth")}</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="5"
+                <NumberInputBare
+                  live
                   value={frameWidthMm || ""}
-                  onChange={(e) => setFrameWidthMm(Number(e.target.value) || 0)}
+                  onCommit={(text) => setFrameWidthMm(Number(text) || 0)}
                   className={inputClass}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                 <span>{t("uw.fields.paneColumns")}</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
+                <NumberInputBare
+                  live
                   value={paneColumns || ""}
-                  onChange={(e) => setPaneColumns(Number(e.target.value) || 0)}
+                  onCommit={(text) => setPaneColumns(Number(text) || 0)}
                   className={inputClass}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                 <span>{t("uw.fields.paneRows")}</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
+                <NumberInputBare
+                  live
                   value={paneRows || ""}
-                  onChange={(e) => setPaneRows(Number(e.target.value) || 0)}
+                  onCommit={(text) => setPaneRows(Number(text) || 0)}
                   className={inputClass}
                 />
               </label>
@@ -478,12 +489,10 @@ export function UwCalculator() {
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                   <span>{t("uw.fields.uG")}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
+                  <NumberInputBare
+                    live
                     value={uG || ""}
-                    onChange={(e) => handleUGChange(Number(e.target.value) || 0)}
+                    onCommit={(text) => handleUGChange(Number(text) || 0)}
                     className={inputClass}
                   />
                   <span className="text-2xs text-scaffold-gray">
@@ -518,12 +527,10 @@ export function UwCalculator() {
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                   <span>{t("uw.fields.uF")}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.1"
+                  <NumberInputBare
+                    live
                     value={uF || ""}
-                    onChange={(e) => handleUFChange(Number(e.target.value) || 0)}
+                    onCommit={(text) => handleUFChange(Number(text) || 0)}
                     className={inputClass}
                   />
                   <span className="text-2xs text-scaffold-gray">
@@ -571,24 +578,37 @@ export function UwCalculator() {
                 >
                   {SPACER_ORDER.map((s) => (
                     <option key={s} value={s}>
-                      {SPACER_LABELS_NL[s]} ({"Ψ_g"}={spacerPsiG(s)})
+                      {SPACER_LABELS_NL[s]} ({"Ψ_g"}={spacerPsiG(s, frameType)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
+                <span>{t("uw.fields.frameType")}</span>
+                <select
+                  value={frameType}
+                  disabled={psiGIsManual}
+                  onChange={(e) => setFrameType(e.target.value as FrameType)}
+                  className={`${inputClass} disabled:opacity-50`}
+                >
+                  {FRAME_TYPE_ORDER.map((f) => (
+                    <option key={f} value={f}>
+                      {t(`uw.fields.frameTypes.${f}`)}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                 <span>{t("uw.fields.psiG")}</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                <NumberInputBare
+                  live
                   value={
                     psiGIsManual
                       ? psiGManual || ""
-                      : (spacerPsiG(spacer) ?? 0)
+                      : (spacerPsiG(spacer, frameType) ?? 0)
                   }
                   disabled={!psiGIsManual}
-                  onChange={(e) => setPsiGManual(Number(e.target.value) || 0)}
+                  onCommit={(text) => setPsiGManual(Number(text) || 0)}
                   className={`${inputClass} disabled:opacity-50`}
                 />
                 <span className="text-2xs text-scaffold-gray">

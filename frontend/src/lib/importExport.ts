@@ -5,6 +5,7 @@
  * Import accepts both the envelope format and raw Project JSON.
  * Auto-detects thermal import files (Revit/IFC) and signals the caller.
  */
+import { RESULT_REVISION, storedResultIsStale } from "./resultRevision";
 import type {
   ConstructionElement,
   HeatingSystem,
@@ -30,12 +31,17 @@ import type {
 } from "../types/projectV2";
 import { DEFAULT_SHARED_EXTRA } from "../types/projectV2";
 import type {
+  OccupancyDensities,
   VentilationState,
   VentilationSystemKey,
 } from "../types/ventilation";
-import { VENTILATION_SYSTEMS } from "../types/ventilation";
+import {
+  PERSON_BASED_FUNCTIONS,
+  VENTILATION_SYSTEMS,
+} from "../types/ventilation";
 import type { IfcImportOrigin } from "../types/ifcImport";
 import {
+  type BengEnvelope,
   buildIfcEnergyDocument,
   detectFormat,
   parseIfcEnergy,
@@ -145,6 +151,12 @@ export interface ProjectEnvelope {
    * (exports van projecten zonder IFC-import blijven byte-gelijk).
    */
   ifcImport?: IfcImportOrigin;
+  /** BENG-invoer (installaties, geometrie, Uniec-referentie); alleen wanneer aanwezig. */
+  beng?: BengEnvelope;
+  /** `true` wanneer de invoer na de laatste berekening is gewijzigd. */
+  resultStale?: boolean;
+  /** Zie `RESULT_REVISION`; ontbreekt in bestanden van voor die versie. */
+  resultRevision?: number;
 }
 
 /** Result of a successful regular project import. */
@@ -176,6 +188,10 @@ export interface ImportResult {
   ventilation?: VentilationState;
   /** IFC-import-herkomst uit de envelope; `undefined` voor oude bestanden. */
   ifcImport?: IfcImportOrigin;
+  /** BENG-invoer uit de envelope; `undefined` voor oude bestanden. */
+  beng?: BengEnvelope;
+  /** Het meegeleverde resultaat hoort bij oudere invoer. */
+  resultStale?: boolean;
 }
 
 /**
@@ -255,7 +271,32 @@ export function buildProjectEnvelope(
     envelope.ifcImport = projectState.ifcImport;
   }
 
+  const beng = snapshotBeng();
+  if (beng) envelope.beng = beng;
+  if (result) {
+    envelope.resultRevision = RESULT_REVISION;
+    if (projectState.resultStale) envelope.resultStale = true;
+  }
+
   return envelope;
+}
+
+/** BENG-invoer uit de store, of `undefined` wanneer er niets is ingevuld. */
+function snapshotBeng(): BengEnvelope | undefined {
+  const { energy, bengGeometry, uniecReference } = useProjectStore.getState();
+  if (!energy && !bengGeometry && !uniecReference) return undefined;
+  return { energy, bengGeometry, uniecReference };
+}
+
+/** Lees de optionele BENG-sidecar; ontbrekend/ongeldig geeft `undefined`. */
+function readBengEnvelope(raw: unknown): BengEnvelope | undefined {
+  if (raw == null || typeof raw !== "object") return undefined;
+  const o = raw as Partial<BengEnvelope>;
+  return {
+    energy: o.energy ?? null,
+    bengGeometry: o.bengGeometry ?? null,
+    uniecReference: o.uniecReference ?? null,
+  };
 }
 
 /**
@@ -350,6 +391,15 @@ export async function exportIfcEnergy(
       ? projectState.ventilation
       : undefined,
     ifcImport: projectState.ifcImport ?? undefined,
+    // ISSO 53-norm + sidecars: zonder deze velden viel een heropend bestand
+    // stil terug op de standaard-gebouwinstellingen en lege ruimtegegevens.
+    norm: projectState.norm === "isso53" ? "isso53" : undefined,
+    isso53:
+      projectState.norm === "isso53"
+        ? { building: projectState.isso53Building, rooms: projectState.isso53Rooms }
+        : undefined,
+    beng: snapshotBeng(),
+    resultStale: result !== null && projectState.resultStale,
   });
   const json = serializeIfcEnergy(doc);
 
@@ -434,12 +484,11 @@ export function openProjectFile(
     const project = validateProject(parsed.project);
     const result = parsed.result ? validateProjectResult(parsed.result) : null;
 
-    // Restore project constructions if present.
-    if (parsed.modeller.projectConstructions.length > 0) {
-      useModellerStore.getState().replaceProjectConstructions(
-        parsed.modeller.projectConstructions,
-      );
-    }
+    // De bibliotheek hoort bij het bestand: altijd vervangen, ook door leeg,
+    // zodat er niets van het vorige project blijft staan.
+    useModellerStore.getState().replaceProjectConstructions(
+      parsed.modeller.projectConstructions,
+    );
 
     // Restore modeller geometry — same semantics as legacy: replace arrays
     // (or clear when empty) so tables and modeller stay in sync.
@@ -465,6 +514,10 @@ export function openProjectFile(
       sharedExtra,
       ventilation,
       ifcImport,
+      norm: parsed.norm === "isso51" || parsed.norm === "isso53" ? parsed.norm : undefined,
+      isso53: readIsso53Envelope(parsed.isso53),
+      beng: readBengEnvelope(parsed.beng),
+      resultStale: parsed.resultStale === true,
       format: "ifcenergy",
     };
   }
@@ -559,13 +612,16 @@ function importProjectValue(
 
     // Restore project constructions from the envelope if present. We do NOT
     // structurally validate the entries (envelope-level optional field) —
-    // simply cast through and let the store handle it. For older envelopes
-    // without this field we leave the current store state untouched
-    // (least-destructive: preserves any work-in-progress constructions).
-    if (Array.isArray(obj.project_constructions)) {
-      const pcs = obj.project_constructions as ProjectConstruction[];
-      useModellerStore.getState().replaceProjectConstructions(pcs);
-    }
+    // simply cast through and let the store handle it. Older envelopes
+    // without this field start with an empty library (rebuilt from the room
+    // elements), never with the library of the previously opened project.
+    useModellerStore
+      .getState()
+      .replaceProjectConstructions(
+        Array.isArray(obj.project_constructions)
+          ? (obj.project_constructions as ProjectConstruction[])
+          : [],
+      );
 
     // Replace modeller geometry to match the imported project. If the
     // envelope omits modeller data (legacy `.isso51.json` files exported
@@ -598,6 +654,11 @@ function importProjectValue(
       sharedExtra,
       ventilation,
       ifcImport,
+      beng: readBengEnvelope(obj.beng),
+      resultStale: storedResultIsStale(
+        obj.resultStale === true,
+        obj.resultRevision as number | undefined,
+      ),
     };
   }
 
@@ -605,6 +666,7 @@ function importProjectValue(
   // clear the store so tables and modeller stay in sync.
   const project = validateProject(data);
   useModellerStore.getState().importModel([], [], []);
+  useModellerStore.getState().replaceProjectConstructions([]);
   return { type: "project", project, result: null };
 }
 
@@ -676,7 +738,8 @@ function isMeaningfulVentilation(v: VentilationState | undefined): boolean {
     Object.keys(v.rooms).length > 0 ||
     v.system !== undefined ||
     (v.units?.length ?? 0) > 0 ||
-    (v.unitAssignments?.length ?? 0) > 0
+    (v.unitAssignments?.length ?? 0) > 0 ||
+    Object.keys(v.occupancyDensities ?? {}).length > 0
   );
 }
 
@@ -719,12 +782,24 @@ function readVentilationEnvelope(raw: unknown): VentilationState | undefined {
   const unitAssignments = Array.isArray(o.unitAssignments)
     ? (o.unitAssignments as NonNullable<VentilationState["unitAssignments"]>)
     : undefined;
+  const occupancyDensities: OccupancyDensities = {};
+  if (o.occupancyDensities && typeof o.occupancyDensities === "object") {
+    const raw = o.occupancyDensities as Record<string, unknown>;
+    for (const fn of PERSON_BASED_FUNCTIONS) {
+      const value = raw[fn];
+      if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        occupancyDensities[fn] = value;
+      }
+    }
+  }
+  const hasDensities = Object.keys(occupancyDensities).length > 0;
   if (
     terminals.length === 0 &&
     Object.keys(rooms).length === 0 &&
     system === undefined &&
     (units?.length ?? 0) === 0 &&
-    (unitAssignments?.length ?? 0) === 0
+    (unitAssignments?.length ?? 0) === 0 &&
+    !hasDensities
   ) {
     return undefined;
   }
@@ -736,6 +811,7 @@ function readVentilationEnvelope(raw: unknown): VentilationState | undefined {
     ...(unitAssignments && unitAssignments.length > 0
       ? { unitAssignments }
       : {}),
+    ...(hasDensities ? { occupancyDensities } : {}),
   };
 }
 
@@ -870,105 +946,93 @@ function constructionFingerprint(c: ConstructionElement): string {
   return `${c.description}|${c.u_value}|${c.material_type}|${c.vertical_position ?? "wall"}|${c.boundary_type}`;
 }
 
-/** Map element to CatalogueCategory based on position and layer presence. */
+/** Omschrijvingen die op een kozijn, raam of deur wijzen. */
+const FRAME_DESCRIPTION = 
+  /raam|kozijn|deur|glas(?!wol|vezel|vlies)|glaz|\bpui\b|\bpui(?!n)|[^s]pui\b|venster|window|\bdoors?\b|curtain|hr\+/i;
+
+/**
+ * Map element to CatalogueCategory based on position and layer presence.
+ *
+ * Een element zonder lagen is meestal een kozijn/vulling, maar een
+ * steenachtige wand met alleen een U-waarde is dat niet: die zou anders de
+ * project-brede kozijn-U krijgen.
+ */
 function categoryFromElement(ce: ConstructionElement): CatalogueCategory {
   if (ce.vertical_position === "ceiling") return "daken";
   if (ce.vertical_position === "floor") return "vloeren_plafonds";
-  // Elements without layers are typically kozijnen/vullingen (glass, doors)
-  if (!ce.layers || ce.layers.length === 0) return "kozijnen_vullingen";
-  return "wanden";
+  if (ce.layers && ce.layers.length > 0) return "wanden";
+  if (ce.uw_breakdown || FRAME_DESCRIPTION.test(ce.description)) {
+    return "kozijnen_vullingen";
+  }
+  return ce.material_type === "masonry" ? "wanden" : "kozijnen_vullingen";
 }
 
 /**
- * Extract unique construction types from a project's rooms and
- * create ProjectConstruction entries in modellerStore.
+ * Koppel elk ruimte-element aan een constructie in de projectbibliotheek
+ * (`modellerStore.projectConstructions`).
  *
- * Each room's ConstructionElement gets a `project_construction_id`
- * linking back to the ProjectConstruction.
+ * Een geldige koppeling uit het bestand blijft exact staan. Alleen elementen
+ * zonder (geldige) koppeling krijgen een nieuwe bibliotheekregel. Daardoor is
+ * openen idempotent: de bibliotheek groeit niet per open/save-cyclus.
  *
  * Call this after `importProject()` and before `setProject()`.
  */
 export function extractAndLinkConstructions(project: Project): void {
   const store = useModellerStore.getState();
-
-  // Clear stale project constructions to ensure categories are re-evaluated.
-  // Without this, persisted entries from localStorage retain outdated categories
-  // (e.g. "wanden" for elements that should now be "kozijnen_vullingen").
-  store.importProjectConstructions([]);
-  const existing: readonly ProjectConstruction[] = [];
-
-  // Map fingerprint → project construction ID (existing + new)
+  const library = store.projectConstructions;
+  const knownIds = new Set(library.map((pc) => pc.id));
   const fpToId = new Map<string, string>();
-
-  // Collect unique constructions from all rooms
-  const newConstructions: Omit<ProjectConstruction, "id">[] = [];
+  const added: ProjectConstruction[] = [];
 
   for (const room of project.rooms) {
     for (const ce of room.constructions) {
+      if (ce.project_construction_id && knownIds.has(ce.project_construction_id)) {
+        continue;
+      }
       const fp = constructionFingerprint(ce);
-
-      if (fpToId.has(fp)) {
-        // Already seen — just link
-        ce.project_construction_id = fpToId.get(fp)!;
-        continue;
+      let id = fpToId.get(fp);
+      if (id === undefined) {
+        id = `proj-${crypto.randomUUID()}`;
+        fpToId.set(fp, id);
+        added.push({
+          id,
+          name: ce.description,
+          category: categoryFromElement(ce),
+          materialType: ce.material_type,
+          verticalPosition: (ce.vertical_position ?? "wall") as VerticalPosition,
+          layers: ce.layers ? structuredClone(ce.layers) : [],
+          uValue: !ce.layers || ce.layers.length === 0 ? ce.u_value : undefined,
+        });
       }
-
-      // Check if an existing ProjectConstruction matches
-      const existingMatch = existing.find(
-        (pc) =>
-          pc.name === ce.description &&
-          pc.materialType === ce.material_type &&
-          pc.verticalPosition === (ce.vertical_position ?? "wall"),
-      );
-
-      if (existingMatch) {
-        fpToId.set(fp, existingMatch.id);
-        ce.project_construction_id = existingMatch.id;
-        continue;
-      }
-
-      // Create new project construction
-      const id = `proj-${crypto.randomUUID()}`;
-      fpToId.set(fp, id);
       ce.project_construction_id = id;
-
-      newConstructions.push({
-        name: ce.description,
-        category: categoryFromElement(ce),
-        materialType: ce.material_type,
-        verticalPosition: (ce.vertical_position ?? "wall") as VerticalPosition,
-        layers: ce.layers ? structuredClone(ce.layers) : [],
-        uValue: (!ce.layers || ce.layers.length === 0) ? ce.u_value : undefined,
-      });
     }
   }
 
-  // Bulk-add new constructions to modellerStore
-  if (newConstructions.length > 0) {
-    store.importProjectConstructions(newConstructions);
+  if (added.length > 0) {
+    store.replaceProjectConstructions([...library, ...added]);
+  }
+}
 
-    // importProjectConstructions generates new IDs, so we need to remap.
-    // Re-read the store to get the actual IDs.
-    const updated = useModellerStore.getState().projectConstructions;
-
-    // Build name→id lookup from newly added entries
-    const nameToId = new Map<string, string>();
-    for (const pc of updated) {
-      nameToId.set(
-        `${pc.name}|${pc.materialType}|${pc.verticalPosition}`,
-        pc.id,
-      );
-    }
-
-    // Re-link construction elements to actual IDs
-    for (const room of project.rooms) {
-      for (const ce of room.constructions) {
-        const key = `${ce.description}|${ce.material_type}|${ce.vertical_position ?? "wall"}`;
-        const actualId = nameToId.get(key);
-        if (actualId) {
-          ce.project_construction_id = actualId;
-        }
-      }
-    }
+/**
+ * Zet een ingelezen project in de stores: constructies koppelen, project met
+ * alle sidecars laden en het meegeleverde resultaat terugzetten. Alle
+ * bestand-openen-routes lopen hierdoor, zodat een nieuw envelope-veld niet
+ * per route vergeten kan worden.
+ */
+export function applyImportedProject(imported: ImportResult): void {
+  extractAndLinkConstructions(imported.project);
+  const store = useProjectStore.getState();
+  store.setProject(imported.project, {
+    norm: imported.norm,
+    isso53Building: imported.isso53?.building,
+    isso53Rooms: imported.isso53?.rooms,
+    sharedExtra: imported.sharedExtra,
+    ventilation: imported.ventilation,
+    ifcImport: imported.ifcImport,
+    beng: imported.beng,
+  });
+  if (imported.result) {
+    store.setResult(imported.result);
+    if (imported.resultStale) useProjectStore.setState({ resultStale: true });
   }
 }

@@ -169,6 +169,8 @@ mod tests {
                 emission: Some(HeatEmissionType::FloorHeating),
                 distribution_efficiency: None,
                 control_factor: None,
+                control_type: None,
+                hydraulic_balancing: None,
                 coverage_fraction: 1.0,
                 source: None,
             }),
@@ -200,6 +202,7 @@ mod tests {
             }),
             pv: vec![],
             automation: None,
+            system_power_above_290_kw: None,
         });
 
         p

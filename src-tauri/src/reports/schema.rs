@@ -194,6 +194,9 @@ pub enum Block {
         title: Option<String>,
         headers: Vec<String>,
         rows: Vec<Vec<String>>,
+        /// Verhouding van de kolombreedten; schaalt naar de paginabreedte.
+        #[serde(default)]
+        column_widths: Option<Vec<f64>>,
     },
     Spacer {
         #[serde(default = "default_spacer")]
@@ -277,6 +280,7 @@ mod tests {
                 title,
                 headers,
                 rows,
+                ..
             } => {
                 assert_eq!(title, Some("X".into()));
                 assert_eq!(headers.len(), 2);

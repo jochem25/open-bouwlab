@@ -329,9 +329,19 @@ export function VentilationPanel() {
                   )}% (BCRG-verkl. nr. ${
                     selectedWtwUnit.bcrg_declaration_nr || "—"
                   })`
-                : "Het rendement (η) bepaalt de toevoertemperatuur: θ_t = θ_e + η × (θ_i − θ_e). Hoger η = warmere toevoerlucht = minder ventilatieverlies. Leeg = geen WTW; als alleen vorstbeveiliging is gekozen valt de calc terug op ISSO 51 Tabel 2.14."}
+                : "Hoger rendement = warmere toevoerlucht = minder ventilatieverlies. Hoeveel ervan meetelt hangt af van de vorstbeveiliging. Leeg = geen WTW."}
             </p>
           </div>
+          {heatRecoveryHint && !heatRecoveryHint.frost_protection &&
+            heatRecoveryHint.supply_temperature == null && (
+              <p className="col-span-3 text-xs oa-warning-text">
+                ⚠ Vorstbeveiliging onbekend:{" "}
+                {norm === "isso53"
+                  ? "het WTW-rendement telt niet mee (ISSO 53 par. 4.7.3)."
+                  : "75% van het WTW-rendement telt mee (ISSO 51 bijlage C)."}{" "}
+                Kies het type onder "WTW vorstbeveiliging".
+              </p>
+            )}
           {heatRecoveryHint && (
             <div className="flex items-center">
               <div className="rounded-md bg-[var(--oaec-accent-soft)] px-3 py-2 text-xs">

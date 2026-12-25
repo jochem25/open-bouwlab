@@ -23,7 +23,7 @@ import {
 } from "./dynamicThermal";
 import { deriveDynamicMethodLabel } from "./dynamicVerification";
 import type { LayerInput, RcResult } from "./rcCalculation";
-import { RC_MIN_BOUWBESLUIT } from "./rcCalculation";
+import { meetsRcRequirement, RC_MIN_BOUWBESLUIT } from "./rcCalculation";
 import {
   YEARLY_MOISTURE_NOT_APPLICABLE_NOTE,
   type YearlyMoistureResult,
@@ -89,14 +89,14 @@ export async function buildRcReportData(input: RcReportInput): Promise<Record<st
     status: "CONCEPT",
 
     cover: {
-      subtitle: "Constructie-analyse conform NEN-EN-ISO 6946 / 13788",
+      subtitle: "Constructie-analyse conform NTA 8800 bijlage C / NEN-EN-ISO 13788",
     },
 
     colofon: {
       enabled: true,
       adviseur_bedrijf: organisatieNaam(),
       normen:
-        "NEN-EN-ISO 6946 (Rc/U-waarde), NEN-EN-ISO 13788 (Glaser/vochtbalans)",
+        "NTA 8800:2025+C1:2026 bijlage C (Rc/U-waarde), NEN-EN-ISO 13788 (Glaser/vochtbalans)",
       datum: today,
       status_colofon: "CONCEPT",
       revision_history: [
@@ -206,7 +206,7 @@ function buildLayersSection(input: RcReportInput): Record<string, unknown> {
 function buildThermalSection(input: RcReportInput): Record<string, unknown> {
   const { rcResult, position } = input;
   const rcMin = RC_MIN_BOUWBESLUIT[position];
-  const voldoet = rcResult.rc >= rcMin;
+  const voldoet = meetsRcRequirement(rcResult.rc, rcMin);
 
   const summaryRows: string[][] = [
     ["Rc (constructieweerstand)", `${rcResult.rc.toFixed(2)} m²K/W`],
@@ -229,11 +229,15 @@ function buildThermalSection(input: RcReportInput): Record<string, unknown> {
     }
   }
 
+  if (rcResult.weightFactor !== undefined) {
+    summaryRows.push(["Weegfactor a' (tabel C.1)", rcResult.weightFactor.toFixed(1)]);
+  }
+
   if (rcResult.deltaUf !== undefined && rcResult.deltaUf > 0) {
-    summaryRows.push(
-      ["\u0394U_f (bevestigingsmiddelen)", `${rcResult.deltaUf.toFixed(4)} W/(m²·K)`],
-      ["U gecorrigeerd", `${(rcResult.uValue + rcResult.deltaUf).toFixed(3)} W/(m²·K)`],
-    );
+    summaryRows.push([
+      "\u0394U_f (bevestigingsmiddelen)",
+      `${rcResult.deltaUf.toFixed(4)} W/(m²·K), ${rcResult.deltaUfApplied ? "verwerkt in U en Rc" : "minder dan 3 % van U, telt niet mee"}`,
+    ]);
   }
 
   return {
@@ -249,7 +253,7 @@ function buildThermalSection(input: RcReportInput): Record<string, unknown> {
       { type: "spacer", height_mm: 4 },
       {
         type: "table",
-        title: "Toetsing Bouwbesluit 2024",
+        title: "Toetsing Bbl (nieuwbouw)",
         headers: ["Eis", "Waarde", "Resultaat"],
         rows: [
           [

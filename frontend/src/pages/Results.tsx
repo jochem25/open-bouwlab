@@ -11,6 +11,7 @@ import { Card } from "../components/ui/Card";
 import { Table, Th, Td } from "../components/ui/Table";
 import { PageHeader } from "../components/layout/PageHeader";
 import { MissingUBanner } from "../components/ifcImport/MissingUBanner";
+import { StaleResultBanner } from "../components/ui/StaleResultBanner";
 import { useProjectStore } from "../store/projectStore";
 import { useToastStore } from "../store/toastStore";
 import { exportProject } from "../lib/importExport";
@@ -26,6 +27,8 @@ import type { Project, ProjectResult } from "../types";
 import type { Isso53ProjectResult } from "../types/isso53Result";
 import type { Isso53RoomState } from "../types/projectV2";
 import {
+  hasNaturalSupply,
+  NATURAL_SUPPLY_NOTE,
   isso53DonutSegments,
   isso53DonutSummary,
   isso53StackedBarRooms,
@@ -43,7 +46,9 @@ function fmt2(value: number): string {
 }
 
 export function Results() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const resultStale = useProjectStore((s) => s.resultStale);
   const { project, result } = useProjectStore();
   const norm = useProjectStore((s) => s.norm);
   const isso53Building = useProjectStore((s) => s.isso53Building);
@@ -58,6 +63,10 @@ export function Results() {
 
   const handleGenerateReport = useCallback(async () => {
     if (!result) return;
+    if (resultStale) {
+      addToast(t("resultStale"), "error", 5000);
+      return;
+    }
     setIsGenerating(true);
     try {
       // Norm-routing — ISSO 53 gebruikt een eigen builder; backend is
@@ -89,7 +98,7 @@ export function Results() {
     } finally {
       setIsGenerating(false);
     }
-  }, [project, result, norm, isso53Building, isso53Rooms, addToast]);
+  }, [project, result, resultStale, norm, isso53Building, isso53Rooms, addToast, t]);
 
   if (!result) {
     return (
@@ -188,6 +197,7 @@ export function Results() {
       />
 
       <div className="space-y-6 p-6">
+        <StaleResultBanner />
         <MissingUBanner />
         {/* Summary metric cards */}
         <div className="grid grid-cols-4 gap-4">
@@ -553,6 +563,7 @@ function Isso53Results({
       />
 
       <div className="space-y-6 p-6">
+        <StaleResultBanner />
         {/* Gebouw-samenvatting metric cards */}
         <div className="grid grid-cols-4 gap-4">
           <div className="metric-card">
@@ -822,6 +833,9 @@ function Isso53Results({
               ))}
             </tbody>
           </Table>
+          {hasNaturalSupply(project.ventilation.system_type) && (
+            <p className="mt-2 text-xs text-on-surface-muted">{NATURAL_SUPPLY_NOTE}</p>
+          )}
         </Card>
 
         {/* Per-vertrek detail — transmissie + ventilatie/infiltratie

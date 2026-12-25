@@ -11,9 +11,9 @@ import {
 import { calculateGlaser, GLASER_DEFAULTS } from "../lib/glaserCalculation";
 import {
   calculateRc,
+  toLayerInputs,
   RC_MIN_BOUWBESLUIT,
   roundUValue,
-  type LayerInput,
 } from "../lib/rcCalculation";
 import {
   DEFAULT_MOISTURE_BOUNDARY,
@@ -63,16 +63,6 @@ interface PickableConstruction {
   layers: CatalogueLayer[];
   /** Grenstype; bepaalt of de jaarbalans van toepassing is. */
   boundaryType: BoundaryType;
-}
-
-/** Map een CatalogueLayer[] → LayerInput[] voor de rekenkern (incl. stud). */
-function toLayerInputs(layers: CatalogueLayer[]): LayerInput[] {
-  return layers.map((l) => ({
-    materialId: l.materialId,
-    thickness: l.thickness,
-    lambdaOverride: l.lambdaOverride,
-    stud: l.stud,
-  }));
 }
 
 // ---------- Per-kolom afgeleide berekening ----------

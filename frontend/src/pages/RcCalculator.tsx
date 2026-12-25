@@ -22,12 +22,14 @@ import { getMaterialById, type Material } from "../lib/materialsDatabase";
 import { buildRcReportData } from "../lib/rcReportBuilder";
 import {
   calculateRc,
+  meetsRcRequirement,
   RC_MIN_BOUWBESLUIT,
+  toLayerInputs,
+  withMaterial,
   type LayerInput,
   type FastenerConfig,
 } from "../lib/rcCalculation";
 import {
-  calculateFastenerCorrection,
   diameterToCrossSection,
   FASTENER_MATERIALS,
 } from "../lib/fastenerCorrection";
@@ -63,6 +65,7 @@ import { useModellerStore } from "../components/modeller/modellerStore";
 import { useProjectStore } from "../store/projectStore";
 import { useToastStore } from "../store/toastStore";
 import type { BoundaryType, MaterialType, VerticalPosition } from "../types";
+import { NumberInputBare } from "../components/ui/NumberInputBare";
 
 // ---------- Constanten ----------
 
@@ -85,6 +88,16 @@ const MATERIAL_TYPE_LABELS: Record<MaterialType, string> = {
 };
 
 // ---------- Component ----------
+
+/** Lagen zonder bevestigingsmiddelen; die staan in de eigen invoervelden. */
+function withoutFasteners(layers: readonly LayerInput[]): LayerInput[] {
+  return toLayerInputs(layers).map(({ fastener: _fastener, ...l }) => l);
+}
+
+/** Laag met een materiaal, of een geïmporteerde laag met alleen een lambda. */
+function isUsableLayer(l: LayerInput): boolean {
+  return !!l.materialId || (l.lambdaOverride !== undefined && l.lambdaOverride > 0);
+}
 
 export function RcCalculator() {
   const [searchParams] = useSearchParams();
@@ -183,6 +196,19 @@ export function RcCalculator() {
   );
   const addToast = useToastStore((s) => s.addToast);
 
+  const restoreFastener = useCallback((source: readonly LayerInput[]) => {
+    const fastener = source.find((l) => l.fastener)?.fastener;
+    if (!fastener) return;
+    const index = FASTENER_MATERIALS.findIndex(
+      (m) => m.lambdaFastener === fastener.lambdaFastener,
+    );
+    setFastenerEnabled(true);
+    setFastenerMaterialIndex(Math.max(0, index));
+    setFastenerDiameter(2 * Math.sqrt(fastener.crossSection / Math.PI));
+    setFastenerCountPerM2(fastener.countPerM2);
+    setFastenerPenetration(fastener.penetrationDepth);
+  }, []);
+
   // Load entry when editing.
   // Re-runt bij allEntries-updates totdat initialisatie lukt (Zustand persist
   // hydrateert asynchroon, dus custom/modified entries zijn mogelijk nog niet
@@ -198,16 +224,12 @@ export function RcCalculator() {
     setBoundaryType(entry.boundaryType ?? DEFAULT_MOISTURE_BOUNDARY);
     if (entry.layers?.length) {
       setLayers(
-        entry.layers.map((l) => ({
-          materialId: l.materialId,
-          thickness: l.thickness,
-          lambdaOverride: l.lambdaOverride,
-          stud: l.stud,
-        })),
+        withoutFasteners(entry.layers),
       );
+      restoreFastener(entry.layers);
     }
     hasInitializedEditRef.current = true;
-  }, [editId, allEntries]);
+  }, [editId, allEntries, restoreFastener]);
 
   // Load project construction when editing from project constructions page.
   // Re-runt bij projectConstructions-updates tot initialisatie lukt; daarna
@@ -224,16 +246,12 @@ export function RcCalculator() {
     setBoundaryType(source?.boundaryType ?? DEFAULT_MOISTURE_BOUNDARY);
     if (pc.layers.length) {
       setLayers(
-        pc.layers.map((l) => ({
-          materialId: l.materialId,
-          thickness: l.thickness,
-          lambdaOverride: l.lambdaOverride,
-          stud: l.stud,
-        })),
+        withoutFasteners(pc.layers),
       );
+      restoreFastener(pc.layers);
     }
     hasInitializedEditProjectRef.current = true;
-  }, [editProjectId, projectConstructions, allEntries]);
+  }, [editProjectId, projectConstructions, allEntries, restoreFastener]);
 
   // Afgeleide waarden
   const position = CATEGORY_POSITION[category] ?? "wall";
@@ -244,10 +262,6 @@ export function RcCalculator() {
     [editId, allEntries],
   );
 
-  const rcResult = useMemo(
-    () => calculateRc(layers, position),
-    [layers, position],
-  );
 
   // Dynamische eigenschappen (methode NEN-EN-ISO 13786, indicatief)
   const dynamicResult = useMemo(
@@ -255,36 +269,30 @@ export function RcCalculator() {
     [layers, position],
   );
 
-  // Bevestigingsmiddelen ΔU_f
-  const fastenerConfig: FastenerConfig | undefined = useMemo(() => {
-    if (!fastenerEnabled) return undefined;
+  // Bevestigingsmiddelen horen bij de (eerste) isolatielaag en reizen met de
+  // lagen mee naar project, bibliotheek, rapport en rekenkern.
+  const calcLayers = useMemo<LayerInput[]>(() => {
     const mat = FASTENER_MATERIALS[fastenerMaterialIndex];
-    if (!mat) return undefined;
-
-    // Bepaal isolatiedikte voor penetratie default
-    const insulationLayer = layers.find((l) => {
-      const m = getMaterialById(l.materialId);
-      return m?.category.startsWith("isolatie");
-    });
-    const insulationThickness = insulationLayer?.thickness ?? 0;
-    const penetration = fastenerPenetration > 0 ? fastenerPenetration : insulationThickness;
-
-    return {
+    if (!fastenerEnabled || !mat) return layers;
+    const index = layers.findIndex((l) =>
+      getMaterialById(l.materialId)?.category.startsWith("isolatie"),
+    );
+    if (index < 0) return layers;
+    const fastener: FastenerConfig = {
       lambdaFastener: mat.lambdaFastener,
       crossSection: diameterToCrossSection(fastenerDiameter),
       countPerM2: fastenerCountPerM2,
-      penetrationDepth: penetration,
+      penetrationDepth:
+        fastenerPenetration > 0 ? fastenerPenetration : layers[index]!.thickness,
     };
+    return layers.map((l, i) => (i === index ? { ...l, fastener } : l));
   }, [fastenerEnabled, fastenerMaterialIndex, fastenerDiameter, fastenerCountPerM2, fastenerPenetration, layers]);
 
-  const deltaUf = useMemo(() => {
-    if (!fastenerConfig) return 0;
-    const insulationLayer = layers.find((l) => {
-      const m = getMaterialById(l.materialId);
-      return m?.category.startsWith("isolatie");
-    });
-    return calculateFastenerCorrection(fastenerConfig, insulationLayer?.thickness ?? 0);
-  }, [fastenerConfig, layers]);
+  const rcResult = useMemo(
+    () => calculateRc(calcLayers, position),
+    [calcLayers, position],
+  );
+  const deltaUf = rcResult.deltaUf ?? 0;
 
   const glaserResult = useMemo(
     () =>
@@ -350,9 +358,8 @@ export function RcCalculator() {
   );
 
   const rcMin = RC_MIN_BOUWBESLUIT[position];
-  const meetsRequirement = rcResult.rc >= rcMin;
+  const meetsRequirement = meetsRcRequirement(rcResult.rc, rcMin);
   const hasInhomogeneous = layers.some((l) => l.stud);
-  const uCorrected = rcResult.uValue + deltaUf;
 
   // ---------- Laag-handlers ----------
 
@@ -449,7 +456,7 @@ export function RcCalculator() {
       if (pickerIndex === null) return;
       setLayers((prev) =>
         prev.map((l, i) =>
-          i === pickerIndex ? { ...l, materialId: material.id } : l,
+          i === pickerIndex ? withMaterial(l, material.id) : l,
         ),
       );
       setPickerIndex(null);
@@ -496,16 +503,15 @@ export function RcCalculator() {
   // ---------- Opslaan ----------
 
   const handleSave = useCallback(() => {
-    const validLayers = layers.filter((l) => l.materialId);
+    if (rcResult.errors) {
+      addToast(rcResult.errors[0]!, "error");
+      return;
+    }
+    const validLayers = calcLayers.filter(isUsableLayer);
     if (validLayers.length === 0) return;
 
     const layerName = buildLayerName(validLayers);
-    const mappedLayers = validLayers.map((l) => ({
-      materialId: l.materialId,
-      thickness: l.thickness,
-      lambdaOverride: l.lambdaOverride,
-      stud: l.stud,
-    }));
+    const mappedLayers = toLayerInputs(validLayers);
     const entryData = {
       name: layerName,
       category,
@@ -554,8 +560,10 @@ export function RcCalculator() {
     category,
     materialType,
     position,
-    layers,
+    calcLayers,
     rcResult.uValue,
+    rcResult.errors,
+    addToast,
     boundaryType,
     addEntry,
     updateEntry,
@@ -567,7 +575,11 @@ export function RcCalculator() {
   ]);
 
   const handleSaveToProject = useCallback(() => {
-    const validLayers = layers.filter((l) => l.materialId);
+    if (rcResult.errors) {
+      addToast(rcResult.errors[0]!, "error");
+      return;
+    }
+    const validLayers = calcLayers.filter(isUsableLayer);
     if (validLayers.length === 0) return;
 
     const layerName = buildLayerName(validLayers);
@@ -576,15 +588,11 @@ export function RcCalculator() {
       category,
       materialType,
       verticalPosition: position,
-      layers: validLayers.map((l) => ({
-        materialId: l.materialId,
-        thickness: l.thickness,
-        stud: l.stud,
-      })),
+      layers: toLayerInputs(validLayers),
     });
 
     addToast("Opgeslagen als projectconstructie", "success");
-  }, [category, materialType, position, layers, addProjectConstruction, addToast]);
+  }, [category, materialType, position, calcLayers, rcResult.errors, addProjectConstruction, addToast]);
 
   const handleGenerateReport = useCallback(async () => {
     setIsGenerating(true);
@@ -859,22 +867,20 @@ export function RcCalculator() {
                               </button>
                               <label className="flex items-center gap-1 text-on-surface-muted">
                                 B:
-                                <input
-                                  type="number"
-                                  min="1"
+                                <NumberInputBare
+                                  live
                                   value={layer.stud.width || ""}
-                                  onChange={(e) => handleStudWidthChange(index, e.target.value)}
+                                  onCommit={(text) => handleStudWidthChange(index, text)}
                                   className="w-12 rounded border border-[var(--oaec-border)] bg-transparent px-1 py-0.5 text-right text-xs tabular-nums focus:border-primary focus:outline-none"
                                 />
                                 mm
                               </label>
                               <label className="flex items-center gap-1 text-on-surface-muted">
                                 h.o.h.:
-                                <input
-                                  type="number"
-                                  min="1"
+                                <NumberInputBare
+                                  live
                                   value={layer.stud.spacing || ""}
-                                  onChange={(e) => handleStudSpacingChange(index, e.target.value)}
+                                  onCommit={(text) => handleStudSpacingChange(index, text)}
                                   className="w-14 rounded border border-[var(--oaec-border)] bg-transparent px-1 py-0.5 text-right text-xs tabular-nums focus:border-primary focus:outline-none"
                                 />
                                 mm
@@ -899,13 +905,11 @@ export function RcCalculator() {
                               {"sd=" + material.sdFixed + " m"}
                             </span>
                           ) : (
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
+                            <NumberInputBare
+                              live
                               value={layer.thickness || ""}
-                              onChange={(e) =>
-                                handleThicknessChange(index, e.target.value)
+                              onCommit={(text) =>
+                                handleThicknessChange(index, text)
                               }
                               className="w-20 rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm focus:border-primary focus:outline-none"
                               placeholder="0"
@@ -976,7 +980,7 @@ export function RcCalculator() {
           <div className="rounded-lg border border-[var(--oaec-border)] bg-[var(--oaec-bg-lighter)]">
             <div className="flex items-center justify-between border-b border-[var(--oaec-border)] px-4 py-2.5">
               <h3 className="text-sm font-semibold text-on-surface-secondary">
-                Bevestigingsmiddelen (ISO 6946 Annex F)
+                Bevestigingsmiddelen (NTA 8800 8.2.2.2.2.3)
               </h3>
               <label className="flex items-center gap-2 text-xs text-on-surface-muted">
                 <input
@@ -1008,34 +1012,28 @@ export function RcCalculator() {
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                     <span>Diameter [mm]</span>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0.5"
+                    <NumberInputBare
+                      live
                       value={fastenerDiameter}
-                      onChange={(e) => setFastenerDiameter(Number(e.target.value) || 0)}
+                      onCommit={(text) => setFastenerDiameter(Number(text) || 0)}
                       className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                     <span>Aantal / m²</span>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
+                    <NumberInputBare
+                      live
                       value={fastenerCountPerM2}
-                      onChange={(e) => setFastenerCountPerM2(Number(e.target.value) || 0)}
+                      onCommit={(text) => setFastenerCountPerM2(Number(text) || 0)}
                       className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-medium text-on-surface-muted">
                     <span>Doorsnijding [mm]</span>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
+                    <NumberInputBare
+                      live
                       value={fastenerPenetration || ""}
-                      onChange={(e) => setFastenerPenetration(Number(e.target.value) || 0)}
+                      onCommit={(text) => setFastenerPenetration(Number(text) || 0)}
                       placeholder="= isolatiedikte"
                       className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                     />
@@ -1043,7 +1041,10 @@ export function RcCalculator() {
                 </div>
                 {deltaUf > 0 && (
                   <div className="mt-2 text-xs text-on-surface-muted">
-                    {"\u0394"}U<sub>f</sub> = <strong className="text-on-surface">{deltaUf.toFixed(4)}</strong> W/(m²·K)
+                    {"\u0394"}U<sub>f</sub> = <strong className="text-on-surface">{deltaUf.toFixed(4)}</strong> W/(m²·K),{" "}
+                    {rcResult.deltaUfApplied
+                      ? "verwerkt in U en Rc"
+                      : "minder dan 3 % van U, telt niet mee"}
                   </div>
                 )}
               </div>
@@ -1083,11 +1084,10 @@ export function RcCalculator() {
                   <span>
                     Temp. binnen [°C]
                   </span>
-                  <input
-                    type="number"
-                    step="1"
+                  <NumberInputBare
+                    live
                     value={thetaI}
-                    onChange={(e) => setThetaI(Number(e.target.value) || 0)}
+                    onCommit={(text) => setThetaI(Number(text) || 0)}
                     className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                   />
                 </label>
@@ -1095,13 +1095,10 @@ export function RcCalculator() {
                   <span>
                     RV binnen [%]
                   </span>
-                  <input
-                    type="number"
-                    step="5"
-                    min="0"
-                    max="100"
+                  <NumberInputBare
+                    live
                     value={rhI}
-                    onChange={(e) => setRhI(Number(e.target.value) || 0)}
+                    onCommit={(text) => setRhI(Number(text) || 0)}
                     className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                   />
                 </label>
@@ -1109,11 +1106,10 @@ export function RcCalculator() {
                   <span>
                     Temp. buiten [°C]
                   </span>
-                  <input
-                    type="number"
-                    step="1"
+                  <NumberInputBare
+                    live
                     value={thetaE}
-                    onChange={(e) => setThetaE(Number(e.target.value) || 0)}
+                    onCommit={(text) => setThetaE(Number(text) || 0)}
                     className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                   />
                 </label>
@@ -1121,13 +1117,10 @@ export function RcCalculator() {
                   <span>
                     RV buiten [%]
                   </span>
-                  <input
-                    type="number"
-                    step="5"
-                    min="0"
-                    max="100"
+                  <NumberInputBare
+                    live
                     value={rhE}
-                    onChange={(e) => setRhE(Number(e.target.value) || 0)}
+                    onCommit={(text) => setRhE(Number(text) || 0)}
                     className="rounded border border-[var(--oaec-border)] px-2 py-1 text-sm tabular-nums focus:border-primary focus:outline-none"
                   />
                 </label>
@@ -1325,15 +1318,6 @@ export function RcCalculator() {
                     </strong>{" "}
                     W/m{"²"}K
                   </span>
-                  {deltaUf > 0 && (
-                    <span className="text-on-surface-muted">
-                      U<sub>corr</sub> ={" "}
-                      <strong className="text-on-surface">
-                        {uCorrected.toFixed(3)}
-                      </strong>{" "}
-                      W/m{"²"}K
-                    </span>
-                  )}
                 </div>
 
                 {/* Inhomogene lagen detail */}
@@ -1364,6 +1348,12 @@ export function RcCalculator() {
                   </div>
                 )}
 
+                {rcResult.errors?.map((error) => (
+                  <p key={error} className="text-xs text-red-400">
+                    {error}
+                  </p>
+                ))}
+
                 <div className="flex items-center gap-2">
                   <span
                     className={`inline-block h-2 w-2 rounded-full ${
@@ -1371,7 +1361,7 @@ export function RcCalculator() {
                     }`}
                   />
                   <span className="text-xs text-on-surface-muted">
-                    Bouwbesluit 2024: Rc {"≥"} {rcMin} m{"²"}K/W
+                    Bbl nieuwbouw: Rc {"≥"} {rcMin} m{"²"}K/W
                     {meetsRequirement ? " \u2714" : " \u2718"}
                   </span>
                 </div>

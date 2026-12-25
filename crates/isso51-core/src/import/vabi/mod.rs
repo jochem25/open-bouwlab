@@ -27,7 +27,7 @@
 //!
 //! ## Limitations
 //!
-//! - Aspect/Template/Variant scenarios use first row or CurrentProjectVersionID
+//! - Alleen de actieve variant (`ProjectVersion.CurrentVariantID`) wordt gelezen
 //! - Complex ventilation mappings fall back to MechanicalExhaust with TODO comment
 //! - `adjacent_room_id`-koppeling (cell-coupling) ontbreekt nog; binnenwanden
 //!   rekenen via het legacy `adjacent_temperature`-veld uit `BoundaryTemperatures`
@@ -47,7 +47,8 @@ pub mod unzip;
 
 #[cfg(feature = "vabi-import")]
 pub use mapper::{
-    calculate_room_height, import_vabi_project, import_vabi_project_with_warnings,
+    calculate_room_floor_area, calculate_room_height, current_variant_id, import_vabi_project,
+    import_vabi_project_with_warnings, unique_room_id,
     map_building, map_building_with_warnings, map_climate, map_constructions_per_room,
     map_constructions_per_room_with_warnings, map_project_info, map_ventilation,
     VabiImportError, VabiImportResult,

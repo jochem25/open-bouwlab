@@ -3,7 +3,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { getMaterialById, type Material } from "../../lib/materialsDatabase";
 import {
   calculateRc,
+  meetsRcRequirement,
   RC_MIN_BOUWBESLUIT,
+  toLayerInputs,
+  withMaterial,
   type LayerInput,
 } from "../../lib/rcCalculation";
 import type {
@@ -11,6 +14,7 @@ import type {
   VerticalPosition,
 } from "../../types";
 import { MaterialPicker } from "./MaterialPicker";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 interface LayerEditorProps {
   layers: ConstructionElementLayer[];
@@ -45,13 +49,7 @@ export function LayerEditor({
 
   // Rc berekening
   const layerInputs: LayerInput[] = useMemo(
-    () =>
-      layers.map((l) => ({
-        materialId: l.materialId,
-        thickness: l.thickness,
-        stud: l.stud,
-        lambdaOverride: l.lambdaOverride,
-      })),
+    () => toLayerInputs(layers),
     [layers],
   );
   const rcResult = useMemo(
@@ -60,7 +58,7 @@ export function LayerEditor({
   );
 
   const rcMin = RC_MIN_BOUWBESLUIT[position];
-  const meetsRequirement = rcResult.rc >= rcMin;
+  const meetsRequirement = meetsRcRequirement(rcResult.rc, rcMin);
 
   // Laag toevoegen
   const handleAddLayer = useCallback(() => {
@@ -121,7 +119,7 @@ export function LayerEditor({
       if (pickerIndex === null) return;
       setLayers((prev) =>
         prev.map((l, i) =>
-          i === pickerIndex ? { ...l, materialId: material.id } : l,
+          i === pickerIndex ? withMaterial(l, material.id) : l,
         ),
       );
       setPickerIndex(null);
@@ -137,6 +135,7 @@ export function LayerEditor({
 
   // Toepassen
   const handleApply = useCallback(() => {
+    if (rcResult.errors) return;
     // Filter lege lagen: houd lagen met een materialId, of lagen die een
     // bruikbare lambdaOverride hebben (geïmporteerd uit thermal export
     // zonder database-match).
@@ -146,7 +145,7 @@ export function LayerEditor({
         (l.lambdaOverride !== undefined && l.lambdaOverride > 0),
     );
     onApply(validLayers, rcResult.uValue);
-  }, [layers, rcResult.uValue, onApply]);
+  }, [layers, rcResult.uValue, rcResult.errors, onApply]);
 
   return (
     <div
@@ -288,13 +287,11 @@ export function LayerEditor({
                           {"sd=" + material.sdFixed + " m"}
                         </span>
                       ) : (
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
+                        <NumberInputBare
+                          live
                           value={layer.thickness || ""}
-                          onChange={(e) =>
-                            handleThicknessChange(index, e.target.value)
+                          onCommit={(text) =>
+                            handleThicknessChange(index, text)
                           }
                           className="w-20 rounded border border-[var(--oaec-border)] px-2 py-1 text-right text-sm focus:border-primary focus:outline-none"
                           placeholder="0"
@@ -370,10 +367,15 @@ export function LayerEditor({
                   }`}
                 />
                 <span className="text-xs text-on-surface-muted">
-                  Bouwbesluit 2024: Rc {"≥"} {rcMin} m{"²"}K/W
+                  Bbl nieuwbouw: Rc {"≥"} {rcMin} m{"²"}K/W
                   {meetsRequirement ? " \u2714" : " \u2718"}
                 </span>
               </div>
+              {rcResult.errors?.map((error) => (
+                <p key={error} className="text-xs text-red-400">
+                  {error}
+                </p>
+              ))}
             </div>
 
             <div className="flex gap-2">

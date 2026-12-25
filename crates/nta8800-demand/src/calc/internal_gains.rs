@@ -66,25 +66,24 @@ mod tests {
 
     #[test]
     fn woonfunctie_100m2_januari() {
-        // Φ = 3 W/m², A = 100 m², t = 744 h
-        // Q = 3 × 100 × 744 × 0.0036 = 803.52 MJ
-        let g = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        // Formule 7.21: 180 W × 2,28 bewoners × 744 h = 305,34 kWh = 1099,22 MJ
+        let g = InternalGains::forfaitair(UsageFunction::Woonfunctie, 100.0);
         let q = monthly_internal_gains(&g, 100.0);
-        assert_relative_eq!(q[Month::Januari], 803.52, epsilon = 1e-6);
+        assert_relative_eq!(q[Month::Januari], 1099.215_36, epsilon = 1e-6);
     }
 
     #[test]
     fn kantoor_200m2_juli() {
-        // Φ = 4 W/m², A = 200 m², t_juli = 744 h
-        // Q = 4 × 200 × 744 × 0.0036 = 2142.72 MJ
-        let g = InternalGains::forfaitair(UsageFunction::Kantoorfunctie);
+        // Tabel 7.2/7.3: 5 × 0,30 + 4 = 5,5 W/m², A = 200 m², t_juli = 744 h
+        // Q = 5,5 × 200 × 744 × 0,0036 = 2946,24 MJ
+        let g = InternalGains::forfaitair(UsageFunction::Kantoorfunctie, 200.0);
         let q = monthly_internal_gains(&g, 200.0);
-        assert_relative_eq!(q[Month::Juli], 2142.72, epsilon = 1e-6);
+        assert_relative_eq!(q[Month::Juli], 2946.24, epsilon = 1e-6);
     }
 
     #[test]
     fn jaarsom_schaalt_lineair_in_floor_area() {
-        let g = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let g = InternalGains::forfaitair(UsageFunction::Woonfunctie, 100.0);
         let q1: f64 = Month::all()
             .iter()
             .map(|&m| monthly_internal_gains(&g, 100.0)[m])
@@ -98,13 +97,12 @@ mod tests {
 
     #[test]
     fn woonfunctie_100m2_jaartotaal() {
-        // Φ = 3 W/m², A = 100 m², Σt = 8760 h
-        // Q = 3 × 100 × 8760 × 0.0036 = 9460.8 MJ ≈ 9.5 GJ
-        let g = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        // 180 W × 2,28 × 8760 h × 0,0036 = 12 942,4 MJ
+        let g = InternalGains::forfaitair(UsageFunction::Woonfunctie, 100.0);
         let jaar: f64 = Month::all()
             .iter()
             .map(|&m| monthly_internal_gains(&g, 100.0)[m])
             .sum();
-        assert_relative_eq!(jaar, 9460.8, epsilon = 1e-3);
+        assert_relative_eq!(jaar, 12_942.374_4, epsilon = 1e-3);
     }
 }

@@ -190,7 +190,12 @@ export interface UnitCapacityCheck {
   totalCapacityDm3s: number;
   /** Gecombineerde eis in dm³/s (zie {@link combinedRequirementDm3s}). */
   requiredDm3s: number;
-  /** Capaciteit ≥ eis? (plugin-criterium, r.1011). */
+  /**
+   * De eis is een ondergrens omdat bij een of meer ruimten het aantal personen
+   * ontbreekt. Een tekort staat dan vast, "voldoet" niet.
+   */
+  incomplete: boolean;
+  /** Capaciteit ≥ eis, en de eis is volledig bekend. */
   satisfied: boolean;
   /** Tekort in dm³/s (eis − capaciteit, geclamped op ≥ 0). */
   shortfallDm3s: number;
@@ -214,6 +219,7 @@ export function checkUnitCapacity(
   totalRequiredSupplyDm3s: number,
   totalRequiredExhaustDm3s: number,
   system?: VentilationState["system"],
+  occupancyMissingCount = 0,
 ): UnitCapacityCheck {
   const sys = ventilationSystemOf({ system });
   const applicable = sys.supplyMechanical || sys.exhaustMechanical;
@@ -231,7 +237,9 @@ export function checkUnitCapacity(
     totalCapacityM3h,
     totalCapacityDm3s,
     requiredDm3s,
-    satisfied: totalCapacityDm3s >= requiredDm3s,
+    incomplete: occupancyMissingCount > 0,
+    satisfied:
+      occupancyMissingCount === 0 && totalCapacityDm3s >= requiredDm3s,
     shortfallDm3s: Math.max(0, requiredDm3s - totalCapacityDm3s),
     marginPct:
       requiredDm3s > 0

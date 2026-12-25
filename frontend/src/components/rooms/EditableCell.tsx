@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { evaluateNumericInput } from "../../lib/expressionInput";
+import { resolveNumericCell } from "../../lib/decimalInput";
 
 interface EditableCellProps {
   value: string | number;
   onChange: (value: string) => void;
+  /**
+   * Numerieke cel leeggemaakt. Zonder deze handler komt de oude waarde terug:
+   * een leeg veld wordt nooit stil 0.
+   */
+  onClear?: () => void;
   type?: "text" | "number";
   unit?: string;
   placeholder?: string;
@@ -20,6 +25,7 @@ interface EditableCellProps {
 export function EditableCell({
   value,
   onChange,
+  onClear,
   type = "text",
   unit,
   placeholder,
@@ -48,28 +54,20 @@ export function EditableCell({
 
     if (type === "number") {
       // Numerieke modus: de draft mag een rekenexpressie zijn (`=1,5*2,6`).
-      const trimmed = draft.trim();
-      if (trimmed === "") {
-        // Leeg veld → behoud het bestaande gedrag (caller maakt er 0 van).
-        if (draft !== String(value)) onChange(draft);
+      const commitResult = resolveNumericCell(draft, value);
+      if (commitResult.kind === "value") {
+        onChange(commitResult.value);
         return;
       }
-      const result = evaluateNumericInput(draft);
-      if (result === null) {
-        // Ongeldige, niet-lege expressie → niets wegschrijven, terugvallen
-        // op de oude waarde (zoals cancel()).
-        setDraft(String(value));
-        return;
-      }
-      const resultStr = String(result);
-      if (resultStr !== String(value)) onChange(resultStr);
+      if (commitResult.kind === "clear") onClear?.();
+      setDraft(String(value));
       return;
     }
 
     if (draft !== String(value)) {
       onChange(draft);
     }
-  }, [draft, value, onChange, type]);
+  }, [draft, value, onChange, onClear, type]);
 
   const cancel = useCallback(() => {
     setEditing(false);

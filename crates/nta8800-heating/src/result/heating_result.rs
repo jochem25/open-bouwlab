@@ -16,8 +16,11 @@ use crate::model::EnergyCarrier;
 /// Detail-uitsplitsing per keten-component voor traceability en rapportage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct HeatingBreakdown {
-    /// Afgifte-rendement η_em dat gebruikt is.
+    /// Afgifterendement over het jaar: `Q_H;nd / (Q_H;nd + Q_H;em;ls)`.
     pub emission_efficiency: f64,
+
+    /// Som van de temperatuurcorrecties `Δθ_int;inc` in K (formule 9.12).
+    pub delta_theta_int_inc_k: f64,
 
     /// Distributie-rendement η_dist dat gebruikt is.
     pub distribution_efficiency: f64,
@@ -25,12 +28,9 @@ pub struct HeatingBreakdown {
     /// Opwekkings-rendement η_gen dat gebruikt is (of SCOP voor warmtepomp).
     pub generation_efficiency: f64,
 
-    /// Regel-factor f_reg die gebruikt is.
-    pub control_factor: f64,
-
-    /// Product η_em × η_dist × η_gen × f_reg (keten-rendement).
+    /// Product η_em × η_dist × η_gen (keten-rendement over het jaar).
     ///
-    /// Voor warmtepompen kan dit > 1 zijn. Q_H;use = Q_H;nd / total_efficiency.
+    /// Voor warmtepompen kan dit > 1 zijn. Per maand wijkt η_em af.
     pub total_efficiency: f64,
 
     /// Maandprofiel van Q_H;nd (input uit demand-crate, in MJ).
@@ -77,9 +77,9 @@ mod tests {
             annual_q_h_use: 0.0,
             breakdown: HeatingBreakdown {
                 emission_efficiency: 0.95,
+                delta_theta_int_inc_k: 3.55,
                 distribution_efficiency: 0.95,
                 generation_efficiency: 0.95,
-                control_factor: 1.0,
                 total_efficiency: 0.95 * 0.95 * 0.95,
                 monthly_q_h_nd: zero_profile(),
             },
@@ -96,9 +96,9 @@ mod tests {
         // constant blijft door alle velden expliciet te noemen.
         let b = HeatingBreakdown {
             emission_efficiency: 1.0,
+            delta_theta_int_inc_k: 0.0,
             distribution_efficiency: 1.0,
             generation_efficiency: 1.0,
-            control_factor: 1.0,
             total_efficiency: 1.0,
             monthly_q_h_nd: MonthlyProfile::new([1.0; 12]),
         };

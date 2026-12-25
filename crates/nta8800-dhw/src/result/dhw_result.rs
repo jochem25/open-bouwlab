@@ -30,7 +30,8 @@ pub struct DhwBreakdown {
     /// Voor tapwater-warmtepompen kan dit > 1 zijn.
     pub total_efficiency: f64,
 
-    /// DWTW netto rendement dat gebruikt is (0,0 als geen DWTW geïnstalleerd).
+    /// Effectief DWTW-rendement `η_W;sh;rcd × f_prac;sh × C_T × C_conf` (0,0 als
+    /// geen DWTW geïnstalleerd).
     pub recovery_efficiency: f64,
 
     /// C_W;nd;sh (douche-aandeel) dat gebruikt is bij DWTW.

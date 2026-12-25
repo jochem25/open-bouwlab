@@ -34,4 +34,4 @@ dotenvy = "0.15"
 base64 = "0.22"
 
 [dev-dependencies]
-zip = "0.6"
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }

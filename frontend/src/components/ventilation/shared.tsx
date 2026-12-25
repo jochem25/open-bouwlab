@@ -14,10 +14,10 @@ import {
   FLOW_UNIT_DECIMALS,
   FLOW_UNIT_LABELS,
   flowToDisplay,
-  isBblDemandIndicative,
   otherFlowUnit,
   VENTILATION_SYSTEMS,
   type BblFunctionKey,
+  type VentilationRoomState,
   type FlowDisplayUnit,
   type VentilationSystemKey,
 } from "../../types/ventilation";
@@ -117,33 +117,38 @@ export function FlowUnitToggle() {
 }
 
 // ---------------------------------------------------------------------------
-// Indicatief-markering — persoon-gebaseerde functie zonder bezetting
+// Herkomst van het aantal personen bij een eis per persoon
 // ---------------------------------------------------------------------------
 
 /**
- * Zichtbare markering "indicatief — bezetting invullen" voor een
- * persoon-gebaseerde gebruiksfunctie (Bbl 4.122 lid 2) zonder ingevulde
- * bezetting: de getoonde eis is dan een m²-benadering i.p.v. de wettelijke
- * per-persoon-eis. Rendert niets wanneer de eis niet indicatief is.
- * Gebruikt door het zijpaneel én de tab (zelfde bron: `isBblDemandIndicative`).
+ * Toont "personen ontbreekt" (de eis is dan onbekend) of met hoeveel personen
+ * uit m² per persoon gerekend is, en of dat een aanname is. Niets bij ingevulde personen.
  */
-export function IndicativeOccupancyBadge({
-  fn,
-  occupancy,
-}: {
-  fn: BblFunctionKey;
-  occupancy?: number;
-}) {
+export function OccupancySourceNote({ vr }: { vr: VentilationRoomState }) {
   const { t } = useTranslation();
-  if (!isBblDemandIndicative(fn, occupancy)) return null;
-  return (
-    <span
-      className="ml-1 rounded-full oa-badge-warning px-1.5 py-0.5 text-[9px] font-semibold"
-      title={t("ventilation.indicativeHint")}
-    >
-      {t("ventilation.indicativeBadge")}
-    </span>
-  );
+  if (vr.occupancySource === "missing") {
+    return (
+      <span
+        className="rounded-full oa-badge-warning px-1.5 py-0.5 text-[9px] font-semibold"
+        title={t("ventilation.occupancy.missingHint")}
+      >
+        {t("ventilation.occupancy.missing")}
+      </span>
+    );
+  }
+  if (vr.occupancySource === "density" || vr.occupancySource === "standard") {
+    return (
+      <div className="text-[10px] font-normal text-scaffold-gray">
+        {t(
+          vr.occupancySource === "standard"
+            ? "ventilation.occupancy.fromStandard"
+            : "ventilation.occupancy.fromDensity",
+          { count: vr.appliedOccupancy },
+        )}
+      </div>
+    );
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,15 +160,26 @@ export function StatusBadge({
   isExhaust,
   mechanical,
   deficit,
+  occupancyMissing = false,
   unit = "dm3s",
 }: {
   isSupply: boolean;
   isExhaust: boolean;
   mechanical: boolean;
   deficit: number;
+  /** Eis onbekend omdat het aantal personen ontbreekt: geen oordeel. */
+  occupancyMissing?: boolean;
   /** Weergave-eenheid (default dm³/s — zijpaneel/rapport-conventie). */
   unit?: FlowDisplayUnit;
 }) {
+  const { t } = useTranslation();
+  if (occupancyMissing) {
+    return (
+      <span className="rounded-full oa-badge-warning px-1.5 py-0.5 text-[9px] font-semibold">
+        {t("ventilation.occupancy.noVerdict")}
+      </span>
+    );
+  }
   if (!isSupply && !isExhaust) {
     return (
       <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-scaffold-gray">
@@ -299,9 +315,16 @@ export function BuildingBalanceSummary({
   /** Weergave-eenheid (default dm³/s — zijpaneel/rapport-conventie). */
   unit?: FlowDisplayUnit;
 }) {
+  const { t } = useTranslation();
   const sys = balance.system;
+  const missing = balance.occupancyMissingCount;
   return (
     <div className="text-xs">
+      {missing > 0 && (
+        <p className="mb-2 font-medium oa-warning-text">
+          {t("ventilation.occupancy.incomplete", { count: missing })}
+        </p>
+      )}
       <BalanceRow
         label="Toevoer-eis"
         dm3s={balance.totalRequiredSupplyDm3s}
@@ -334,7 +357,11 @@ export function BuildingBalanceSummary({
       />
       <div className="mt-2 flex items-center justify-between">
         <span className="text-on-surface-muted">Balans eis</span>
-        {balance.balanced ? (
+        {missing > 0 ? (
+          <span className="font-semibold oa-warning-text">
+            {t("ventilation.occupancy.noVerdict")}
+          </span>
+        ) : balance.balanced ? (
           <span className="font-semibold text-green-600">✓ In balans</span>
         ) : (
           <span className="font-semibold oa-warning-text">
@@ -399,6 +426,10 @@ export function UnitCapacitySummary({
           <span className="font-semibold text-green-600">
             ✓ {t("ventilation.units.capacityOk")} (+
             {formatDecimals(check.marginPct, 0)}%)
+          </span>
+        ) : check.incomplete && check.shortfallDm3s === 0 ? (
+          <span className="font-semibold oa-warning-text">
+            {t("ventilation.occupancy.noVerdict")}
           </span>
         ) : (
           <span className="font-semibold text-red-600">

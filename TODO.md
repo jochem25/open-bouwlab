@@ -1,5 +1,40 @@
 # TODO
 
+## Herstel na review: rekenfouten (2026-12-24, branch `feat/obl-herstel`, O-2026-12-24-05)
+- [x] OBL-1: ISSO 51, ISSO 53, BENG, Rc-calculator, invoer en opslag (zie CHANGELOG)
+- [x] OBL-2: Revit-exporter, Vabi-import en Uniec-import (zie CHANGELOG)
+- [ ] Revit-exporter in Revit proberen op een echt model en naast de ruimtestaat leggen (alleen met nagebootste API getest)
+- [ ] Revit-exporter: temperatuurfactor onverwarmde ruimte wordt niet afgeleid (engine neemt 0,5, export meldt het)
+- [ ] Vabi-import: ontbrekende ontwerptemperatuur wordt stil 20 graden; openingen en oriëntatie niet gekoppeld; V2-import geeft geen waarschuwingen door
+- [ ] Reviewpunten scripts B17 t/m B20 en conventie eenheden B23 (mm in CLAUDE.md, m in project.schema.json)
+- [x] OBL-4: rapporten, npm/cargo audit, mcp-server (zie CHANGELOG)
+- [x] WTW-rendement en vorstbeveiliging, ISSO 51 (N-1) en ISSO 53 (A3-03)
+- [ ] ISSO 53: enthalpiewisselaar telt met vol rendement; par. 4.7.3 (editie 2017) noemt hem niet, afgeleid uit ISSO 51 bijlage C. Aanname akkoord (24-12), staat in het rapport; nog toetsen aan editie 2024
+- [ ] ISSO 53: correctie voor luchtgelaagdheid ontbreekt bij WTW (A3-12, hooguit ca. 3% op ventilatie)
+- [ ] IFCX bewaart een handmatige toevoertemperatuur en voorverwarming zonder WTW niet
+- [ ] cargo audit, 3 over: lopdf 0.31 (via printpdf 0.7), libsqlite3-sys (rusqlite en sqlx samen ophogen), rsa (staat via sqlx in de lockfile, wordt niet meegebouwd)
+- [x] Rapport: vertrektabel na te rekenen (review B9)
+- [ ] test.yml: branch feat/obl-herstel weer uit de push-trigger halen bij de merge
+- [x] Deploy-pad: Build & Push bouwt pas na groene tests en verzet `latest` niet meer; dat doet alleen de handmatige workflow "Live zetten" (`release.yml`)
+- [ ] Na de merge: "Live zetten" een keer proefdraaien (kan pas als hij op main staat)
+- [x] D-29: ventilatie-eis per persoon buiten de woonfunctie (Bbl tabel 4.121)
+- [x] Standaardbezetting (m² per persoon) per gebruiksfunctie: aanname uit ISSO 53 (2017) tabel 4.11
+- [ ] Alcoholgebruik (Bbl art. 4.122 lid 6, 3,8 dm³/s per m²) zit niet in de ventilatiebalans
+- [ ] Rapport: kop kan onderaan een pagina los van zijn tabel staan; centreren van afbeeldingen werkt niet (openaec-layout); datum in UTC; ongebruikt commando `generate_report_pdf` schrijft naar elk pad
+- [ ] openaec-reports: submodule-pin staat alleen op een feature-branch (review B11)
+- [x] ISSO 51: nieuwe projecten tellen het verlies via onverwarmde ruimten mee (`norm_strict`, formule 3.10); bestaande houden hun keuze (besluit 24-12)
+- [ ] `docker-compose.yml` noemt een oude image-naam; de server draait `ghcr.io/jochem25/open-bouwlab`
+- [ ] ISSO 51: c_z voor gestapelde bouw op gebouwniveau is 0,67; een tussengelegen appartement mag 0,50 (tabel 2.15), ligging is geen invoer
+- [ ] Revit-export: een deel zonder ruimte erachter onder 25 % van een vlak gaat zonder melding naar de buurruimte (`room_probe.py`)
+- [ ] BENG utiliteit (review 24-12): zonder gebruiksfunctie per zone rekenen zorg en bijeenkomst stil als "overig" (tabel 7.2/7.3); aantal woningen in een woongebouw is geen invoer (formule 7.21-7.24); interne warmtelast is gemiddeld over de zones (formule 7.26/7.27)
+- [ ] BENG: Δθ_hydr = 0 geldt ook bij lokale verwarming (tabel 9.3 voetnoot a), nu alleen bij luchtverwarming
+- [ ] BENG 2 blijft lager dan het certificaat (-21 % en -73 %): tapwater (geval 2) en PV nog niet verklaard
+- [ ] Interne winst: verlichting (7.28) en tapwaterverliezen (7.29) ontbreken
+- [ ] Uniec-import: regeltype `VERW-AFG_TYPE_RUIM_*` niet vertaald (betekenis code onbekend), dus regeling onbekend
+- [ ] Interne winst industrie en overig: 3,5 W/m² is een projectwaarde, geen normwaarde
+- [ ] Stubtabellen bijlage F, G, H, I en L dragen een normbron die niet klopt (geen rekeneffect)
+- [ ] Reviewpunten middel/laag: A2-04/06/07, A3-02, A5-05/07, A6-03/04/07, A7-02/05, C-opslag-06/07/08/10-13, C-veiligheid-01, C-rekenlibs-06, C-rc-6
+
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)
 - [x] A: soortelijke warmte c + bron in de materialendatabase (120 van 160, toets 04-11)
 - [x] C: rekenkern `frontend/src/lib/dynamicThermal.ts` (matrixmethode, 24 h), parameters/regels met bronlabel in `dynamicThermal.params.json`, kernversie 1.0.0

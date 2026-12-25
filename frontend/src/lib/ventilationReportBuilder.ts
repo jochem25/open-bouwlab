@@ -22,7 +22,10 @@ import { organisatieNaam } from "../store/organisatieStore";
 import type { ProjectInfo, Room } from "../types/project";
 import {
   DEFAULT_OCCUPANCY_DM3S_PER_PERSON,
-  isBblDemandIndicative,
+  PERSON_BASED_FUNCTIONS,
+  STANDARD_OCCUPANCY_DENSITIES,
+  ventilationTypeOf,
+  type OccupancyDensities,
   ventilationSystemOf,
   type VentilationRoomState,
   type VentilationSystemInfo,
@@ -70,6 +73,8 @@ export interface VentilationReportInput {
    * alleen wanneer er minstens één geldige toewijzing is.
    */
   unitAssignments?: VentilationUnitAssignment[];
+  /** m² per persoon waarmee ontbrekende personen zijn afgeleid. */
+  occupancyDensities?: OccupancyDensities;
 }
 
 /** Build BM Reports JSON from ventilatiebalans-state. */
@@ -104,7 +109,7 @@ export function buildVentilationReportData(
       adviseur_bedrijf: organisatieNaam(),
       normen:
         "Bbl art. 4.122 (ventilatiedebieten per gebruiksfunctie, " +
-        "BBL afd. 3.6), NEN 1087:2001 §5.1.3.2 " +
+        "par. 4.3.6), NEN 1087:2001 §5.1.3.2 " +
         "(overstroom/doorstroomopeningen)",
       datum: today,
       status_colofon: "CONCEPT",
@@ -172,18 +177,19 @@ function buildAssumptionsSection(
         ? "Mechanisch — getoetst op ventielen"
         : "Natuurlijk — geen ventiel-toetsing",
     ],
-    ["Eisen per gebruiksfunctie", "Bbl art. 4.122 (BBL afd. 3.6)"],
+    ["Eisen per gebruiksfunctie", "Bbl art. 4.122 en tabel 4.121"],
     ["Overstroom / doorstroomopeningen", "NEN 1087:2001 §5.1.3.2"],
     [
       "Personen-toeslag woonfunctie",
       `${formatDecimals(DEFAULT_OCCUPANCY_DM3S_PER_PERSON, 1)} dm³/s per persoon`,
     ],
     [
-      "Utiliteitsfuncties (per persoon, Bbl art. 4.122 lid 2)",
-      "gezondheidszorg bedgebied 12 · onderwijs/gezondheidszorg 8,5 · " +
-        "kantoor/industrie/sport 6,5 · winkel/bijeenkomst 4 · " +
-        "kinderopvang 6,5 dm³/s p.p.",
+      "Andere functies (per persoon, Bbl art. 4.122 lid 2)",
+      "cel/bedgebied/logies 12 · onderwijs 8,5 · " +
+        "kantoor/industrie/sport/overige zorg/kinderopvang 6,5 · " +
+        "winkel/bijeenkomst 4 dm³/s per persoon",
     ],
+    ...densityRows(input),
   ];
 
   return {
@@ -208,10 +214,9 @@ function buildAssumptionsSection(
         text:
           "<i>Eis per vertrek (Bbl art. 4.122): woonfunctie eis = " +
           "max(oppervlak × dm³/(s·m²), personen × 4,0 dm³/s, minimum); " +
-          "utiliteitsfuncties (lid 2) eis = personen × dm³/s p.p. — zonder " +
-          "ingevulde bezetting valt de eis terug op een indicatieve " +
-          "m²-benadering (gemarkeerd in de tabel). Debieten zijn intern in " +
-          "dm³/s; m³/h is afgeleide weergave (× 3,6).</i>",
+          "andere functies (lid 2) eis = personen × dm³/s per persoon. " +
+          "Zonder aantal personen is die eis niet te bepalen. De toeslag van " +
+          "4,0 dm³/s per persoon bij de woonfunctie is een ontwerpkeuze.</i>",
       },
     ],
   };
@@ -254,14 +259,44 @@ function presentCell(
   return cell;
 }
 
+/** Uitgangspunten-rijen voor de gebruikte dichtheden (m² per persoon). */
+function densityRows(input: VentilationReportInput): string[][] {
+  const sources = new Set(
+    Object.values(input.ventilationRooms).map(
+      (vr) => `${vr.ventilationFunction}|${vr.occupancySource}`,
+    ),
+  );
+  return PERSON_BASED_FUNCTIONS.flatMap((fn) => {
+    const own = sources.has(`${fn}|density`);
+    if (!own && !sources.has(`${fn}|standard`)) return [];
+    const m2 = own
+      ? input.occupancyDensities?.[fn]
+      : STANDARD_OCCUPANCY_DENSITIES[fn];
+    return [
+      [
+        `Bezetting ${fn} (${own ? "eigen uitgangspunt" : "aanname ISSO 53 tabel 4.11"})`,
+        `${formatDecimals(m2 ?? 0, 1)} m² per persoon`,
+      ],
+    ];
+  });
+}
+
+/** Aantal personen; een sterretje markeert een afgeleid aantal. */
+function occupancyCell(vr: VentilationRoomState): string {
+  if (vr.occupancySource === "density" || vr.occupancySource === "standard")
+    return `${vr.appliedOccupancy}*`;
+  return vr.occupancy !== undefined ? String(vr.occupancy) : "—";
+}
+
 function buildRoomRow(
   room: VentilationReportRoom,
   vr: VentilationRoomState,
   row: RoomVentilationBalance,
   sys: VentilationSystemInfo,
 ): string[] {
-  const isSupply = vr.requiredSupplyDm3s > 0;
-  const isExhaust = vr.requiredExhaustDm3s > 0;
+  const type = ventilationTypeOf(vr);
+  const isSupply = type === "supply";
+  const isExhaust = type === "exhaust";
   const hasDemand = isSupply || isExhaust;
   const required = isSupply
     ? vr.requiredSupplyDm3s
@@ -272,27 +307,23 @@ function buildRoomRow(
   const mechanical = isSupply ? sys.supplyMechanical : sys.exhaustMechanical;
   const deficit = isSupply ? row.supplyDeficitDm3s : row.exhaustDeficitDm3s;
 
-  // Persoon-gebaseerde functie (Bbl 4.122 lid 2) zonder bezetting → de eis is
-  // een indicatieve m²-benadering; zichtbaar markeren (zelfde criterium als
-  // de UI-badge in `components/ventilation/shared.tsx`).
-  const indicative = isBblDemandIndicative(
-    vr.ventilationFunction,
-    vr.occupancy,
-  );
-  const requiredCell = hasDemand
-    ? `${flowLabel(required)} (${m3hLabel(required)})` +
-      (indicative ? " — indicatief: bezetting invullen" : "")
-    : "—";
+  const requiredCell = row.occupancyMissing
+    ? "personen ontbreekt"
+    : hasDemand
+      ? `${flowLabel(required)} (${m3hLabel(required)})`
+      : "—";
 
   return [
     room.name,
     vr.ventilationFunction,
     `${formatArea(room.floor_area)} m²`,
-    vr.occupancy !== undefined ? String(vr.occupancy) : "—",
+    occupancyCell(vr),
     isSupply ? "toevoer" : isExhaust ? "afvoer" : "geen",
     requiredCell,
     presentCell(hasDemand, isSupply, mechanical, present, row.missingFlowCount),
-    statusLabel(hasDemand, mechanical, deficit),
+    row.occupancyMissing
+      ? "niet te bepalen"
+      : statusLabel(hasDemand, mechanical, deficit),
   ];
 }
 
@@ -318,7 +349,7 @@ function buildRoomBalanceSection(
   } else {
     content.push({
       type: "table",
-      title: "Eis vs. aanwezig per vertrek (BBL afd. 3.6)",
+      title: "Eis vs. aanwezig per vertrek (Bbl art. 4.122)",
       headers: [
         "Vertrek",
         "Gebruiksfunctie (BBL)",
@@ -342,9 +373,9 @@ function buildRoomBalanceSection(
         "de kolom Aanwezig gemarkeerd. Status “natuurlijk”: deze " +
         "richting wordt bij het gekozen systeem niet op ventielen getoetst " +
         "(toevoer via gevelroosters resp. natuurlijke afvoer). " +
-        "“Indicatief: bezetting invullen”: persoon-gebaseerde " +
-        "gebruiksfunctie (Bbl art. 4.122 lid 2) zonder ingevulde bezetting — " +
-        "de eis is een m²-benadering, geen wettelijke per-persoon-eis.</i>",
+        "“Personen ontbreekt”: de eis geldt per persoon (Bbl art. " +
+        "4.122 lid 2) en is zonder aantal personen niet te bepalen. Een " +
+        "sterretje bij het aantal personen: afgeleid uit m² per persoon.</i>",
     });
   }
 
@@ -364,7 +395,10 @@ function buildBuildingBalanceSection(
 ): Record<string, unknown> {
   const sys = balance.system;
 
-  const verdict = balance.balanced
+  const missing = balance.occupancyMissingCount;
+  const verdict = missing > 0
+    ? `<b>Niet te bepalen</b> — bij ${missing} vertrek${missing > 1 ? "ken" : ""} ontbreekt het aantal personen; de toevoer-eis is daardoor te laag.`
+    : balance.balanced
     ? "<b>✔ In balans</b> — de toevoer- en afvoer-eis liggen binnen de tolerantie."
     : balance.imbalanceDm3s > 0
       ? `<b>Overdruk +${formatDecimals(balance.imbalanceDm3s, 1)} dm³/s</b> — de toevoer-eis is groter dan de afvoer-eis.`
@@ -444,6 +478,7 @@ function buildUnitsSection(
     balance.totalRequiredSupplyDm3s,
     balance.totalRequiredExhaustDm3s,
     input.system,
+    balance.occupancyMissingCount,
   );
 
   const rows: string[][] = resolved.map(({ unit, aantal }) => [
@@ -460,6 +495,8 @@ function buildUnitsSection(
   const verdict = check.satisfied
     ? `<b>✔ Voldoet</b> — capaciteit ${flowLabel(check.totalCapacityDm3s)} ≥ ` +
       `eis ${flowLabel(check.requiredDm3s)} (marge +${formatDecimals(check.marginPct, 0)}%).`
+    : check.incomplete && check.shortfallDm3s === 0
+    ? "<b>Niet te bepalen</b> — het aantal personen ontbreekt bij een of meer vertrekken."
     : `<b>Tekort ${formatDecimals(check.shortfallDm3s, 1)} dm³/s</b> — capaciteit ` +
       `${flowLabel(check.totalCapacityDm3s)} &lt; eis ${flowLabel(check.requiredDm3s)} ` +
       `(${formatDecimals(check.marginPct, 0)}%).`;

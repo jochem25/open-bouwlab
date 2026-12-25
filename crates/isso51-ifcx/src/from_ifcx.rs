@@ -207,6 +207,7 @@ fn space_to_room(
         air_source_room_id: None,
         internal_air_temperature: None,
         clamp_positive: true,
+        unheated: room_data.unheated,
     })
 }
 
@@ -278,6 +279,7 @@ fn map_building(data: &Isso51Building) -> Building {
         c_eff: None,
         built_after_2015: true,
         all_floor_heating: false,
+        thermal_bridge_situation: data.thermal_bridge_situation,
     }
 }
 
@@ -295,7 +297,10 @@ fn map_ventilation(data: &Isso51Ventilation) -> VentilationConfig {
         system_type: parse_ventilation_system(&data.system_type),
         has_heat_recovery: data.has_heat_recovery,
         heat_recovery_efficiency: data.heat_recovery_efficiency,
-        frost_protection: None,
+        frost_protection: data
+            .frost_protection
+            .as_ref()
+            .and_then(|name| serde_json::from_value(name.as_str().into()).ok()),
         supply_temperature: None,
         has_preheating: false,
         preheating_temperature: None,

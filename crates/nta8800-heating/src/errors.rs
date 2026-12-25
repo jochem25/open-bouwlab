@@ -17,18 +17,25 @@ pub enum HeatingError {
 
     /// Een rendement viel buiten het toegestane interval (0, 1] of was niet-eindig.
     ///
-    /// Afgifte-, distributie- en opwekkingsrendementen moeten strikt > 0 zijn
+    /// Distributie- en opwekkingsrendementen moeten strikt > 0 zijn
     /// om deling door nul te vermijden, en ≤ 1 behalve bij warmtepomp (SCOP).
     #[error(
         "rendement `{name}` = {value} valt buiten toegestaan interval (0, {upper}] of is niet-eindig"
     )]
     InvalidEfficiency {
-        /// Naam van het rendement (bv. "η_em", "η_dist", "f_reg").
+        /// Naam van het rendement (bv. "η_dist").
         name: &'static str,
         /// De opgegeven waarde.
         value: f64,
         /// Bovengrens van het interval (inclusief).
         upper: f64,
+    },
+
+    /// De som van de temperatuurcorrecties voor afgifte is negatief of niet eindig.
+    #[error("temperatuurcorrectie afgifte = {delta_k} K is negatief of niet-eindig")]
+    InvalidTemperatureCorrection {
+        /// De berekende som in K.
+        delta_k: f64,
     },
 
     /// SCOP / COP voor een warmtepomp is niet positief of niet-eindig.

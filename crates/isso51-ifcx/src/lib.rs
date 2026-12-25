@@ -82,6 +82,7 @@ mod tests {
                 c_eff: None,
                 built_after_2015: true,
                 all_floor_heating: false,
+                thermal_bridge_situation: None,
             },
             climate: DesignConditions::default(),
             ventilation: VentilationConfig {
@@ -147,13 +148,15 @@ mod tests {
         air_source_room_id: None,
                 internal_air_temperature: None,
                 clamp_positive: true,
+                unheated: false,
             }],
         }
     }
 
     #[test]
     fn test_project_to_ifcx_roundtrip() {
-        let original = test_project();
+        let mut original = test_project();
+        original.ventilation.frost_protection = Some(enums::FrostProtectionType::CentralPreheating);
 
         // Project → IFCX
         let doc = project_to_ifcx(&original);
@@ -170,6 +173,10 @@ mod tests {
         // Verify key fields survived the roundtrip
         assert_eq!(restored.info.name, original.info.name);
         assert_eq!(restored.climate.theta_e, original.climate.theta_e);
+        assert_eq!(
+            restored.ventilation.frost_protection,
+            original.ventilation.frost_protection
+        );
         assert_eq!(restored.building.qv10, original.building.qv10);
         assert_eq!(
             restored.building.total_floor_area,
@@ -311,6 +318,7 @@ mod tests {
         air_source_room_id: None,
             internal_air_temperature: None,
             clamp_positive: true,
+            unheated: false,
         };
         project.rooms.push(bedroom);
 

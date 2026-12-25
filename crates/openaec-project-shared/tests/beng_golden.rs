@@ -418,6 +418,8 @@ fn oes_to_projectv2(input: &serde_json::Value, subtype: ResidentialType) -> Proj
             emission: Some(HeatEmissionType::FloorHeating),
             distribution_efficiency: None,
             control_factor: None,
+            control_type: None,
+            hydraulic_balancing: None,
             coverage_fraction: heat["coverageFraction"].as_f64().unwrap_or(1.0),
             source: None,
         }),
@@ -451,6 +453,7 @@ fn oes_to_projectv2(input: &serde_json::Value, subtype: ResidentialType) -> Proj
         }),
         pv,
         automation: None,
+        system_power_above_290_kw: None,
     });
 
     p

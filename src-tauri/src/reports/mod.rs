@@ -4,10 +4,14 @@
 //! See docs/superpowers/specs/2026-05-09-rust-report-integration-design.md.
 pub mod blocks;
 pub mod brand;
+mod compact;
 pub mod fonts;
 pub mod generator;
+mod images;
 pub mod schema;
 pub mod special_pages;
+mod table;
+mod text;
 
 use serde_json::Value;
 

@@ -48,8 +48,8 @@ impl VentilationConfig {
     /// Prioriteit:
     /// 1. Expliciet ingestelde `supply_temperature` — manual override
     /// 2. Voorverwarming zonder WTW — `preheating_temperature`
-    /// 3. WTW met bekend rendement η — fysische formule
-    ///    `θ_t = θ_e + η × (θ_i − θ_e)`
+    /// 3. WTW met bekend rendement η — bijlage C, formule C.1:
+    ///    `θ_t = θ_e + f_vv × η × (θ_i − θ_e)`, met `f_vv` uit de vorstbeveiliging
     /// 4. WTW zonder rendement — ISSO 51 Tabel 2.14 (erratum 2023) via `frost_protection`
     /// 5. Natuurlijke toevoer — θ_t = θ_e
     pub fn effective_supply_temperature(&self, theta_e: f64, theta_i: f64) -> f64 {
@@ -65,9 +65,12 @@ impl VentilationConfig {
 
         // If heat recovery is installed
         if self.has_heat_recovery {
-            // Fysische formule wanneer η bekend is: θ_t = θ_e + η × (θ_i − θ_e)
             if let Some(eta) = self.heat_recovery_efficiency {
-                return theta_e + eta * (theta_i - theta_e);
+                let f_vv = self
+                    .frost_protection
+                    .unwrap_or(FrostProtectionType::Unknown)
+                    .efficiency_fraction();
+                return theta_e + f_vv * eta * (theta_i - theta_e);
             }
             // Fallback: ISSO 51 Tabel 2.14 (forfaitaire θ_t per frost-protection type)
             if let Some(fp) = &self.frost_protection {
@@ -83,6 +86,23 @@ impl VentilationConfig {
 }
 
 impl FrostProtectionType {
+    /// Fractie `f_vv` van het WTW-rendement die meetelt.
+    /// ISSO 51:2023 bijlage C, opmerking 1 (p. 85): 1 bij voorverwarming of een
+    /// enthalpiewisselaar, 0,75 als de unit kan dichtvriezen of als de
+    /// vorstbeveiliging onbekend is.
+    pub fn efficiency_fraction(self) -> f64 {
+        match self {
+            FrostProtectionType::Unknown
+            | FrostProtectionType::CentralReducedSpeed
+            | FrostProtectionType::DecentralReducedSpeed => 0.75,
+            FrostProtectionType::CentralEnthalpy
+            | FrostProtectionType::CentralPreheating
+            | FrostProtectionType::DecentralEnthalpy
+            | FrostProtectionType::DecentralPreheating
+            | FrostProtectionType::ElectricPreheating => 1.0,
+        }
+    }
+
     /// Returns the supply temperature θ_t in °C.
     /// ISSO 51 Table 2.14 (erratum 2023).
     pub fn supply_temperature(&self) -> f64 {
@@ -119,12 +139,12 @@ mod tests {
 
     #[test]
     fn test_wtw_supply_temperature_with_efficiency() {
-        // WTW met bekend rendement → fysische formule θ_t = θ_e + η × (θ_i − θ_e)
+        // WTW met bekend rendement en voorverwarming: θ_t = θ_e + η × (θ_i − θ_e)
         let config = VentilationConfig {
             system_type: VentilationSystemType::SystemD,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(0.85),
-            frost_protection: Some(FrostProtectionType::CentralReducedSpeed),
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,
@@ -144,7 +164,7 @@ mod tests {
             system_type: VentilationSystemType::SystemD,
             has_heat_recovery: true,
             heat_recovery_efficiency: Some(eta),
-            frost_protection: None,
+            frost_protection: Some(FrostProtectionType::CentralPreheating),
             supply_temperature: None,
             has_preheating: false,
             preheating_temperature: None,

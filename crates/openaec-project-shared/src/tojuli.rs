@@ -516,9 +516,9 @@ pub struct TojuliFullInputs {
     /// TO-juli-callers laten het `None` zodat het gedrag byte-identiek blijft.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thermal_mass: Option<ThermalMassInput>,
-    /// Interne warmtewinst Φ_int (W/m² per maand). `None` → de forfaitaire
-    /// tabel-7.6-default per gebruiksfunctie. De BENG-brug vult dit voor
-    /// woningbouw met formule 7.21 (C3b); standalone callers laten het `None`.
+    /// Interne warmtewinst Φ_int (W/m² per maand). `None` → het forfait
+    /// per gebruiksfunctie (§7.5.2: formule 7.21 of tabel 7.2/7.3). De BENG-brug
+    /// vult dit per project; standalone callers laten het `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub internal_gains: Option<InternalGains>,
 }
@@ -919,12 +919,13 @@ pub fn compute_tojuli_full(
     // ---- 5. Demand calc ----
     // Interne warmtewinst + thermische massa: een door de BENG-brug meegegeven
     // waarde (C3, uit bouwwijze-codes resp. formule 7.21) wint; anders de
-    // forfaitaire tabel-7.6-flux resp. `light_woning()` (byte-identieke terugval
-    // voor standalone TO-juli-callers).
+    // forfaitaire flux per gebruiksfunctie (§7.5.2) resp. `light_woning()`.
     let internal_gains = inputs
         .internal_gains
         .clone()
-        .unwrap_or_else(|| InternalGains::forfaitair(usage_function_for_ventilation));
+        .unwrap_or_else(|| {
+            InternalGains::forfaitair(usage_function_for_ventilation, zone.floor_area)
+        });
     let heating_sp = HeatingSetpoint::new(MonthlyProfile::from_constant(inputs.heating_setpoint_c));
     let cooling_sp = CoolingSetpoint::new(MonthlyProfile::from_constant(inputs.cooling_setpoint_c));
     let thermal_mass = inputs

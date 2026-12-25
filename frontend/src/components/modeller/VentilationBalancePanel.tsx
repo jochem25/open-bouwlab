@@ -14,11 +14,13 @@
  */
 
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { Room } from "../../types";
 import type { Selection } from "./types";
 import {
   ventilationSystemOf,
+  ventilationTypeOf,
   type BblFunctionKey,
   type VentilationState,
   type VentilationSystemKey,
@@ -32,7 +34,7 @@ import { checkUnitCapacity } from "../../lib/ventilationUnits";
 import {
   BuildingBalanceSummary,
   FUNCTION_OPTIONS,
-  IndicativeOccupancyBadge,
+  OccupancySourceNote,
   StatusBadge,
   SystemSelector,
   UnitCapacitySummary,
@@ -40,6 +42,7 @@ import {
   m3hLabel,
 } from "../ventilation/shared";
 import { formatArea } from "../../lib/formatNumber";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -58,7 +61,7 @@ interface VentilationBalancePanelProps {
   onSelectRoom: (roomId: string) => void;
   /** Schrijf de gebruiksfunctie-override voor een ruimte. */
   onChangeFunction: (roomId: string, fn: BblFunctionKey) => void;
-  /** Schrijf de bezetting (personen-toeslag); `undefined` = geen toeslag. */
+  /** Schrijf het aantal personen; `undefined` = niet ingevuld. */
   onChangeOccupancy: (roomId: string, occupancy: number | undefined) => void;
   /** Zet het gebouw-niveau ventilatiesysteem. */
   onChangeSystem: (system: VentilationSystemKey) => void;
@@ -99,6 +102,7 @@ export function VentilationBalancePanel({
         balance.totalRequiredSupplyDm3s,
         balance.totalRequiredExhaustDm3s,
         ventilation.system,
+        balance.occupancyMissingCount,
       ),
     [
       ventilation.units,
@@ -106,6 +110,7 @@ export function VentilationBalancePanel({
       ventilation.system,
       balance.totalRequiredSupplyDm3s,
       balance.totalRequiredExhaustDm3s,
+      balance.occupancyMissingCount,
     ],
   );
 
@@ -199,8 +204,10 @@ function RoomRow({
   onChangeFunction,
   onChangeOccupancy,
 }: RoomRowProps) {
-  const isSupply = vr.requiredSupplyDm3s > 0;
-  const isExhaust = vr.requiredExhaustDm3s > 0;
+  const { t } = useTranslation();
+  const type = ventilationTypeOf(vr);
+  const isSupply = type === "supply";
+  const isExhaust = type === "exhaust";
   const required = isSupply
     ? vr.requiredSupplyDm3s
     : isExhaust
@@ -232,6 +239,7 @@ function RoomRow({
           isExhaust={isExhaust}
           mechanical={mechanical}
           deficit={deficit}
+          occupancyMissing={row.occupancyMissing}
         />
       </div>
 
@@ -257,14 +265,12 @@ function RoomRow({
           onClick={(e) => e.stopPropagation()}
         >
           pers.
-          <input
-            type="number"
-            min={0}
-            step={1}
+          <NumberInputBare
+            live
             value={vr.occupancy ?? ""}
             placeholder="–"
-            onChange={(e) => {
-              const v = e.target.value;
+            onCommit={(text) => {
+              const v = text;
               if (v === "") {
                 onChangeOccupancy(undefined);
                 return;
@@ -275,7 +281,7 @@ function RoomRow({
               );
             }}
             className="w-12 rounded border border-primary/20 bg-surface px-1 py-0.5 text-right text-[10px] tabular-nums text-on-surface"
-            title="Bezetting (personen-toeslag: max(opp×dm³/m², pers×pp, minimum))"
+            title={t("ventilation.occupancy.inputHint")}
           />
         </label>
       </div>
@@ -289,14 +295,15 @@ function RoomRow({
           <div className="font-medium text-on-surface">
             {isSupply || isExhaust ? (
               <>
-                {flowLabel(required)}{" "}
-                <span className="font-normal text-scaffold-gray">
-                  ({m3hLabel(required)})
-                </span>
-                <IndicativeOccupancyBadge
-                  fn={vr.ventilationFunction}
-                  occupancy={vr.occupancy}
-                />
+                {!row.occupancyMissing && (
+                  <>
+                    {flowLabel(required)}{" "}
+                    <span className="font-normal text-scaffold-gray">
+                      ({m3hLabel(required)})
+                    </span>
+                  </>
+                )}
+                <OccupancySourceNote vr={vr} />
               </>
             ) : (
               "geen eis"

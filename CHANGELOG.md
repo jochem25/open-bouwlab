@@ -4,6 +4,73 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### 🐛 Hersteld na review (O-2026-12-24-05): uitkomsten kunnen verschuiven
+
+Bestaande projecten geven bij opnieuw berekenen andere getallen. Een opgeslagen uitkomst die niet meer bij de invoer hoort, krijgt een melding.
+
+**ISSO 51**
+- Factor c_z voor buurwoningen uit tabel 2.16, toeslag koudebruggen ΔU_TB, afkoeling bij opwarmtoeslag en onverwarmde ruimten volgens de norm; thermal-import neemt de juiste grensvlakken over. Voorbeeld portiekwoning: 5786 -> 5651 W (-2,3 %)
+
+**ISSO 53**
+- Infiltratie en ventilatie tellen niet meer op: de grootste van de twee telt. Kantoorruimte van 20 m² met natuurlijke toevoer: 1990 -> 1536 W
+
+**ISSO 51: onverwarmde ruimten in het aansluitvermogen**
+- Nieuwe projecten en imports uit Revit en IFC tellen het verlies via een garage of berging mee (formule 3.10). Bestaande projecten houden hun instelling; Vabi-import en vergelijken met Vabi blijven "Vabi-conform"
+
+**ISSO 51: buurwoningen op gebouwniveau (uitkomsten wijzigen)**
+- Het gebouwtotaal rekent met c_z uit tabel 2.15 (tussenwoning 0,50, hoek of twee-onder-een-kap 0,67, gestapeld 0,67); de vertrekken houden tabel 2.16. Het buurwoningverlies van het gebouw is daardoor lager dan de som van de vertrekken
+
+**BENG (NTA 8800:2025+C1:2026)**
+- Verwarming: afgifteverlies uit de temperatuurcorrecties van tabel 9.2, 9.3 en 9.4 (formule 9.12a). Nieuwe velden regeling en waterzijdig inregelen. De oude regelfactor telt niet meer mee
+- Ventilatoren: praktijkfactor 0,9 (formule 11.132)
+- Interne warmtewinst: formule 7.21 voor woningen, tabel 7.2 en 7.3 voor utiliteit
+- Douche-WTW: aandeel per gebruiksfunctie (tabel 13.7) en correcties uit formule 13.51; nieuw veld aansluitwijze
+- Gebouwautomatisering: alleen de factor 1,05 uit par. 5.5.8, alleen bij utiliteit; nieuw veld vermogen boven 290 kW. Een niet ingevulde energiemanagementklasse telt als D
+- Stadswarmte: primaire factor 0,9 en CO2 uit tabel 5.3, opwekkingsrendement standaard 1,0 (was 0,9); TOjuli deelt het raam niet meer dubbel; energielabel heet "indicatief"
+- Twee gecertificeerde woningen: BENG 2 16,2 -> 19,5 (certificaat 24,7) en 3,6 -> 7,4 (27,5)
+
+**Rc-calculator**
+- Samengestelde constructies (stijlen, kepers) volgens NTA 8800 formule C.4 en tabel C.1; U van vier HSB-catalogusopbouwen in de calculator 1,7 tot 2,4 % hoger. De vaste catalogus-U is gelijk gebleven
+- Ankertoeslag gelijk in scherm, project, rapport en rekenkern; een eigen λ blijft bij opslaan bewaard; glasrand Ψ_g uit tabel L.1/L.2 met kozijnmateriaal
+- Ventilatie-eis per persoon: logies 12 en zorg overig 6,5 dm³/s (Bbl tabel 4.121)
+
+**Invoer en opslag**
+- Een leeggemaakt veld telt niet meer als 0 (in de BENG-invoer blijft de vorige waarde staan); alle getalvelden accepteren een komma. Minimum- en maximumgrenzen op deze velden zijn vervallen
+- Openen verdubbelt de constructiebibliotheek niet meer en hangt wanden niet meer aan een kozijn; `.ifcenergy` bewaart norm, ISSO 53- en BENG-invoer
+- Het rapport wordt geweigerd zolang de uitkomst ouder is dan de invoer of dan de rekenregels van deze versie. Bestaande projecten: eenmaal opnieuw berekenen
+- serde_json 1.0.157 (diep geneste JSON)
+
+**Import en Revit-export**
+- Vabi-import (desktop): vloeroppervlak uit de juiste celvlakken en alleen de gekozen variant. Voorbeeldproject: 71 van 106 ruimten stonden op 0 m², nu alle ruimten gevuld
+- Uniec3-import: geen fout meer bij accenten in id's; forfaitaire q_v10 en bouwjaar komen mee; melding bij onbekende opwekker, tweede installatie of niet-actieve WTW
+- Revit-export (pyRevit): plafonds en verdiepingsvloeren krijgen de ruimte aan de andere kant, λ stond 3,28 keer te hoog, ramen telden bij elke ruimte langs de wand, wanden met een andere U werden samengevoegd. Meldingen over aannames staan in het scherm en in `info.notes`. Nog niet in Revit gedraaid
+
+**Ventilatie-eis buiten de woning (uitkomsten wijzigen)**
+- De eis geldt per persoon (Bbl art. 4.122 lid 2, tabel 4.121); eerder rekende de balans zonder personen met 0,9 dm³/s per m²
+- Zonder ingevulde personen telt een aanname in m² per persoon uit ISSO 53 tabel 4.11 (kantoor 20, onderwijs 8), per project aan te passen. Kantoor van 30 m²: 27 -> 13 dm³/s; met 4 personen 26
+- Industrie, sport en winkel hebben geen aanname: daar toont de balans "personen ontbreekt"
+- De ondergrens van 7 dm³/s vervalt bij deze functies (winkel met 1 persoon: 7 -> 4) en de overige gebruiksfunctie heeft geen eis meer. Celfunctie toegevoegd
+- ISSO 53-vertrekken: het Bbl-minimum volgt dezelfde regels. De warmteverliesberekening zelf verandert niet
+
+**WTW en vorstbeveiliging (uitkomsten wijzigen)**
+- ISSO 51: bij onbekende vorstbeveiliging of toerenverlaging telt 75% van het WTW-rendement mee (bijlage C, p. 85); eerder altijd 100%. Twee praktijkprojecten: +4,7% en +10,9% aansluitvermogen
+- ISSO 53: dan telt het rendement niet mee (par. 4.7.3, p. 51-53). De gekozen vorstbeveiliging bereikt nu ook de ISSO 53-berekening; via de API is `frostProtection` een type, geen getal. WTW zonder ingevuld rendement geeft geen aftrek meer
+- Bij voorverwarming, enthalpiewisselaar of een opgegeven toevoertemperatuur verandert er niets. Bestaande projecten met WTW: vorstbeveiliging invullen
+- ISSO 53-rapport vermeldt WTW, vorstbeveiliging en de aanname bij een enthalpiewisselaar
+- Revit-export: vult geen toevoertemperatuur van 17,5 °C en geen voorverwarming meer in als die niet zijn opgegeven
+- IFCX bewaart de vorstbeveiliging; het scherm waarschuwt als die onbekend is en het ISSO 51-rapport vermeldt hem
+
+**Rapport (desktop)**
+- Geen vastloper meer bij accenten of Griekse letters in een tabelcel; tekst na "<" blijft staan en `<br>` geeft een nieuwe regel
+- Paginanummers in de inhoudsopgave kloppen, ook bij lange teksten
+- Transparante logo's en grafieken komen op wit in plaats van zwart; een hoge voetafbeelding en de rapporttitel vallen niet meer over inhoud en logo
+- Vertrektabel (ISSO 51) is na te rekenen: kolommen voor buren, infiltratie en meetellende ventilatie, met uitleg over de sommatie
+- Tabellen gebruiken de meegegeven kolombreedten; lege colofonregels vervallen
+- PDF kleiner: portiekwoning 2,41 -> 0,99 MB
+
+**Pakketten**
+- cargo audit 33 -> 3 kwetsbaarheden, npm audit frontend en mcp-server 0. MCP-server compileert weer (SDK 1.32, zod 4)
+
 ### 🔄 Gewijzigd
 
 - **Rc-calculator: jaarlijkse vochtbalans rekent met vochtklassen** (NEN-EN-ISO 13788 bijlage A, O-2026-11-23-01). Binnenklimaat in drie modi: type ruimte (stelt een klasse voor), vochtklasse 1 t/m 5, of eigen binnenklimaat (θi + RV constant, het oude gedrag). Standaard: onbekend gebruik = klasse 3. De dampdruk binnen wordt per maand berekend als pi = pe + 1,10·Δp(θe) (Δp lineair van θe ≤ 0 °C naar 0 bij θe ≥ 20 °C), ook bij de keuze van het kritieke vlak. Tabel en rapport tonen pi en p_c (dampdruk op het condensatievlak), de klasse en de Δp-tabel; de Δp-waarden zijn nog te verifiëren tegen de normtekst. Glaser-diagram gelabeld als indicatief (ontwerpcondities θe = -10 °C). Gevolg: bij de standaardinstelling kan de jaarbalans nu condensatie tonen waar hij eerder altijd droog gaf (pi was het hele jaar 1168 Pa)

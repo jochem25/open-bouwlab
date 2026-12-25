@@ -1,270 +1,128 @@
-//! Lookup-tabellen voor BAC-correctiefactoren per gebruiksfunctie.
+//! Bepaling van de correctiefactor f_BACS (NTA 8800 §5.5.8.1, p. 99-100).
 
 use nta8800_model::zoning::UsageFunction;
 
-use crate::{
-    errors::AutomationError,
-    model::{AutomationConfig, BacsClass},
-    references::{NTA_8800_2025_TABEL15_1, NTA_8800_2025_TABEL15_2},
-    result::AutomationFactors,
-};
+use crate::model::{AutomationConfig, BacsClass, InstallationPower};
+use crate::result::AutomationFactors;
 
-/// Berekent correctiefactoren voor gebouwautomatisering per energiedienst.
+/// f_BACS als het vereiste gebouwautomatiseringssysteem ontbreekt.
+pub const F_BACS_INSUFFICIENT: f64 = 1.05;
+
+/// Bepaalt f_BACS voor de energiefuncties verwarming en koeling.
 ///
-/// Implementeert NTA 8800 H.15 tabel-lookup voor BAC-correctiefactoren
-/// afhankelijk van gebruiksfunctie en automatiseringsniveau per dienst.
+/// De factor is 1,05 als alle drie gelden:
 ///
-/// # Argumenten
+/// 1. het gebouw is utiliteitsbouw;
+/// 2. een verwarmings- of koelsysteem heeft meer dan 290 kW thermisch vermogen,
+///    of het vermogen is niet vast te stellen;
+/// 3. er is geen gebouwautomatiseringssysteem, of het voldoet alleen aan klasse
+///    D voor de regelingen, of aan klasse C of D voor het energiemanagement.
 ///
-/// * `config` - BAC-klassen per energiedienst
-/// * `usage_function` - Gebruiksfunctie van het gebouw (woon vs. utiliteit)
-///
-/// # Errors
-///
-/// Geeft een fout als:
-/// - Een energiedienst een onbekende identifier heeft
-/// - De berekende factoren buiten realistische ranges (0.5-2.0) vallen
-///
-/// # Voorbeeld
+/// In alle andere gevallen is de factor 1,0. Tapwater, verlichting en ventilatie
+/// krijgen volgens de norm geen correctie.
 ///
 /// ```
 /// use nta8800_automation::{
-///     calculate_automation_factors, AutomationConfig, BacsClass,
+///     calculate_automation_factors, AutomationConfig, BacsClass, InstallationPower,
 /// };
 /// use nta8800_model::zoning::UsageFunction;
 ///
-/// let config = AutomationConfig::uniform(BacsClass::B);
-/// let factors = calculate_automation_factors(&config, UsageFunction::Kantoorfunctie).unwrap();
-/// assert!(factors.f_bac_heating <= 1.0); // Klasse B bespaart energie
+/// let f = calculate_automation_factors(
+///     &AutomationConfig::uniform(BacsClass::D),
+///     UsageFunction::Kantoorfunctie,
+///     InstallationPower::Above290Kw,
+/// );
+/// assert_eq!(f.f_bacs, 1.05);
 /// ```
+#[must_use]
 pub fn calculate_automation_factors(
     config: &AutomationConfig,
     usage_function: UsageFunction,
-) -> Result<AutomationFactors, AutomationError> {
-    // Bepaal of dit een woonfunctie is of utiliteit
-    let is_residential = matches!(usage_function, UsageFunction::Woonfunctie);
-
-    let lookup_table = if is_residential {
-        get_residential_factors_table()
-    } else {
-        get_non_residential_factors_table()
-    };
-
-    let f_bac_heating = lookup_table.get_factor(config.heating, "heating")?;
-    let f_bac_cooling = lookup_table.get_factor(config.cooling, "cooling")?;
-    let f_bac_lighting = lookup_table.get_factor(config.lighting, "lighting")?;
-    let f_bac_dhw = lookup_table.get_factor(config.dhw, "dhw")?;
-    let f_bac_ventilation = lookup_table.get_factor(config.ventilation, "ventilation")?;
-
-    let factors = AutomationFactors::new(
-        f_bac_heating,
-        f_bac_cooling,
-        f_bac_lighting,
-        f_bac_dhw,
-        f_bac_ventilation,
-    );
-
-    // Valideer dat factoren realistisch zijn
-    if !factors.is_physically_realistic() {
-        return Err(AutomationError::UnrealisticCorrectionFactor {
-            factor: factors.average_factor(),
-            service: "gemiddeld".to_string(),
-        });
-    }
-
-    Ok(factors)
-}
-
-/// Lookup-tabel voor BAC-factoren.
-struct BacFactorTable {
-    /// Tabel-naam voor referentie.
-    #[allow(dead_code)]
-    table_ref: &'static str,
-    /// Factoren per [BAC-klasse][energiedienst].
-    factors: [[f64; 5]; 4], // [A,B,C,D] x [heating,cooling,lighting,dhw,ventilation]
-}
-
-impl BacFactorTable {
-    fn get_factor(&self, bac_class: BacsClass, service: &str) -> Result<f64, AutomationError> {
-        let class_idx = match bac_class {
-            BacsClass::A => 0,
-            BacsClass::B => 1,
-            BacsClass::C => 2,
-            BacsClass::D => 3,
-        };
-
-        let service_idx = match service {
-            "heating" => 0,
-            "cooling" => 1,
-            "lighting" => 2,
-            "dhw" => 3,
-            "ventilation" => 4,
-            _ => {
-                return Err(AutomationError::MissingServiceConfiguration {
-                    service: service.to_string(),
-                });
-            }
-        };
-
-        let factor = self.factors[class_idx][service_idx];
-
-        // Valideer factor per dienst
-        if !(0.5..=2.0).contains(&factor) {
-            return Err(AutomationError::UnrealisticCorrectionFactor {
-                factor,
-                service: service.to_string(),
-            });
+    power: InstallationPower,
+) -> AutomationFactors {
+    let in_scope = usage_function != UsageFunction::Woonfunctie
+        && power != InstallationPower::UpTo290Kw;
+    let sufficient = match config {
+        AutomationConfig::None => false,
+        AutomationConfig::Installed {
+            control,
+            energy_management,
+        } => {
+            *control != BacsClass::D
+                && matches!(energy_management, BacsClass::A | BacsClass::B)
         }
-
-        Ok(factor)
-    }
-}
-
-/// Geeft lookup-tabel voor woonfuncties (NTA 8800 tabel 15.1).
-///
-/// V1-implementatie met representatieve waarden gebaseerd op NEN-EN 15232
-/// principes. Referentie: [`NTA_8800_2025_TABEL15_1`].
-fn get_residential_factors_table() -> BacFactorTable {
-    BacFactorTable {
-        table_ref: NTA_8800_2025_TABEL15_1,
-        // [A,B,C,D] x [heating,cooling,lighting,dhw,ventilation]
-        factors: [
-            [0.84, 0.80, 0.70, 0.91, 0.88], // Klasse A - high performance
-            [0.91, 0.88, 0.84, 0.95, 0.93], // Klasse B - advanced
-            [1.00, 1.00, 1.00, 1.00, 1.00], // Klasse C - standard (referentie)
-            [1.20, 1.25, 1.35, 1.10, 1.15], // Klasse D - non-efficient
-        ],
-    }
-}
-
-/// Geeft lookup-tabel voor utiliteitsgebouwen (NTA 8800 tabel 15.2).
-///
-/// V1-implementatie met representatieve waarden. Utiliteitsgebouwen hebben
-/// over het algemeen meer potentieel voor automatisering-besparingen door
-/// complexere gebruikspatronen. Referentie: [`NTA_8800_2025_TABEL15_2`].
-fn get_non_residential_factors_table() -> BacFactorTable {
-    BacFactorTable {
-        table_ref: NTA_8800_2025_TABEL15_2,
-        // [A,B,C,D] x [heating,cooling,lighting,dhw,ventilation]
-        factors: [
-            [0.82, 0.77, 0.65, 0.89, 0.85], // Klasse A - hogere besparingen mogelijk
-            [0.89, 0.85, 0.82, 0.93, 0.91], // Klasse B - geavanceerde regeling
-            [1.00, 1.00, 1.00, 1.00, 1.00], // Klasse C - standard (referentie)
-            [1.25, 1.30, 1.45, 1.12, 1.18], // Klasse D - meer inefficiëntie
-        ],
+    };
+    if in_scope && !sufficient {
+        AutomationFactors {
+            f_bacs: F_BACS_INSUFFICIENT,
+        }
+    } else {
+        AutomationFactors::unity()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use approx::assert_relative_eq;
 
-    #[test]
-    fn residential_standard_bac() {
-        let config = AutomationConfig::standard(); // Klasse C
-        let factors = calculate_automation_factors(&config, UsageFunction::Woonfunctie).unwrap();
-
-        // Klasse C moet 1.0 zijn (referentie)
-        assert_relative_eq!(factors.f_bac_heating, 1.0);
-        assert_relative_eq!(factors.f_bac_cooling, 1.0);
-        assert_relative_eq!(factors.f_bac_lighting, 1.0);
-        assert_relative_eq!(factors.f_bac_dhw, 1.0);
-        assert_relative_eq!(factors.f_bac_ventilation, 1.0);
+    fn factor(config: AutomationConfig, usage: UsageFunction, power: InstallationPower) -> f64 {
+        calculate_automation_factors(&config, usage, power).f_bacs
     }
 
     #[test]
-    fn residential_high_performance() {
-        let config = AutomationConfig::high_performance(); // Klasse A
-        let factors = calculate_automation_factors(&config, UsageFunction::Woonfunctie).unwrap();
-
-        // Klasse A moet energie besparen (< 1.0)
-        assert!(factors.f_bac_heating < 1.0);
-        assert!(factors.f_bac_cooling < 1.0);
-        assert!(factors.f_bac_lighting < 1.0);
-        assert!(factors.f_bac_dhw < 1.0);
-        assert!(factors.f_bac_ventilation < 1.0);
-    }
-
-    #[test]
-    fn residential_non_efficient() {
-        let config = AutomationConfig::non_efficient(); // Klasse D
-        let factors = calculate_automation_factors(&config, UsageFunction::Woonfunctie).unwrap();
-
-        // Klasse D moet energie verspillen (> 1.0)
-        assert!(factors.f_bac_heating > 1.0);
-        assert!(factors.f_bac_cooling > 1.0);
-        assert!(factors.f_bac_lighting > 1.0);
-        assert!(factors.f_bac_dhw > 1.0);
-        assert!(factors.f_bac_ventilation > 1.0);
-    }
-
-    #[test]
-    fn non_residential_vs_residential() {
-        let config = AutomationConfig::high_performance();
-
-        let residential = calculate_automation_factors(&config, UsageFunction::Woonfunctie).unwrap();
-        let office = calculate_automation_factors(&config, UsageFunction::Kantoorfunctie).unwrap();
-
-        // Non-residential heeft over het algemeen meer besparingspotentieel
-        assert!(office.f_bac_lighting <= residential.f_bac_lighting);
-    }
-
-    #[test]
-    fn mixed_bac_classes() {
-        let config = AutomationConfig {
-            heating: BacsClass::A,    // Beste
-            cooling: BacsClass::B,    // Goed
-            lighting: BacsClass::C,   // Standaard
-            dhw: BacsClass::D,        // Slecht
-            ventilation: BacsClass::B, // Goed
-        };
-
-        let factors = calculate_automation_factors(&config, UsageFunction::Kantoorfunctie).unwrap();
-
-        assert!(factors.f_bac_heating < 1.0);   // A = besparing
-        assert!(factors.f_bac_cooling < 1.0);   // B = besparing
-        assert_relative_eq!(factors.f_bac_lighting, 1.0); // C = referentie
-        assert!(factors.f_bac_dhw > 1.0);        // D = verspilling
-        assert!(factors.f_bac_ventilation < 1.0); // B = besparing
-    }
-
-    #[test]
-    fn all_usage_functions_supported() {
-        let config = AutomationConfig::standard();
-
-        // Test alle gebruiksfuncties
-        let functions = [
-            UsageFunction::Woonfunctie,
-            UsageFunction::Kantoorfunctie,
-            UsageFunction::Onderwijsfunctie,
-            UsageFunction::Gezondheidszorgfunctie,
-            UsageFunction::Winkelfunctie,
-            UsageFunction::Logiesfunctie,
-            UsageFunction::Bijeenkomstfunctie,
-            UsageFunction::Industriefunctie,
-            UsageFunction::Sportfunctie,
-            UsageFunction::Celfunctie,
-            UsageFunction::OverigeGebruiksfunctie,
-        ];
-
-        for function in functions {
-            let result = calculate_automation_factors(&config, function);
-            assert!(result.is_ok(), "Functie {function:?} niet ondersteund");
+    fn woningbouw_krijgt_nooit_een_correctie() {
+        for class in BacsClass::all_ordered() {
+            let f = factor(
+                AutomationConfig::uniform(class),
+                UsageFunction::Woonfunctie,
+                InstallationPower::Above290Kw,
+            );
+            assert!((f - 1.0).abs() < 1e-12, "{class:?}");
         }
+        let zonder = factor(
+            AutomationConfig::None,
+            UsageFunction::Woonfunctie,
+            InstallationPower::Unknown,
+        );
+        assert!((zonder - 1.0).abs() < 1e-12);
     }
 
     #[test]
-    fn factors_within_realistic_bounds() {
-        let extreme_config = AutomationConfig {
-            heating: BacsClass::A,
-            cooling: BacsClass::A,
-            lighting: BacsClass::A,
-            dhw: BacsClass::D,
-            ventilation: BacsClass::D,
-        };
+    fn utiliteit_tot_290_kw_krijgt_geen_correctie() {
+        let f = factor(
+            AutomationConfig::None,
+            UsageFunction::Kantoorfunctie,
+            InstallationPower::UpTo290Kw,
+        );
+        assert!((f - 1.0).abs() < 1e-12);
+    }
 
-        let factors = calculate_automation_factors(&extreme_config, UsageFunction::Kantoorfunctie).unwrap();
-        assert!(factors.is_physically_realistic());
+    #[test]
+    fn utiliteit_boven_290_kw_of_onbekend_volgt_de_klassen() {
+        use BacsClass::{A, B, C, D};
+        for power in [InstallationPower::Above290Kw, InstallationPower::Unknown] {
+            for (control, energy_management, verwacht) in [
+                (A, A, 1.0),
+                (C, B, 1.0),
+                (D, A, 1.05),
+                (C, C, 1.05),
+                (B, D, 1.05),
+            ] {
+                let f = factor(
+                    AutomationConfig::Installed {
+                        control,
+                        energy_management,
+                    },
+                    UsageFunction::Winkelfunctie,
+                    power,
+                );
+                assert!(
+                    (f - verwacht).abs() < 1e-12,
+                    "{control:?}/{energy_management:?} bij {power:?}: {f}"
+                );
+            }
+            let zonder = factor(AutomationConfig::None, UsageFunction::Winkelfunctie, power);
+            assert!((zonder - 1.05).abs() < 1e-12);
+        }
     }
 }

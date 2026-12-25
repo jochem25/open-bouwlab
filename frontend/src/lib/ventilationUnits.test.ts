@@ -230,3 +230,30 @@ describe("checkUnitCapacity", () => {
     expect(check.marginPct).toBe(0);
   });
 });
+
+describe("capaciteitstoets met een onbekende eis", () => {
+  const units: VentilationUnit[] = [
+    {
+      id: "u",
+      type: "wtw",
+      fabrikant: "Test",
+      model: "360",
+      capaciteitM3h: 360,
+      source: "custom",
+    },
+  ];
+  const check = (requiredDm3s: number) =>
+    checkUnitCapacity(units, [{ unitId: "u", aantal: 1 }], requiredDm3s, 0, "D", 1);
+
+  it("voldoet nooit als het aantal personen ontbreekt", () => {
+    expect(check(20)).toMatchObject({
+      satisfied: false,
+      incomplete: true,
+      shortfallDm3s: 0,
+    });
+  });
+
+  it("een tekort op het bekende deel staat wel vast", () => {
+    expect(check(120).shortfallDm3s).toBeCloseTo(20, 6);
+  });
+});

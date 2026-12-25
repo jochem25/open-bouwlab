@@ -121,6 +121,18 @@ pub enum Spacer {
     WarmEdgeFoam,
 }
 
+/// Kozijnmateriaal voor de Ψ_g-tabelwaarde (NTA 8800 bijlage L, tabel L.1/L.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameType {
+    /// Hout of PVC
+    WoodPvc,
+    /// Metaal met thermische onderbreking
+    MetalThermalBreak,
+    /// Metaal zonder thermische onderbreking
+    MetalNoBreak,
+}
+
 /// Onderbouwing van de samengestelde raam-U-waarde U_w.
 ///
 /// Volgens NEN-EN-ISO 10077-1:
@@ -168,6 +180,11 @@ pub struct UwBreakdown {
     /// `None` = volledig handmatige Ψ_g-invoer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spacer: Option<Spacer>,
+
+    /// Kozijnmateriaal voor de Ψ_g-tabelwaarde. `None` = niet vastgelegd
+    /// (oudere bestanden); de invoer rekent dan met hout of PVC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_type: Option<FrameType>,
 
     /// Effectieve lineaire warmtedoorgangscoëfficiënt Ψ_g van de
     /// beglazingsrand in W/(m·K).
@@ -332,7 +349,8 @@ mod tests {
             u_f: 1.3,
             u_f_source: Some("Reynaers — MasterLine 8".to_string()),
             spacer: Some(Spacer::WarmEdgePolymer),
-            psi_g: 0.04,
+            frame_type: Some(FrameType::WoodPvc),
+            psi_g: 0.06,
             psi_g_is_manual: false,
             a_g_m2: 1.5,
             a_f_m2: 0.3,
@@ -380,6 +398,7 @@ mod tests {
             u_f: 1.5,
             u_f_source: None,
             spacer: None,
+            frame_type: None,
             psi_g: 0.05,
             psi_g_is_manual: true,
             a_g_m2: 0.7,

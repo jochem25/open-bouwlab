@@ -38,7 +38,8 @@ describe("BENG-pagina", () => {
     expect(html).toContain("Ventilatie (H.11)");
     expect(html).toContain("Koeling (H.10)");
     expect(html).toContain("PV — zonnestroom (H.16)");
-    expect(html).toContain("Gebouwautomatisering (H.15)");
+    // f_BACS geldt alleen voor utiliteit (NTA 8800 §5.5.8); de default is woning.
+    expect(html).not.toContain("Gebouwautomatisering");
     expect(html).toContain("Bereken BENG");
   });
 

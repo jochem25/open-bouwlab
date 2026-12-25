@@ -37,11 +37,11 @@ export const AFWIJKINGEN: ReadonlyArray<Afwijking> = [
   {
     onderwerp: "Aggregatiemethode Φ_T,iae (onverwarmde ruimtes)",
     onsGedrag:
-      "Default 'Vabi-compatibel': verlies via onverwarmde ruimtes (Φ_T,iae) telt NIET mee in het gebouw-Φ_basis. Instelbaar naar 'norm-strikt' (§3.5.1: wél meetellen).",
+      "Nieuwe projecten volgen ISSO 51 formule 3.10: verlies via onverwarmde ruimtes (Φ_T,iae) telt mee in het gebouw-Φ_basis. Bestaande projecten houden hun instelling. 'Vabi-conform' laat het verlies weg.",
     vabiNorm:
       "Vabi volgt de markt-conventie (exclusief); de norm §3.5.1 schrijft inclusief voor.",
     impact:
-      "Norm-strikt geeft tot ~17% hoger aansluitvermogen. De gekozen methode staat expliciet in het resultaat en rapport.",
+      "Volgens de norm geeft tot ~17% hoger aansluitvermogen. De gekozen methode staat expliciet in het resultaat en rapport.",
     ernst: "middel",
   },
   {

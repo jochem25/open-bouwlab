@@ -45,7 +45,7 @@ use std::collections::HashMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use nta8800_automation::{calculate_automation_factors, AutomationFactors};
+use nta8800_automation::calculate_automation_factors;
 use nta8800_cooling::{CoolingDistribution, CoolingEmission, CoolingSystem};
 use nta8800_dhw::model::{DhwDemand, DhwDistribution, DhwEmission};
 use nta8800_dhw::calculate_dhw;
@@ -53,7 +53,7 @@ use nta8800_ep::{
     beng::TOJULI_LIMIT, calculate_ep_score, tojuli_zone, BengAssessment, BengIndicators,
     BengLimits, BuildingArea, EnergyCarrier as EpCarrier, EpInputs, TojuliOrientationInput,
 };
-use nta8800_heating::calculate_heating;
+use nta8800_heating::{calculate_heating, HeatingTemperatures};
 use nta8800_model::location::Orientation;
 use nta8800_model::time::{Month, MonthlyProfile};
 use nta8800_model::units::Temperature;
@@ -80,6 +80,7 @@ use crate::tojuli::{compute_tojuli_full, TojuliFullInputs, TojuliResult};
 
 use mapping::{
     cooling_carrier_to_ep, dhw_carrier_to_ep, heating_carrier_to_ep, map_automation, map_cooling,
+    map_installation_power,
     map_dhw_generation, map_dwtw, map_heating, map_pv, map_ventilation, DEFAULT_COOLING_SEER,
 };
 
@@ -344,7 +345,7 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             // rekenzones: de per-zone-flux Φ_int;zi = 180·N_woon;zi·N_P;woon;zi/A_g;zi
             // reduceert via N_woon;zi = A_g;zi/A_g;tot (formule 6.2b) tot de
             // constante 180·N_P(A_g;tot)/A_g;tot, gelijk aan de unit-brede waarde
-            // (MZ-doc §10.2). Alleen woonfunctie; utiliteit (7.25) blijft forfaitair.
+            // (MZ-doc §10.2). Utiliteit volgt tabel 7.2/7.3 per gebruiksfunctie.
             // De `a_g_total > 0`-guard is defensief: `beng_geometry_to_shared`
             // valideert al elke `a_g_m2 > 0` (`beng_geometry.rs`), maar zonder deze
             // guard zou een (hypothetische) A_g;tot = 0 in
@@ -360,8 +361,25 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
                 notes.push(format!(
                     "Interne warmtewinst (C3b): woningbouw formule 7.21 \
                      (Φ_int = 180·N_woon·N_P;woon/A_g;tot = {flux:.2} W/m², N_woon = 1, \
-                     A_g;tot = {a_g_total:.2} m²) i.p.v. het forfait 3 W/m² (tabel 7.6)."
+                     A_g;tot = {a_g_total:.2} m²) (§7.5.2.1)."
                 ));
+            } else if usage_for_dynamics != UsageFunction::Woonfunctie {
+                // Gebruiksfuncties per rekenzone kennen het subtype (kinderopvang,
+                // bedgebied) dat het gebouwtype mist.
+                let aandelen: Vec<_> = bg
+                    .zones
+                    .iter()
+                    .flat_map(|z| z.gebruiksfuncties.iter())
+                    .map(|gf| (gf.functie, gf.a_g_m2))
+                    .collect();
+                if let Some(gains) = dynamics::derive_internal_gains_utiliteit(&aandelen) {
+                    let flux = gains.heat_flux_per_m2[Month::Juli];
+                    beng_internal_gains = Some(gains);
+                    notes.push(format!(
+                        "Interne warmtewinst: {flux:.2} W/m² uit de gebruiksfuncties (NTA 8800 \
+                         tabel 7.2 en 7.3), zonder verlichting en tapwaterverliezen."
+                    ));
+                }
             }
 
             if multi {
@@ -557,15 +575,23 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
     };
     let demand = demand_shell(&tj);
 
-    // ---- Automation-factoren (toegepast op de dienst-energie) ----
-    let factors = match &energy.automation {
-        Some(a) => calculate_automation_factors(&map_automation(a), usage)?,
-        None => AutomationFactors::unity(),
-    };
+    // ---- f_BACS (§5.5.8): alleen op verwarming en koeling, alleen utiliteit ----
+    let f_bacs = calculate_automation_factors(
+        &map_automation(energy.automation.as_ref()),
+        usage,
+        map_installation_power(energy.system_power_above_290_kw),
+    )
+    .f_bacs;
+    if f_bacs > 1.0 {
+        notes.push(format!(
+            "f_BACS = {f_bacs:.2} op verwarming en koeling (NTA 8800 §5.5.8): vermogen boven \
+             290 kW of onbekend, zonder gebouwautomatisering van voldoende klasse."
+        ));
+    }
 
     // ---- Bijlage-AB ZEB-indicator: maandelijkse dienst-eindenergie verzamelen ----
     // Losse, additieve informatieve output (zie `zeb`-moduledoc). We vouwen de
-    // maandprofielen van elke dienst (mét BAC-factor, identiek aan de EP-score-
+    // maandprofielen van elke dienst (verwarming en koeling mét f_BACS, identiek aan de EP-score-
     // invoer) in twee accumulatoren: de EP-elektriciteitsvraag `EEPus;el` en de
     // primair-totale energie van de niet-elektrische dragers. `zeb_supported`
     // gaat op false bij een niet-ondersteunde drager (stadswarmte) → indicator
@@ -578,7 +604,23 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
     let (heating_use_mj, heating_carrier, heating_ambient_mj) = match &energy.heating {
         Some(h) => {
             let m = map_heating(h);
-            let r = calculate_heating(&demand, m.emission, &m.distribution, &m.generation, m.control)?;
+            if h.control_factor.is_some() {
+                notes.push(
+                    "Verwarming: de ingevoerde regelfactor telt niet mee; NTA 8800 rekent met \
+                     het type regeling (tabel 9.4)."
+                        .to_string(),
+                );
+            }
+            let r = calculate_heating(
+                &demand,
+                &m.emission,
+                &m.distribution,
+                &m.generation,
+                &HeatingTemperatures {
+                    setpoint_c: tojuli_inputs.heating_setpoint_c,
+                    outdoor_c: tj.monthly_theta_e_c.clone(),
+                },
+            )?;
             // Omgevingswarmte (§5.6.2.1, formule 5.31): alleen lucht-/bodem-WP
             // (bron < 20 °C, geen ventilatieretourlucht).
             let is_heat_pump = matches!(
@@ -593,12 +635,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             let carrier = heating_carrier_to_ep(r.energy_carrier);
             zeb_supported &= zeb::fold_zeb_service(
                 r.monthly_q_h_use.as_array(),
-                factors.f_bac_heating,
+                f_bacs,
                 carrier,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            (r.annual_q_h_use * factors.f_bac_heating, Some(carrier), ambient)
+            (r.annual_q_h_use * f_bacs, Some(carrier), ambient)
         }
         None => {
             notes.push("Geen verwarmingssysteem opgegeven — verwarming telt 0 mee in BENG 2.".into());
@@ -619,7 +661,7 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
                 DhwEmission::UtiliteitKort
             };
             let generation = map_dhw_generation(d);
-            let recovery = map_dwtw(d);
+            let recovery = map_dwtw(d, usage);
             let r = calculate_dhw(
                 &zone,
                 &dhw_demand,
@@ -637,12 +679,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             let carrier = dhw_carrier_to_ep(r.energy_carrier);
             zeb_supported &= zeb::fold_zeb_service(
                 r.monthly_q_w_use.as_array(),
-                factors.f_bac_dhw,
+                1.0,
                 carrier,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            (r.annual_q_w_use * factors.f_bac_dhw, Some(carrier), ambient)
+            (r.annual_q_w_use * 1.0, Some(carrier), ambient)
         }
         None => {
             notes.push("Geen tapwatersysteem opgegeven — tapwater telt 0 mee in BENG 2.".into());
@@ -657,12 +699,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             let carrier = cooling_carrier_to_ep(map_cooling(c).energy_carrier());
             zeb_supported &= zeb::fold_zeb_service(
                 tj.monthly_q_c_use_mj.as_array(),
-                factors.f_bac_cooling,
+                f_bacs,
                 carrier,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            (tj.annual_q_c_use_mj * factors.f_bac_cooling, Some(carrier))
+            (tj.annual_q_c_use_mj * f_bacs, Some(carrier))
         }
         None => (0.0, None),
     };
@@ -677,12 +719,12 @@ pub fn compute_beng(project: &ProjectV2) -> Result<BengResult, BengError> {
             // Ventilator-hulpenergie is per definitie elektrisch (§5.5.3).
             zeb_supported &= zeb::fold_zeb_service(
                 vr.monthly_w_fan.as_array(),
-                factors.f_bac_ventilation,
+                1.0,
                 EpCarrier::Elektriciteit,
                 &mut zeb_el_mj,
                 &mut zeb_nonel_primary_kwh,
             );
-            vr.annual_w_fan * factors.f_bac_ventilation
+            vr.annual_w_fan
         }
         None => 0.0,
     };
@@ -1455,7 +1497,7 @@ fn compute_tojuli_summary(
 /// fractie (julikoudebehoefte ≈ 0 → TOjuli ≈ 0).
 ///
 /// `A_T;or` (Stap A) omvat de geprojecteerde geveloppervlakte per oriëntatie
-/// (opake wand + openingen); oriëntaties met `A_T;or ≤ 3 m²` filtert
+/// (bruto, dus inclusief openingen); oriëntaties met `A_T;or ≤ 3 m²` filtert
 /// [`tojuli_zone`] uit (Stap A, p. 116).
 fn build_tojuli_orientation_inputs(
     geometry: &SharedGeometry,
@@ -1496,8 +1538,11 @@ fn build_tojuli_orientation_inputs(
                 h_gr_total += construction.area_m2 * construction.u_value;
             }
             BoundaryKind::Exterior => {
-                let h_element = construction.area_m2 * construction.u_value + opening_h;
-                let a_element = construction.area_m2 + opening_area;
+                // `area_m2` is bruto: de openingen zitten erin. Opaak deel =
+                // bruto − openingen, geprojecteerde gevel A_T = bruto.
+                let opaque_area = (construction.area_m2 - opening_area).max(0.0);
+                let h_element = opaque_area * construction.u_value + opening_h;
+                let a_element = construction.area_m2;
                 match tojuli_orientation_bucket(construction) {
                     // Oriëntatiegebonden: verticale gevel óf hellend dakvlak met
                     // azimuth (helling > 5°). §5.7.2 Stap 2/5.

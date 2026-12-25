@@ -29,6 +29,7 @@ fn generates_valid_pdf_for_minimal_input() {
                 },
                 Block::Spacer { height_mm: 4.0 },
                 Block::Table {
+                column_widths: None,
                     title: Some("Klimaat".into()),
                     headers: vec!["Param".into(), "Waarde".into()],
                     rows: vec![

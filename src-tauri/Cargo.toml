@@ -36,9 +36,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 image = "0.25"
 base64 = "0.22"
+# Verkleint de zelfgemaakte rapport-PDF (reports/compact.rs). 0.42+ verhelpt
+# RUSTSEC-2026-0187 (stack overflow bij diep geneste PDF-objecten); de
+# printpdf-keten pint nog lopdf 0.31 en kan niet mee zonder printpdf-refactor.
+lopdf = "0.42"
 
 [dev-dependencies]
-# 0.42+ verhelpt RUSTSEC-2026-0187 (stack overflow bij diep geneste PDF-objecten).
-# Alleen als test-dep gebruikt (`Document::load_mem`); de printpdf-keten pint
-# nog lopdf 0.31 en kan niet mee-bumpen zonder printpdf-major-refactor.
-lopdf = "0.42"

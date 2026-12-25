@@ -175,20 +175,17 @@ mod vabi_tests {
                 assert!(!project.info.name.is_empty(), "Project name should not be empty");
                 assert!(!project.rooms.is_empty(), "Should have at least one room");
 
+                // Vloeroppervlak per ruimte: rapport noemt 53 m² voor 00.01.
+                assert_eq!(project.rooms.len(), 106);
+                assert!(project.rooms.iter().all(|r| r.floor_area > 0.0));
+                let lokaal = project.rooms.iter().find(|r| r.id == "00.01").unwrap();
+                assert!((lokaal.floor_area - 53.22).abs() < 0.01, "{}", lokaal.floor_area);
+                assert!(project.building.total_floor_area > 0.0);
+
                 // Basic Phase 2 validation
                 let rooms_with_constructions = project.rooms.iter()
                     .filter(|r| !r.constructions.is_empty())
                     .count();
-
-                // Print summary
-                println!("\n📊 Import Summary:");
-                println!("  Project: {}", project.info.name);
-                println!("  Rooms: {}", project.rooms.len());
-                println!("  Rooms with constructions: {}", rooms_with_constructions);
-                println!("  qv10: {:.3} ({:?})", project.building.qv10, project.building.infiltration_method);
-                println!("  theta_e: {:.1}°C", project.climate.theta_e);
-                println!("  Building type: {:?}", project.building.building_type);
-                println!("  Ventilation: {:?}", project.ventilation.system_type);
 
                 // Validate no panics and some constructions exist
                 assert!(

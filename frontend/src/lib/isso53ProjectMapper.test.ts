@@ -186,12 +186,12 @@ describe("toIsso53LegacyProject", () => {
     expect(out.climate).toEqual({ thetaE: -10, thetaMe: 9.0 });
   });
 
-  it("zet ventilation.systemType uit de sidecar en frostProtection op null", () => {
+  it("zet ventilation.systemType uit de sidecar en neemt de vorstbeveiliging mee", () => {
     const v = out.ventilation as Record<string, unknown>;
     expect(v.systemType).toBe("systemD");
     expect(v.hasHeatRecovery).toBe(true);
     expect(v.heatRecoveryEfficiency).toBe(0.85);
-    expect(v.frostProtection).toBeNull();
+    expect(v.frostProtection).toBe("centralPreheating");
     expect(v.supplyTemperature).toBe(18);
     expect(v.hasPreheating).toBe(false);
   });

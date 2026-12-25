@@ -3,7 +3,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::enums::{VentilationSystemType, VentilatieBouwfase};
+use super::enums::{FrostProtectionType, VentilationSystemType, VentilatieBouwfase};
 
 /// Backward-compatibele serde-default voor [`VentilationConfig::bouwfase`].
 ///
@@ -44,10 +44,10 @@ pub struct VentilationConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat_recovery_efficiency: Option<f64>,
 
-    /// Frost protection setting.
-    /// Reduces WTW efficiency when outdoor temperature is very low.
+    /// Vorstbeveiliging van de WTW; bepaalt of het rendement meetelt
+    /// (par. 4.7.3). `None` = onbekend.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub frost_protection: Option<f64>,
+    pub frost_protection: Option<FrostProtectionType>,
 
     /// Supply air temperature θ_t in °C.
     /// For heated supply air systems.

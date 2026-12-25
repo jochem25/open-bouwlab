@@ -8,7 +8,7 @@ use nta8800_model::units::Energy;
 /// Maandelijkse eindenergiegebruik Q_H;use;mi [MJ].
 ///
 /// `q_h_nd` is in MJ (NTA 8800 convention), `total_eta` is het keten-product
-/// η_em × η_dist × η_gen × f_reg. Voor warmtepomp kan dit > 1 zijn.
+/// η_em × η_dist × η_gen van die maand. Voor warmtepomp kan dit > 1 zijn.
 ///
 /// # Panics
 ///

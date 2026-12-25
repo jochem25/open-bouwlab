@@ -74,7 +74,7 @@ export function HelpFormules() {
         <SymbolList
           symbols={[
             ["q_v", "ventilatievolumestroom [dm³/s]"],
-            ["θ_t", "toevoerluchttemperatuur [°C] — bij WTW afgeleid uit het rendement (Tabel 2.14, erratum)"],
+            ["θ_t", "toevoerluchttemperatuur [°C] — bij WTW uit rendement en vorstbeveiliging (bijlage C); zonder rendement tabel 2.14"],
             ["Δθ_v", "verwarmingssysteem-correctie uit Tabel 2.12 [K]"],
             ["a", "fractie buitenlucht [0–1]"],
           ]}

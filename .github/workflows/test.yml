@@ -2,8 +2,10 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/obl-herstel]
   pull_request:
+  # Testpoort van deploy.yml
+  workflow_call:
 
 # Verouderde runs op dezelfde branch/PR annuleren zodra een nieuwe start.
 concurrency:
@@ -36,6 +38,43 @@ jobs:
       # deze workflow.
       - name: cargo test
         run: cargo test --workspace --exclude isso51-desktop
+
+  desktop:
+    name: Desktop en rapport-PDF
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable branch (moving)
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      # Tauri eist dat de map met de webbestanden bestaat
+      - run: New-Item -ItemType Directory -Force frontend/dist | Out-Null
+      - run: cargo test -p isso51-desktop
+
+  mcp-server:
+    name: MCP-server typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+  pyrevit:
+    name: Revit-exporter (nagebootste API)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Tests
+        run: |
+          python3 -m pip install --user jsonschema
+          python3 pyrevit/tests/test_warmteverlies_export.py
 
   frontend:
     name: Frontend typecheck + vitest

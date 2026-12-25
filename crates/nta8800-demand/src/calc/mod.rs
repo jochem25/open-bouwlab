@@ -397,7 +397,7 @@ mod tests {
         let windows_owned = sample_windows();
         let windows: Vec<&Window> = windows_owned.iter().collect();
         let climate = de_bilt_climate_data();
-        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie, zone.floor_area);
         let mass = ThermalMassInput::light_woning();
 
         let result = calculate_demand(
@@ -444,7 +444,7 @@ mod tests {
         let windows_owned = sample_windows();
         let windows: Vec<&Window> = windows_owned.iter().collect();
         let climate = de_bilt_climate_data();
-        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie, zone.floor_area);
 
         let res_licht = calculate_demand(
             &zone,
@@ -490,7 +490,7 @@ mod tests {
         let windows_owned = sample_windows();
         let windows: Vec<&Window> = windows_owned.iter().collect();
         let climate = de_bilt_climate_data();
-        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie, zone.floor_area);
 
         let r = calculate_demand(
             &zone,
@@ -524,7 +524,7 @@ mod tests {
         let windows_owned = sample_windows();
         let windows: Vec<&Window> = windows_owned.iter().collect();
         let climate = de_bilt_climate_data();
-        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie, zone.floor_area);
 
         let r = calculate_demand(
             &zone,
@@ -575,7 +575,7 @@ mod tests {
         let vn = sample_ventilation();
         let h_ve = sample_h_ve();
         let climate = de_bilt_climate_data();
-        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie, zone.floor_area);
         let mass = ThermalMassInput::light_woning();
 
         let plain = sample_windows();
@@ -635,7 +635,7 @@ mod tests {
         let vn = sample_ventilation();
         let h_ve = sample_h_ve();
         let climate = de_bilt_climate_data();
-        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie);
+        let internal = InternalGains::forfaitair(UsageFunction::Woonfunctie, zone.floor_area);
 
         let err = calculate_demand(
             &zone,

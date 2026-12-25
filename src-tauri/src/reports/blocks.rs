@@ -3,10 +3,13 @@
 //! Maps the JSON blocks emitted by the TS report builders
 //! (`reportBuilder.ts` and `rcReportBuilder.ts`) to openaec-layout flowables.
 
-use openaec_layout::{Flowable, Mm, Paragraph, ParagraphStyle, Pt, Spacer};
+use openaec_layout::{Flowable, Mm, ParagraphStyle, Pt, Spacer, TableStyleConfig};
 
 use super::brand::OhsBrand;
+use super::images::on_white;
 use super::schema::{Block, ImageRef};
+use super::table::ReportTable;
+use super::text::{TextBlock, paragraph, strip_markup};
 
 /// Convert a `Block` to a list of flowables (some blocks emit caption + image).
 pub fn render_block(block: &Block, brand: &OhsBrand) -> Vec<Box<dyn Flowable>> {
@@ -17,7 +20,8 @@ pub fn render_block(block: &Block, brand: &OhsBrand) -> Vec<Box<dyn Flowable>> {
             title,
             headers,
             rows,
-        } => render_table_block(title.as_deref(), headers, rows, brand),
+            column_widths,
+        } => render_table_block(title.as_deref(), headers, rows, column_widths.as_deref(), brand),
         Block::Image {
             src,
             caption,
@@ -33,88 +37,45 @@ pub fn render_block(block: &Block, brand: &OhsBrand) -> Vec<Box<dyn Flowable>> {
     }
 }
 
-fn render_paragraph(text: &str, _brand: &OhsBrand) -> Paragraph {
-    // The TS builders use limited inline HTML: <b>, <i>, <br>.
-    // openaec-layout's Paragraph::strip_tags already handles `<b>`/`<i>` tags
-    // pragmatically — pass the raw text through and let the engine handle it.
-    Paragraph::plain(text.to_string())
-}
-
-/// Strip inline XML/HTML tags (`<b>`, `<i>`, `<br>`, ...) from a string.
-///
-/// The Table renderer draws cell text as-is, so raw `<b>x</b>` ends up
-/// printed literally. The TS builders emit `<b>` tags in some cells
-/// (e.g. Φ_totaal). Mirror Paragraph's tag handling for table cells.
-fn strip_inline_tags(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut in_tag = false;
-    for ch in text.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
-        }
-    }
-    out
+fn render_paragraph(text: &str, _brand: &OhsBrand) -> TextBlock {
+    paragraph(text, ParagraphStyle::default())
 }
 
 fn render_table_block(
     title: Option<&str>,
     headers: &[String],
     rows: &[Vec<String>],
+    column_widths: Option<&[f64]>,
     brand: &OhsBrand,
 ) -> Vec<Box<dyn Flowable>> {
     let mut out: Vec<Box<dyn Flowable>> = Vec::new();
     if let Some(t) = title {
         out.push(Box::new(make_table_title(t)));
     }
-    let clean_headers: Vec<String> = headers.iter().map(|h| strip_inline_tags(h)).collect();
-    let clean_rows: Vec<Vec<String>> = rows
-        .iter()
-        .map(|row| row.iter().map(|c| strip_inline_tags(c)).collect())
-        .collect();
-    out.push(Box::new(render_table(&clean_headers, &clean_rows, brand)));
-    out
-}
-
-fn make_table_title(text: &str) -> Paragraph {
-    let mut style = ParagraphStyle::default();
-    style.bold = true;
-    style.font_size = Pt(11.0);
-    style.leading = Pt(14.0);
-    style.space_before = Pt(2.0);
-    style.space_after = Pt(2.0);
-    Paragraph::new(text.to_string(), style)
-}
-
-fn render_table(
-    headers: &[String],
-    rows: &[Vec<String>],
-    brand: &OhsBrand,
-) -> openaec_layout::Table {
-    use openaec_layout::{Table, TableStyleConfig};
-
-    let cols = headers.len().max(rows.iter().map(|r| r.len()).max().unwrap_or(0));
-
-    // Pad / truncate each row to header width
-    let normalized_rows: Vec<Vec<String>> = rows
-        .iter()
-        .map(|row| {
-            let mut padded: Vec<String> = row.clone();
-            padded.resize(cols, String::new());
-            padded
-        })
-        .collect();
-
     let style = TableStyleConfig {
         header_background: Some(brand.table_header_bg),
         header_text_color: brand.table_header_text,
         grid_color: brand.border,
         ..Default::default()
     };
+    let clean = |cells: &[String]| -> Vec<String> { cells.iter().map(|c| strip_markup(c)).collect() };
+    out.push(Box::new(ReportTable::new(
+        clean(headers),
+        rows.iter().map(|row| clean(row)).collect(),
+        column_widths,
+        style,
+    )));
+    out
+}
 
-    Table::new(headers.to_vec(), normalized_rows).with_style(style)
+fn make_table_title(text: &str) -> TextBlock {
+    let mut style = ParagraphStyle::default();
+    style.bold = true;
+    style.font_size = Pt(11.0);
+    style.leading = Pt(14.0);
+    style.space_before = Pt(2.0);
+    style.space_after = Pt(2.0);
+    paragraph(text, style)
 }
 
 fn render_image_block(
@@ -130,7 +91,7 @@ fn render_image_block(
         return vec![Box::new(Spacer::from_mm(2.0))];
     }
     let width: Pt = Mm(width_mm as f32).into();
-    let img = match ImageFlowable::from_bytes(bytes, width) {
+    let img = match ImageFlowable::from_bytes(on_white(bytes), width) {
         Ok(i) => i,
         Err(_) => return vec![Box::new(Spacer::from_mm(2.0))],
     };
@@ -155,7 +116,7 @@ fn render_calculation(
     let mut head_style = ParagraphStyle::default();
     head_style.bold = true;
     head_style.space_after = Pt(2.0);
-    let head = Paragraph::new(title.to_string(), head_style);
+    let head = paragraph(title, head_style);
 
     let value_text = match unit {
         Some(u) => format!("{} {}", result, u),
@@ -165,7 +126,7 @@ fn render_calculation(
     val_style.font_size = Pt(14.0);
     val_style.leading = Pt(18.0);
     val_style.space_after = Pt(2.0);
-    let val = Paragraph::new(value_text, val_style);
+    let val = paragraph(value_text, val_style);
 
     let ref_text = reference.map(|r| format!("Ref: {}", r)).unwrap_or_default();
     let mut foot_style = ParagraphStyle::default();
@@ -173,7 +134,7 @@ fn render_calculation(
     foot_style.leading = Pt(10.0);
     foot_style.italic = true;
     foot_style.space_after = Pt(4.0);
-    let foot = Paragraph::new(ref_text, foot_style);
+    let foot = paragraph(ref_text, foot_style);
 
     vec![Box::new(head), Box::new(val), Box::new(foot)]
 }
@@ -206,6 +167,7 @@ mod tests {
     #[test]
     fn table_with_title_emits_two_flowables() {
         let b = Block::Table {
+            column_widths: None,
             title: Some("Klimaat".into()),
             headers: vec!["Param".into(), "Waarde".into()],
             rows: vec![vec!["theta_e".into(), "-10".into()]],
@@ -215,15 +177,9 @@ mod tests {
     }
 
     #[test]
-    fn strip_inline_tags_removes_bold_and_italic() {
-        assert_eq!(super::strip_inline_tags("<b>136 W</b>"), "136 W");
-        assert_eq!(super::strip_inline_tags("<i>x</i> <b>y</b>"), "x y");
-        assert_eq!(super::strip_inline_tags("plain"), "plain");
-    }
-
-    #[test]
     fn table_without_title_emits_one_flowable() {
         let b = Block::Table {
+            column_widths: None,
             title: None,
             headers: vec!["x".into()],
             rows: vec![vec!["1".into()]],

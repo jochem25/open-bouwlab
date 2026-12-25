@@ -39,6 +39,7 @@ import {
 import { formatDecimals } from "../../lib/formatNumber";
 import { Button } from "../ui/Button";
 import { UnitCapacitySummary, flowDisplayLabel } from "./shared";
+import { NumberInputBare } from "../ui/NumberInputBare";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -281,13 +282,11 @@ export function UnitsCard({
         </label>
         <label className="flex flex-col gap-1 text-xs text-scaffold-gray">
           {t("ventilation.units.count")}
-          <input
-            type="number"
-            min={1}
-            step={1}
+          <NumberInputBare
+            live
             value={catalogAantal}
-            onChange={(e) =>
-              setCatalogAantal(Math.max(1, Math.floor(Number(e.target.value) || 1)))
+            onCommit={(text) =>
+              setCatalogAantal(Math.max(1, Math.floor(Number(text) || 1)))
             }
             className="w-16 rounded border border-primary/20 bg-surface px-1.5 py-1 text-right text-xs tabular-nums text-on-surface"
           />
@@ -360,13 +359,11 @@ export function UnitsCard({
             </label>
             <label className="flex flex-col gap-1 text-xs text-scaffold-gray">
               {t("ventilation.units.colCapacity")} ({FLOW_UNIT_LABELS[unit]}) *
-              <input
-                type="number"
-                min={unit === "m3h" ? 1 : 0.1}
-                step={unit === "m3h" ? 1 : 0.1}
+              <NumberInputBare
+                live
                 value={form.capaciteit}
-                onChange={(e) =>
-                  setForm({ ...form, capaciteit: e.target.value })
+                onCommit={(text) =>
+                  setForm({ ...form, capaciteit: text })
                 }
                 className="w-24 rounded border border-primary/20 bg-surface px-1.5 py-1 text-right text-xs tabular-nums text-on-surface"
               />
@@ -374,14 +371,11 @@ export function UnitsCard({
             {form.type === "wtw" && (
               <label className="flex flex-col gap-1 text-xs text-scaffold-gray">
                 {t("ventilation.units.efficiency")}
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  step={1}
+                <NumberInputBare
+                  live
                   value={form.rendementPct}
-                  onChange={(e) =>
-                    setForm({ ...form, rendementPct: e.target.value })
+                  onCommit={(text) =>
+                    setForm({ ...form, rendementPct: text })
                   }
                   className="w-20 rounded border border-primary/20 bg-surface px-1.5 py-1 text-right text-xs tabular-nums text-on-surface"
                 />
@@ -389,12 +383,10 @@ export function UnitsCard({
             )}
             <label className="flex flex-col gap-1 text-xs text-scaffold-gray">
               {t("ventilation.units.sound")}
-              <input
-                type="number"
-                min={1}
-                step={1}
+              <NumberInputBare
+                live
                 value={form.geluidDb}
-                onChange={(e) => setForm({ ...form, geluidDb: e.target.value })}
+                onCommit={(text) => setForm({ ...form, geluidDb: text })}
                 className="w-20 rounded border border-primary/20 bg-surface px-1.5 py-1 text-right text-xs tabular-nums text-on-surface"
               />
             </label>
@@ -468,13 +460,11 @@ export function UnitsCard({
                   {capacityLabel(u.capaciteitM3h)}
                 </td>
                 <td className="px-2 py-1.5 text-right">
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
+                  <NumberInputBare
+                    live
                     value={aantal}
-                    onChange={(e) => {
-                      const n = Math.floor(Number(e.target.value));
+                    onCommit={(text) => {
+                      const n = Math.floor(Number(text));
                       if (Number.isFinite(n) && n >= 1) {
                         onSetAssignment(u.id, n);
                       }

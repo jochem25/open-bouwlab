@@ -6,6 +6,7 @@ import {
   ROOM_FUNCTION_TEMPERATURES,
   VERTICAL_POSITION_LABELS,
 } from "../../lib/constants";
+import { positiveOrNull } from "../../lib/decimalInput";
 import { formatArea, formatUValue } from "../../lib/formatNumber";
 import {
   isFrameConstruction,
@@ -113,11 +114,17 @@ export const ConstructionCells = memo(function ConstructionCells({
   );
 
   const handleArea = useCallback(
-    (v: string) => onUpdate({ area: Number(v) || 0 }),
+    (v: string) => {
+      const area = positiveOrNull(v);
+      if (area !== null) onUpdate({ area });
+    },
     [onUpdate],
   );
   const handleUValue = useCallback(
-    (v: string) => onUpdate({ u_value: Number(v) || 0 }),
+    (v: string) => {
+      const uValue = positiveOrNull(v);
+      if (uValue !== null) onUpdate({ u_value: uValue });
+    },
     [onUpdate],
   );
 

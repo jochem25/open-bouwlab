@@ -58,9 +58,16 @@ pub fn calculate_room(
     // warmteverlies-context conservatief op 0 gezet — worst-case ontwerp.
     let phi_gain = 0.0;
 
-    // Total heat loss: Φ_HL,i = Φ_T + Φ_V + Φ_I + Φ_hu − Φ_gain (formule 4.1)
-    let total_heat_loss = transmission_result.phi_t + ventilation_result.phi_vent
-        + phi_i + phi_hu - phi_gain;
+    // Buitenluchttoetreding Φ_V,i (§4.7.4): natuurlijke toevoer het maximum
+    // (formule 4.41), mechanische toevoer de som (formule 4.42).
+    let phi_air = if ventilation.system_type.has_natural_supply() {
+        phi_i.max(ventilation_result.phi_vent)
+    } else {
+        phi_i + ventilation_result.phi_vent
+    };
+
+    // Total heat loss: Φ_HL,i = Φ_T + Φ_V,i + Φ_hu − Φ_gain (formule 4.1)
+    let total_heat_loss = transmission_result.phi_t + phi_air + phi_hu - phi_gain;
 
     Ok(RoomResult {
         room_id: room.id.clone(),

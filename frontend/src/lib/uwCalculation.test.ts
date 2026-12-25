@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
 import {
   calculateUw,
   computeGeometry,
+  fromUwBreakdown,
   resolvePsiG,
+  toUwBreakdown,
   validateUwInput,
   type UwInput,
 } from "./uwCalculation";
@@ -37,17 +39,29 @@ function baseInput(): UwInput {
 // ---------- spacerTable ----------
 
 describe("spacerTable", () => {
-  it("bevat de 4 norm-Ψ_g-waarden", () => {
-    expect(SPACER_PSI_G.aluminium).toBe(0.08);
-    expect(SPACER_PSI_G.stainless).toBe(0.06);
-    expect(SPACER_PSI_G.warm_edge_polymer).toBe(0.04);
-    expect(SPACER_PSI_G.warm_edge_foam).toBe(0.02);
+  // NTA 8800:2025+C1:2026 tabel L.1 en L.2 (p. 867-869), low-E beglazing.
+  it("bevat de normwaarden per afstandhouder en kozijnmateriaal", () => {
+    const l1 = { wood_pvc: 0.08, metal_thermal_break: 0.11, metal_no_break: 0.05 };
+    const l2 = { wood_pvc: 0.06, metal_thermal_break: 0.08, metal_no_break: 0.04 };
+    expect(SPACER_PSI_G.aluminium).toEqual(l1);
+    expect(SPACER_PSI_G.stainless).toEqual(l1);
+    expect(SPACER_PSI_G.warm_edge_polymer).toEqual(l2);
+    expect(SPACER_PSI_G.warm_edge_foam).toEqual(l2);
+  });
+
+  it("kozijnmateriaal werkt door in U_w en overleeft opslaan", () => {
+    const hout: UwInput = { ...baseInput(), frame_type: "wood_pvc" };
+    const metaal: UwInput = { ...baseInput(), frame_type: "metal_thermal_break" };
+    const a = calculateUw(hout);
+    const b = calculateUw(metaal);
+    expect(b.u_w).toBeGreaterThan(a.u_w);
+    expect(fromUwBreakdown(toUwBreakdown(metaal, b)).frame_type).toBe("metal_thermal_break");
   });
 
   it("spacerPsiG geeft undefined bij null/undefined", () => {
     expect(spacerPsiG(null)).toBeUndefined();
     expect(spacerPsiG(undefined)).toBeUndefined();
-    expect(spacerPsiG("stainless")).toBe(0.06);
+    expect(spacerPsiG("stainless")).toBe(0.08);
   });
 });
 
@@ -95,7 +109,7 @@ describe("calculateUw — worked examples", () => {
 describe("resolvePsiG", () => {
   it("spacer-tabel wint wanneer niet handmatig", () => {
     const input: UwInput = { ...baseInput(), spacer: "warm_edge_foam", psi_g: 0.99 };
-    expect(resolvePsiG(input)).toBe(0.02);
+    expect(resolvePsiG(input)).toBe(0.06);
   });
 
   it("handmatige override wint van de tabelwaarde", () => {

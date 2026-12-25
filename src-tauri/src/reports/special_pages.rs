@@ -5,11 +5,13 @@
 //! special page lands on its own physical page.
 
 use openaec_layout::{
-    Alignment, Flowable, ImageFlowable, Mm, PageBreak, Paragraph, ParagraphStyle, Pt, Spacer,
+    Alignment, Flowable, ImageFlowable, Mm, PageBreak, ParagraphStyle, Pt, Spacer,
 };
 
 use super::brand::OhsBrand;
+use super::images::on_white;
 use super::schema::{BackcoverConfig, Colofon, Cover, Section, TocConfig};
+use super::text::paragraph;
 
 /// Context passed into the backcover renderer.
 ///
@@ -51,7 +53,7 @@ pub fn render_cover(
         let bytes = STANDARD.decode(&image.data).unwrap_or_default();
         if !bytes.is_empty() {
             let width: Pt = Mm(170.0).into();
-            if let Ok(img) = ImageFlowable::from_bytes(bytes, width) {
+            if let Ok(img) = ImageFlowable::from_bytes(on_white(bytes), width) {
                 out.push(Box::new(img.with_alignment(Alignment::Center)));
                 out.push(Box::new(Spacer::from_mm(14.0)));
             }
@@ -62,14 +64,14 @@ pub fn render_cover(
     title_style.bold = true;
     title_style.font_size = Pt(28.0);
     title_style.leading = Pt(34.0);
-    out.push(Box::new(Paragraph::new(project.to_string(), title_style)));
+    out.push(Box::new(paragraph(project.to_string(), title_style)));
 
     if let Some(sub) = &cover.subtitle {
         out.push(Box::new(Spacer::from_mm(4.0)));
         let mut sub_style = ParagraphStyle::default();
         sub_style.font_size = Pt(16.0);
         sub_style.leading = Pt(20.0);
-        out.push(Box::new(Paragraph::new(sub.clone(), sub_style)));
+        out.push(Box::new(paragraph(sub.clone(), sub_style)));
     }
 
     out.push(Box::new(Spacer::from_mm(if has_image { 20.0 } else { 40.0 })));
@@ -77,7 +79,7 @@ pub fn render_cover(
     let mut date_style = ParagraphStyle::default();
     date_style.font_size = Pt(11.0);
     date_style.leading = Pt(14.0);
-    out.push(Box::new(Paragraph::new(date.to_string(), date_style)));
+    out.push(Box::new(paragraph(date.to_string(), date_style)));
 
     out.push(Box::new(PageBreak));
     out
@@ -94,7 +96,7 @@ pub fn render_colofon(
     head_style.bold = true;
     head_style.font_size = Pt(18.0);
     head_style.leading = Pt(22.0);
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "Colofon".to_string(),
         head_style,
     )));
@@ -130,15 +132,15 @@ pub fn render_colofon(
         out.push(Box::new(Spacer::from_mm(8.0)));
         let mut hist_style = ParagraphStyle::default();
         hist_style.bold = true;
-        out.push(Box::new(Paragraph::new(
+        out.push(Box::new(paragraph(
             "Revisiehistorie".to_string(),
             hist_style,
         )));
         for r in &c.revision_history {
-            out.push(Box::new(Paragraph::plain(format!(
+            out.push(Box::new(paragraph(format!(
                 "{} | {} | {} | {}",
                 r.version, r.date, r.author, r.description
-            ))));
+            ), ParagraphStyle::default())));
         }
     }
 
@@ -147,7 +149,11 @@ pub fn render_colofon(
 }
 
 fn push_kv(out: &mut Vec<Box<dyn Flowable>>, k: &str, v: &str) {
-    out.push(Box::new(Paragraph::plain(format!("{}: {}", k, v))));
+    // De builder stuurt "" voor wat het project niet heeft
+    if v.trim().is_empty() {
+        return;
+    }
+    out.push(Box::new(paragraph(format!("{k}: {v}"), ParagraphStyle::default())));
     out.push(Box::new(Spacer::from_mm(2.0)));
 }
 
@@ -165,7 +171,7 @@ pub fn render_toc(
     head_style.bold = true;
     head_style.font_size = Pt(18.0);
     head_style.leading = Pt(22.0);
-    out.push(Box::new(Paragraph::new(toc.title.clone(), head_style)));
+    out.push(Box::new(paragraph(toc.title.clone(), head_style)));
     out.push(Box::new(Spacer::from_mm(6.0)));
 
     // Hierarchical numbering: level-1 sections get top-level numbers (1, 2,
@@ -217,7 +223,7 @@ pub fn render_toc(
             style.bold = true;
             style.space_before = Pt(2.0);
         }
-        out.push(Box::new(Paragraph::new(line, style)));
+        out.push(Box::new(paragraph(line, style)));
     }
     out.push(Box::new(PageBreak));
     out
@@ -239,7 +245,7 @@ pub fn render_backcover(
     brand_style.bold = true;
     brand_style.font_size = Pt(22.0);
     brand_style.leading = Pt(28.0);
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "Open Heatloss Studio".to_string(),
         brand_style,
     )));
@@ -247,7 +253,7 @@ pub fn render_backcover(
     let mut tagline_style = ParagraphStyle::default();
     tagline_style.font_size = Pt(11.0);
     tagline_style.leading = Pt(14.0);
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "Open-source warmteverliesberekening volgens ISSO 51:2023".to_string(),
         tagline_style,
     )));
@@ -259,7 +265,7 @@ pub fn render_backcover(
     head_style.font_size = Pt(10.0);
     head_style.leading = Pt(13.0);
     head_style.space_after = Pt(3.0);
-    out.push(Box::new(Paragraph::new("Rapport".to_string(), head_style)));
+    out.push(Box::new(paragraph("Rapport".to_string(), head_style)));
 
     push_meta(&mut out, "Project", Some(ctx.project));
     push_meta(&mut out, "Onderwerp", ctx.subtitle);
@@ -277,7 +283,7 @@ pub fn render_backcover(
     foot_head.font_size = Pt(9.0);
     foot_head.leading = Pt(12.0);
     foot_head.space_after = Pt(2.0);
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "Gegenereerd met Open Heatloss Studio".to_string(),
         foot_head,
     )));
@@ -285,15 +291,15 @@ pub fn render_backcover(
     let mut foot_style = ParagraphStyle::default();
     foot_style.font_size = Pt(8.0);
     foot_style.leading = Pt(11.0);
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "Pure Rust ISSO 51:2023 rekenkern · IFCX (.ifcenergy) format".to_string(),
         foot_style.clone(),
     )));
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "https://github.com/OpenAEC-Foundation/open-heatloss-studio".to_string(),
         foot_style.clone(),
     )));
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         "MIT License · Onderdeel van het OpenAEC Foundation ecosysteem".to_string(),
         foot_style,
     )));
@@ -309,7 +315,7 @@ fn push_meta(out: &mut Vec<Box<dyn Flowable>>, label: &str, value: Option<&str>)
     let mut style = ParagraphStyle::default();
     style.font_size = Pt(9.0);
     style.leading = Pt(12.0);
-    out.push(Box::new(Paragraph::new(
+    out.push(Box::new(paragraph(
         format!("{}: {}", label, v),
         style,
     )));

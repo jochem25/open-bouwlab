@@ -11,6 +11,6 @@ pub mod internal_load;
 pub mod setpoints;
 pub mod thermal_mass;
 
-pub use internal_load::InternalGains;
+pub use internal_load::{n_p_woon, InternalGains, InternalLoadFunction};
 pub use setpoints::{CoolingSetpoint, HeatingSetpoint};
 pub use thermal_mass::ThermalMassInput;

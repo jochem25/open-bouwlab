@@ -1,47 +1,55 @@
 /**
- * Ψ_g-spacertabel — engineering-richtwaarden voor de samengestelde
- * raam-U-waarde (U_w).
+ * Ψ_g-spacertabel: forfaitaire lineaire warmtedoorgangscoëfficiënt van de
+ * beglazingsrand voor de samengestelde raam-U-waarde (U_w).
  *
- * De lineaire warmtedoorgangscoëfficiënt van de beglazingsrand (Ψ_g, de
- * "glazing edge"-bijdrage) hangt af van het type randafstandhouder tussen de
- * glasbladen.
+ * Bron: NTA 8800:2025+C1:2026 bijlage L (normatief), kolom beglazing met
+ * lage-emissiecoating:
+ * - tabel L.1: afstandhouders van aluminium of (roestvast) staal;
+ * - tabel L.2: thermisch verbeterde afstandhouders, Σ(d·λ) ≤ 0,007 W/K.
  *
- * Deze tabel is **geen** mirror (meer) van de NTA 8800 bijlage L Rust-tabel
- * `nta8800-tables::glazing_edge`. Die Rust-tabel hoort bij een eigen
- * norm-context (NTA 8800 / TO-juli) en is voor de U_w-berekening hier te hoog.
- *
- * Belangrijke simplificatie: deze tabel geeft één Ψ_g-waarde per spacer-type.
- * In werkelijkheid hangt Ψ_g óók af van het glastype (dubbel/triple) en het
- * kozijnmateriaal (hout/kunststof/metaal) — EN-ISO 10077-1 Annex E geeft
- * daarvoor een tabellenkader. De waarden hieronder zijn bewuste
- * engineering-richtwaarden, geijkt op het gangbare geval: HR++ dubbelglas in
- * een courant kozijn. Voor afwijkende combinaties gebruikt de gebruiker de
- * handmatige Ψ_g-override in de calculator.
- *
- * Pure data + lookup — geen React, geen store.
+ * Een fabrikantwaarde volgens NEN-EN-ISO 10077-2 kan lager zijn; die hoort in
+ * de handmatige Ψ_g-invoer. Pure data + lookup, geen React, geen store.
  */
 
-import type { Spacer } from "../types/project";
+import type { FrameType, Spacer } from "../types/project";
 
-/**
- * Ψ_g-waarde per randafstandhouder-type in W/(m·K) — engineering-richtwaarden
- * voor HR++ dubbelglas, geïnspireerd op het EN-ISO 10077-1 Annex E-kader.
- *
- * - `aluminium` — conventionele aluminium/metalen afstandhouder. EN-ISO
- *   10077-1 Annex E geeft voor een niet-thermisch-onderbroken metalen spacer
- *   bij dubbelglas ≈ 0,08 W/(m·K); dat is de norm-conservatieve richtwaarde
- *   voor het meest voorkomende geval.
- * - `stainless` — RVS afstandhouder; iets lagere geleiding dan aluminium,
- *   richtwaarde 0,06. Voor een fijnmaziger onderscheid: de handmatige
- *   Ψ_g-override.
- * - `warm_edge_polymer` — kunststof "warm edge" afstandhouder.
- * - `warm_edge_foam` — schuim "warm edge" afstandhouder (laagste warmtelek).
- */
-export const SPACER_PSI_G: Record<Spacer, number> = {
-  aluminium: 0.08,
-  stainless: 0.06,
-  warm_edge_polymer: 0.04,
-  warm_edge_foam: 0.02,
+/** Tabel L.1, beglazing met lage-emissiecoating [W/(m·K)]. */
+const PSI_G_METAL_SPACER: Record<FrameType, number> = {
+  wood_pvc: 0.08,
+  metal_thermal_break: 0.11,
+  metal_no_break: 0.05,
+};
+
+/** Tabel L.2, beglazing met lage-emissiecoating [W/(m·K)]. */
+const PSI_G_IMPROVED_SPACER: Record<FrameType, number> = {
+  wood_pvc: 0.06,
+  metal_thermal_break: 0.08,
+  metal_no_break: 0.04,
+};
+
+/** Ψ_g [W/(m·K)] per afstandhouder en kozijnmateriaal. */
+export const SPACER_PSI_G: Record<Spacer, Record<FrameType, number>> = {
+  aluminium: PSI_G_METAL_SPACER,
+  stainless: PSI_G_METAL_SPACER,
+  warm_edge_polymer: PSI_G_IMPROVED_SPACER,
+  warm_edge_foam: PSI_G_IMPROVED_SPACER,
+};
+
+/** Kozijnmateriaal als het (in oudere bestanden) niet is vastgelegd. */
+export const DEFAULT_FRAME_TYPE: FrameType = "wood_pvc";
+
+/** Geordende lijst van kozijnmaterialen voor de keuzelijst. */
+export const FRAME_TYPE_ORDER: readonly FrameType[] = [
+  "wood_pvc",
+  "metal_thermal_break",
+  "metal_no_break",
+];
+
+/** Nederlandse labels voor het rapport. */
+export const FRAME_TYPE_LABELS_NL: Record<FrameType, string> = {
+  wood_pvc: "hout of kunststof",
+  metal_thermal_break: "metaal, thermisch onderbroken",
+  metal_no_break: "metaal, niet onderbroken",
 };
 
 /** Nederlandse labels voor de spacer-dropdown in de UI. */
@@ -61,10 +69,23 @@ export const SPACER_ORDER: readonly Spacer[] = [
 ];
 
 /**
- * Tabel-Ψ_g voor een gegeven spacer-type [W/(m·K)].
+ * Kozijnmateriaal uit de profielcatalogus. De metalen systemen in de
+ * catalogus zijn thermisch onderbroken.
+ */
+export function frameTypeForMaterial(material: string): FrameType {
+  return material === "aluminium" || material === "staal"
+    ? "metal_thermal_break"
+    : "wood_pvc";
+}
+
+/**
+ * Tabel-Ψ_g voor een afstandhouder in een kozijnmateriaal [W/(m·K)].
  * `null` (volledig handmatige Ψ_g) → `undefined`.
  */
-export function spacerPsiG(spacer: Spacer | null | undefined): number | undefined {
+export function spacerPsiG(
+  spacer: Spacer | null | undefined,
+  frameType: FrameType | null | undefined = DEFAULT_FRAME_TYPE,
+): number | undefined {
   if (spacer === null || spacer === undefined) return undefined;
-  return SPACER_PSI_G[spacer];
+  return SPACER_PSI_G[spacer][frameType ?? DEFAULT_FRAME_TYPE];
 }

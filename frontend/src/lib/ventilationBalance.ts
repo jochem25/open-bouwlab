@@ -18,9 +18,11 @@ import {
   bblDemandDm3s,
   bblRequirementFor,
   DEFAULT_BBL_FUNCTION,
+  resolveOccupancy,
   ventilationSystemOf,
+  ventilationTypeOf,
   type BblFunctionKey,
-  type BblRequirementType,
+  type OccupancyDensities,
   type VentilationRoomState,
   type VentilationState,
   type VentilationSystemInfo,
@@ -53,18 +55,26 @@ export function defaultBblFunction(fn: string): BblFunctionKey {
  * Bereken de per-room ventilatie-state (gebruiksfunctie + eisen in dm³/s) voor
  * een gegeven oppervlak. Wanneer een bestaande state een handmatig gekozen
  * `ventilationFunction` heeft, wordt die gerespecteerd; anders valt het terug
- * op de afgeleide functie uit de room-`function`. Een opgegeven `occupancy`
- * (bezetting) verhoogt de eis via de personen-toeslag in
- * {@link bblDemandDm3s} (`max(opp × dm3/m², pers × pp, minimum)`).
+ * op de afgeleide functie uit de room-`function`. Is de eis per persoon en het
+ * aantal personen onbekend, dan zijn beide eisen 0 en is `occupancySource`
+ * `"missing"`.
  */
 export function computeRoomVentilation(
   areaM2: number,
   roomFunction: string,
   existing?: VentilationRoomState,
+  densities?: OccupancyDensities,
 ): VentilationRoomState {
   const fn = existing?.ventilationFunction ?? defaultBblFunction(roomFunction);
   const req = bblRequirementFor(fn);
-  const demand = bblDemandDm3s(areaM2, fn, existing?.occupancy);
+  const demand =
+    bblDemandDm3s(areaM2, fn, existing?.occupancy, densities) ?? 0;
+  const resolved = resolveOccupancy(
+    areaM2,
+    fn,
+    existing?.occupancy,
+    densities,
+  );
   return {
     ventilationFunction: fn,
     requiredSupplyDm3s: req.type === "supply" ? demand : 0,
@@ -72,6 +82,9 @@ export function computeRoomVentilation(
     airSourceRoomId: existing?.airSourceRoomId ?? null,
     ...(existing?.occupancy !== undefined
       ? { occupancy: existing.occupancy }
+      : {}),
+    ...(resolved
+      ? { occupancySource: resolved.source, appliedOccupancy: resolved.persons }
       : {}),
   };
 }
@@ -86,6 +99,7 @@ export function computeRoomVentilation(
 export function deriveVentilationDemand(
   project: Project,
   existing?: Record<string, VentilationRoomState>,
+  densities?: OccupancyDensities,
 ): Record<string, VentilationRoomState> {
   const out: Record<string, VentilationRoomState> = {};
   for (const room of project.rooms) {
@@ -98,6 +112,7 @@ export function deriveVentilationDemand(
       room.floor_area,
       String(room.function),
       base,
+      densities,
     );
   }
   return out;
@@ -269,16 +284,6 @@ export interface OverflowRelation {
   flowDm3s: number;
 }
 
-/** Het BBL-type (supply/exhaust/none) voor een ruimte uit de ventilatie-state. */
-function ventTypeOf(
-  vr: VentilationRoomState | undefined,
-): BblRequirementType {
-  if (!vr) return "none";
-  if (vr.requiredSupplyDm3s > 0) return "supply";
-  if (vr.requiredExhaustDm3s > 0) return "exhaust";
-  return "none";
-}
-
 /**
  * Bepaal de overstroom-richting voor een paar aangrenzende ruimtes.
  *
@@ -301,8 +306,8 @@ function resolveOverflowDirection(
   if (vrB?.airSourceRoomId === aId) return [aId, bId];
 
   // 2. Type-heuristiek: toevoer → afvoer.
-  const ta = ventTypeOf(vrA);
-  const tb = ventTypeOf(vrB);
+  const ta = ventilationTypeOf(vrA);
+  const tb = ventilationTypeOf(vrB);
   if (ta === "supply" && tb === "exhaust") return [aId, bId];
   if (tb === "supply" && ta === "exhaust") return [bId, aId];
 
@@ -491,6 +496,8 @@ export interface RoomVentilationBalance {
   presentExhaustDm3s: number;
   /** Aantal ventielen in deze ruimte zónder `flowDm3s` ("debiet ontbreekt"). */
   missingFlowCount: number;
+  /** Eis onbekend: per persoon, maar het aantal personen ontbreekt. */
+  occupancyMissing: boolean;
   /**
    * Tekort per richting in dm³/s (eis − aanwezig, geclamped op ≥ 0).
    * Bij een natuurlijke kant (zie {@link VentilationSystemInfo}) is het
@@ -510,6 +517,11 @@ export interface BuildingVentilationBalance {
   totalRequiredExhaustDm3s: number;
   totalPresentSupplyDm3s: number;
   totalPresentExhaustDm3s: number;
+  /**
+   * Aantal ruimten waarvan het aantal personen ontbreekt. Boven 0 zijn de
+   * eis-totalen een ondergrens en is er geen oordeel "in balans".
+   */
+  occupancyMissingCount: number;
   /** Eis-totalen in balans binnen {@link BALANCE_TOLERANCE_DM3S}? */
   balanced: boolean;
   /** Totaal toevoer-eis − totaal afvoer-eis in dm³/s (+ = overdruk). */
@@ -544,6 +556,7 @@ export function aggregateVentilationBalance(
       presentSupplyDm3s: 0,
       presentExhaustDm3s: 0,
       missingFlowCount: 0,
+      occupancyMissing: vr.occupancySource === "missing",
       supplyDeficitDm3s: 0,
       exhaustDeficitDm3s: 0,
     };
@@ -579,6 +592,9 @@ export function aggregateVentilationBalance(
   }
 
   const imbalance = totalRequiredSupply - totalRequiredExhaust;
+  const occupancyMissingCount = Object.values(rooms).filter(
+    (row) => row.occupancyMissing,
+  ).length;
   return {
     rooms,
     system: sys,
@@ -586,7 +602,10 @@ export function aggregateVentilationBalance(
     totalRequiredExhaustDm3s: totalRequiredExhaust,
     totalPresentSupplyDm3s: totalPresentSupply,
     totalPresentExhaustDm3s: totalPresentExhaust,
-    balanced: Math.abs(imbalance) < BALANCE_TOLERANCE_DM3S,
+    occupancyMissingCount,
+    balanced:
+      occupancyMissingCount === 0 &&
+      Math.abs(imbalance) < BALANCE_TOLERANCE_DM3S,
     imbalanceDm3s: imbalance,
   };
 }

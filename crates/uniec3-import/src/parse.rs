@@ -157,7 +157,22 @@ pub fn parse_num(s: &str) -> Option<f64> {
     if is_empty_value(t) {
         return None;
     }
-    t.replace(',', ".").parse::<f64>().ok()
+    // Met een decimaalkomma zijn punten duizendtalscheiders ("1.250,50").
+    let normalized = if t.contains(',') {
+        t.replace('.', "").replace(',', ".")
+    } else {
+        t.to_string()
+    };
+    normalized.parse::<f64>().ok().filter(|n| n.is_finite())
+}
+
+/// Eerste acht tekens van een id, voor gebruik in meldingen.
+///
+/// Telt tekens en geen bytes: de id's komen uit het bestand en mogen
+/// niet-ASCII tekens bevatten.
+#[must_use]
+pub fn kort(id: &str) -> String {
+    id.chars().take(8).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -168,6 +183,8 @@ pub fn parse_num(s: &str) -> Option<f64> {
 pub struct RawArchive {
     /// `meta.json`.
     pub meta: Meta,
+    /// Aantal gebouwen in het archief; alleen het eerste wordt gelezen.
+    pub building_count: usize,
     /// Alle entities van het (eerste) gebouw.
     pub entities: Vec<Entity>,
     /// Alle relatie-edges van het gebouw.
@@ -210,6 +227,7 @@ pub fn read_archive(bytes: &[u8]) -> Result<RawArchive> {
 
     Ok(RawArchive {
         meta,
+        building_count: buildings.len(),
         entities,
         relations,
         summary,
@@ -219,10 +237,10 @@ pub fn read_archive(bytes: &[u8]) -> Result<RawArchive> {
 /// Maximaal aantal archief-entries (zip-bomb-bescherming).
 const MAX_ENTRIES: usize = 1024;
 
-/// Maximale uitgepakte grootte per archief-entry: 64 MB. De grootste echte
-/// `entities.json` in het korpus is ~580 KB, dus >100× marge; sluit een
-/// gecomprimeerde zip-bomb uit.
-const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+/// Maximale uitgepakte grootte per archief-entry: 8 MB. De grootste echte
+/// `entities.json` in het korpus is ~580 KB, dus >10× marge. Er worden vijf
+/// entries gelezen, dus een verzoek pakt nooit meer dan 40 MB uit.
+const MAX_ENTRY_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Lees één archief-entry, strip de BOM en deserialiseer naar `T`.
 ///
