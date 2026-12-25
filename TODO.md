@@ -37,7 +37,8 @@
 ## IFC-keten na review D (2026-12-24, branch `feat/obl-ifc`, O-2026-12-24-06)
 - [x] Stap 1-6: matcher, enum-parsers, projectwaarden, BENG-vloer, ruimtefunctie, U/g/kozijnfractie
 - [x] Uitrolvolgorde: eerst ifc-ruimtebalans (projectwaarden, `project_context`, `maaiveld_tov_peil_m`), dan deze repo (25-12, O-2026-12-25-01)
-- [ ] Contractwijziging `schemas/v1/thermal-import.schema.json`: na merge de main-commit in de pin van ifc-ruimtebalans zetten
+- [x] Contractwijziging `schemas/v1/thermal-import.schema.json`: na merge de main-commit in de pin van ifc-ruimtebalans zetten (ifc-ruimtebalans f4ccbe7)
+- [ ] IFC-import met ventilatie in de live app doorlopen met een account (de route vraagt een login; alleen lokaal en in tests gedaan)
 - [ ] IFCX-roundtrip verliest nog velden (review H-2, D-17)
 - [ ] Wizard: ruimte van onverwarmd naar verwarmd omzetten laat de functie op berging (15 °C) staan
 - [ ] Formulier projectwaarden visueel controleren in de draaiende app (alleen SSR-test en productiebuild gedaan)

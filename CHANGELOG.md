@@ -4,7 +4,7 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
-### Ventilatie en omtrek uit het IFC (O-2026-12-24-06, branch `feat/obl-ventilatie-qv`, nog niet live)
+### Ventilatie en omtrek uit het IFC (O-2026-12-24-06, live 25-12-2026 20:03 UTC, 0.2.0-build.36)
 
 - IFC-import neemt de toevoer per ruimte (dm³/s) uit het model over in het vertrek; ISSO 51 en ISSO 53 rekenen ermee. Alleen toevoer telt: een ruimte met afvoer en zonder toevoer krijgt 0. Staat de toevoer overal op 0, dan geldt het veld als niet ingevuld
 - Voor ISSO 53 gaan ook gebruiksfunctie, ruimtetype en personen mee, voor zover het model ze noemt. Norm, ventilatiesysteem en luchtdichtheid blijven een keuze in het project
