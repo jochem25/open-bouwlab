@@ -34,6 +34,8 @@ export interface IfcVentilationSummary {
   supply: Record<string, number>;
   /** Afvoer groter dan toevoer: een deel van de lucht komt uit andere ruimten. */
   overflow_room_ids: string[];
+  /** Verblijfsruimten met toevoer 0 en geen afvoer: gelezen als "niet ingevuld". */
+  empty_room_ids: string[];
   /** Alle ingevulde toevoeren zijn 0: gelezen als "niet ingevuld". */
   all_zero: boolean;
 }
@@ -87,8 +89,9 @@ function isso53Fields(room: IfcVentilationRoom): Partial<Isso53RoomState> {
  *
  * `ventilation_rate` is de lucht die van buiten komt, dus alleen de toevoer. Een
  * ruimte met 0 toevoer en wel afvoer krijgt 0: haar lucht komt uit andere
- * ruimten en is daar al verwarmd. Zijn alle toevoeren 0, dan is het veld in het
- * model niet ingevuld en verandert er niets.
+ * ruimten en is daar al verwarmd. Revit schrijft een leeg veld als 0. Zijn alle
+ * toevoeren 0, of heeft een verblijfsruimte toevoer 0 en geen afvoer, dan geldt
+ * het veld als niet ingevuld en verandert er niets.
  */
 export function applyIfcVentilation(project: Project, doc: IfcVentilationDocument): IfcVentilationResult {
   const byId = new Map(doc.ruimten.filter((r) => !r.is_gebied).map((r) => [r.id, r]));
@@ -99,11 +102,17 @@ export function applyIfcVentilation(project: Project, doc: IfcVentilationDocumen
   const isso53Rooms: Record<string, Partial<Isso53RoomState>> = {};
   const supply: Record<string, number> = {};
   const overflow: string[] = [];
+  const empty: string[] = [];
   for (const { id } of targets) {
     const source = byId.get(id)!;
     const fields = isso53Fields(source);
     if (Object.keys(fields).length > 0) isso53Rooms[id] = fields;
     if (allZero || source.qv_toevoer_dm3s == null) continue;
+    const living = ["verblijfsruimte", "verblijfsgebied"].includes(key(source.ruimtefunctie));
+    if (living && source.qv_toevoer_dm3s === 0 && !source.qv_afvoer_dm3s) {
+      empty.push(id);
+      continue;
+    }
     supply[id] = source.qv_toevoer_dm3s;
     if ((source.qv_afvoer_dm3s ?? 0) > source.qv_toevoer_dm3s) overflow.push(id);
   }
@@ -113,6 +122,6 @@ export function applyIfcVentilation(project: Project, doc: IfcVentilationDocumen
       rooms: project.rooms.map((r) => (r.id in supply ? { ...r, ventilation_rate: supply[r.id] } : r)),
     },
     isso53Rooms,
-    summary: { supply, overflow_room_ids: overflow, all_zero: allZero },
+    summary: { supply, overflow_room_ids: overflow, empty_room_ids: empty, all_zero: allZero },
   };
 }

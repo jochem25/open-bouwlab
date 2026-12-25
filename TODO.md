@@ -52,6 +52,7 @@
 - [ ] ISSO 53-kern: vloer boven buitenlucht rekent met Δθ1, formule 4.5 zegt Δθ2; onverwarmde ruimte met bekende temperatuur en aangrenzend pand (4.15, 4.16, 4.19, 4.20) rekenen zonder Δθ. Verandert bestaande uitkomsten
 - [x] Grondvlak zonder `u_equivalent` rekent niet meer met 0 W (G-30, review A2-04 en A7)
 - [x] B' uit de ruimtecontouren bij import (G-31)
+- [ ] B' per woning als een IFC meer woningen bevat (ISSO 51 par. 2.5.5); nu één waarde per model
 - [ ] Omtrek van de woning (en grondwaterstand) invoeren bij handmatige invoer: B' staat daar op de ondergrens 2
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
 - [ ] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7)

@@ -149,18 +149,24 @@ pub fn calculate_h_t_unheated(elements: &[&ConstructionElement]) -> Result<f64> 
 /// Ligt aan de andere kant van dit vlak vloer- of plafondverwarming?
 ///
 /// Het tegenvlak staat bij de buurruimte: haar vloer boven ons plafond, of haar
-/// plafond onder onze vloer, met een verwijzing terug naar deze ruimte.
+/// plafond onder onze vloer, met een verwijzing terug naar deze ruimte. Is maar een
+/// deel daarvan verwarmd, dan is niet te zien welk deel tegenover ons vlak ligt en
+/// telt het verlies wel mee.
 fn opposite_side_is_heated(element: &ConstructionElement, room: &Room, neighbour: &Room) -> bool {
     let opposite = match element.vertical_position {
         VerticalPosition::Floor => VerticalPosition::Ceiling,
         VerticalPosition::Ceiling => VerticalPosition::Floor,
         VerticalPosition::Wall => VerticalPosition::Wall,
     };
-    neighbour.constructions.iter().any(|c| {
-        c.has_embedded_heating
-            && c.vertical_position == opposite
-            && c.adjacent_room_id.as_deref() == Some(room.id.as_str())
-    })
+    let mut facing = neighbour
+        .constructions
+        .iter()
+        .filter(|c| {
+            c.vertical_position == opposite
+                && c.adjacent_room_id.as_deref() == Some(room.id.as_str())
+        })
+        .peekable();
+    facing.peek().is_some() && facing.all(|c| c.has_embedded_heating)
 }
 
 /// Calculate H_T,ia to adjacent heated rooms (within same building).
@@ -673,6 +679,11 @@ mod tests {
         let ceiling = slab(VerticalPosition::Ceiling, "buur");
         assert_eq!(h_t_ia(&ceiling, test_room("buur", vec![floor_above.clone()]), system), 0.0);
         assert!(h_t_ia(&ceiling, test_room("buur", vec![]), system) > 0.0);
+        // Deels verwarmd: het verlies telt mee.
+        let mut unheated_part = floor_above.clone();
+        unheated_part.has_embedded_heating = false;
+        let partly = test_room("buur", vec![floor_above.clone(), unheated_part]);
+        assert!(h_t_ia(&ceiling, partly, system) > 0.0);
         floor_above.adjacent_room_id = Some("buur".to_string());
         assert_eq!(h_t_ia(&floor_above, test_room("buur", vec![]), system), 0.0);
     }

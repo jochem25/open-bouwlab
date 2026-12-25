@@ -32,6 +32,7 @@ describe("applyIfcVentilation", () => {
     expect(r.summary).toEqual({
       supply: { "room-1": 72, "room-2": 0 },
       overflow_room_ids: ["room-2"],
+      empty_room_ids: [],
       all_zero: false,
     });
   });
@@ -51,6 +52,18 @@ describe("applyIfcVentilation", () => {
     const r = applyIfcVentilation(project(), d);
     expect(rates(r.project)).toEqual([null, null, null, null]);
     expect(r.summary.all_zero).toBe(true);
+  });
+
+  it("een verblijfsruimte met 0 toevoer en 0 afvoer is niet ingevuld", () => {
+    const d = doc();
+    Object.assign(d.ruimten.find((r) => r.id === "room-3")!, {
+      ruimtefunctie: "verblijfsruimte",
+      qv_toevoer_dm3s: 0,
+      qv_afvoer_dm3s: 0,
+    });
+    const r = applyIfcVentilation(project(), d);
+    expect(rates(r.project)).toEqual([72, 0, null, null]);
+    expect(r.summary.empty_room_ids).toEqual(["room-3"]);
   });
 
   it("slaat gebieden en onverwarmde ruimten over", () => {
@@ -85,7 +98,7 @@ describe("checklist ventilatie uit het model", () => {
   });
 
   it("meldt een model waarin alles op 0 staat", () => {
-    const summary = { supply: {}, overflow_room_ids: [], all_zero: true };
+    const summary = { supply: {}, overflow_room_ids: [], empty_room_ids: [], all_zero: true };
     expect(items(project(), summary).map((i) => i.id)).toEqual(["ventilatie-model-leeg"]);
   });
 });

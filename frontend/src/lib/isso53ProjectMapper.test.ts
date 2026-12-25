@@ -565,6 +565,22 @@ describe("toIsso53LegacyProject", () => {
     });
   });
 
+  it.each([
+    ["grondwand", { vertical_position: "wall" as const }],
+    ["vloer zonder oppervlak", { area: 0 }],
+  ])("gebruikt B' niet voor een %s", (_naam, wijziging) => {
+    const project = makeProject();
+    const vlak = project.rooms[0].constructions.find((c) => c.id === "floor")!;
+    vlak.ground_params = { u_equivalent: 0, ground_water_factor: 1.0, fg2: 1.0, b_prime: 5 };
+    Object.assign(vlak, wijziging);
+    const rooms = toIsso53LegacyProject(project, building53, rooms53).rooms as Array<Record<string, unknown>>;
+    const cons = rooms[0].constructions as Array<Record<string, unknown>>;
+    expect(cons.find((c) => c.id === "floor")!.groundParams).toEqual({
+      uEquivalent: 0.22,
+      groundWaterFactor: 1.0,
+    });
+  });
+
   it("zet groundParams null voor niet-ground elementen", () => {
     const rooms = out.rooms as Array<Record<string, unknown>>;
     const cons = rooms[0].constructions as Array<Record<string, unknown>>;

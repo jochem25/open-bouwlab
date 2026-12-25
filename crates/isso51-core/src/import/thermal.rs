@@ -544,10 +544,12 @@ pub fn map_thermal_import(input: ThermalImport) -> ThermalImportResult {
     let mut warnings: Vec<String> = Vec::new();
     let mut rooms_without_function: Vec<String> = Vec::new();
 
-    // B' geldt voor het hele gebouw (par. 2.5.5), dus een keer bepalen.
+    // B' geldt voor de hele woning (ISSO 51 par. 2.5.5) of het hele gebouw (ISSO 53
+    // par. 4.6). Het model zegt niet welke ruimte bij welke woning hoort.
     let ground_b_prime = ground_footprint(&input).map(|f| {
         warnings.push(format!(
-            "Vloer op de grond: B' = {:.2} m, uit de ruimtecontouren (vloer {:.1} m², buitenrand {:.1} m)",
+            "Vloer op de grond: B' = {:.2} m, uit de ruimtecontouren (vloer {:.1} m², buitenrand {:.1} m). \
+             Bevat het model meer woningen, dan rekent ISSO 51 dit per woning",
             f.b_prime(),
             f.area_m2,
             f.perimeter_m,

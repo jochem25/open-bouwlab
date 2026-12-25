@@ -105,7 +105,7 @@ function mapInfo(info: ProjectInfo): Record<string, unknown> {
  *
  * `groundParams`: alleen voor `boundary_type === "ground"`. Mapt
  * `u_equivalent`→`uEquivalent`, `ground_water_factor`→`groundWaterFactor`.
- * Ontbreekt `u_equivalent` maar is `b_prime` (B' van het gebouw) bekend, dan
+ * Ontbreekt `u_equivalent` bij een vloer maar is `b_prime` (B' van het gebouw) bekend, dan
  * rekent de kern `uEquivalent` zelf uit met z = 0; `perimeter` is de omtrek die
  * bij dit vlak dezelfde B' geeft. Zijn beide er niet,
  * dan valt `uEquivalent` terug op de construction-`u_value`. Zo levert een
@@ -174,7 +174,9 @@ function mapConstruction(
         ? c.ground_params.u_equivalent
         : c.u_value; // fallback: gebruik de construction-U als equivalente grond-U
     const bPrime = c.ground_params?.b_prime;
+    // Alleen vloeren: voor een grondwand telt de diepte z, en die is onbekend.
     const fromFootprint =
+      c.vertical_position === "floor" && c.area > 0 &&
       !(c.ground_params && c.ground_params.u_equivalent > 0) &&
       c.u_value > 0 && bPrime != null && bPrime > 0;
     out.groundParams = {
