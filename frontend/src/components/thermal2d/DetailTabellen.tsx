@@ -128,7 +128,7 @@ export function RechthoekenTabel({
                     className="h-4 w-4 shrink-0 rounded-sm border border-black/20"
                     style={{ background: m && MATERIAL_CATEGORY_VISUALS[m.category].color }}
                   />
-                  {m?.name ?? t("detail2d.onbekend")}
+                  {r.naam ?? m?.name ?? t("detail2d.onbekend")}
                 </button>
               </td>
               <td className="px-1 py-1">

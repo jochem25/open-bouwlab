@@ -3,7 +3,8 @@
 ## 2D-detail, stationaire warmte (2026-12-23, branch `feat/thermal2d`, O-2026-12-23-14)
 - [x] Rekenkern `thermal2d-core` + WASM, tests a (Rc-calculator), b (roosterconvergentie), c (gevallen 1 en 2 uit openbare validatieverslagen)
 - [x] Scherm `/detail-2d`, Help (Formules en Verificatie), rooktest `frontend/scripts/detail2d-rooktest.mjs`
-- [ ] Test d: dagkant als handmatig ingevoerd voorbeeld (wacht op maten en materialen) met 1D-controle
+- [x] Test d: dagkant uit detail H001 van project 2459 (`tests/verification/thermal2d_dagkant-h001/`, 25-12), 1D-controle 0,2 %, psi 0,064, fRsi 0,70; knop "Voorbeeld: dagkant"
+- [ ] Test d: fRsi met Rsi 0,25 (schimmeltoets) en een echt kozijnprofiel in plaats van een blok met equivalente lambda
 - [ ] Vergelijking met THERM (niet geinstalleerd)
 - [ ] Review-dual, push, merge en deploy na go
 - [ ] Desktopapp: WASM in de Tauri-webview niet getest

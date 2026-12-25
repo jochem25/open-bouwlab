@@ -14,6 +14,7 @@ import geval1Expected from "../../../../tests/verification/thermal2d_iso10211-ge
 import geval1Input from "../../../../tests/verification/thermal2d_iso10211-geval-1/input.json";
 import geval2Expected from "../../../../tests/verification/thermal2d_iso10211-geval-2/expected.json";
 import geval2Input from "../../../../tests/verification/thermal2d_iso10211-geval-2/input.json";
+import dagkantInput from "../../../../tests/verification/thermal2d_dagkant-h001/input.json";
 
 interface Verwacht {
   titel: string;
@@ -106,6 +107,110 @@ function Geval({ id, invoer, verwacht }: (typeof GEVALLEN_2D)[number]) {
   );
 }
 
+/** Forfaitaire psi voor 'Gevel, zijstijl kozijn' zonder voorwaarden (NTA 8800 tabel I.1, positie 6, kolom B). */
+const PSI_FORFAIT_ZIJSTIJL_B = 0.19;
+/** Factor van de temperatuur, woonfunctie (Bbl art. 4.119 met tabel 4.117). */
+const F_EIS_WOONFUNCTIE = 0.65;
+
+/**
+ * Test d: dagkant uit een detailboek (project 2459, detail H001). Geen externe
+ * referentie; de controle is de 1D-wand ver van het kozijn, de convergentie en
+ * de plausibiliteit tegen de forfaitaire waarde.
+ */
+export function GevalDagkant() {
+  const invoer = dagkantInput as T2dInvoer;
+  const [uit, setUit] = useState<T2dUitvoer | null>(null);
+  const [fout, setFout] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    berekenThermal2d(invoer, controller.signal).then(setUit, (e: unknown) => {
+      if (!controller.signal.aborted) setFout(e instanceof Error ? e.message : String(e));
+    });
+    return () => controller.abort();
+  }, [invoer]);
+
+  const dt = invoer.t_binnen - invoer.t_buiten;
+  const uWand = invoer.delen_1d![0]!.u;
+  const ver = uit?.randen.find((r) => r.naam === "binnen wand ver");
+  const uVer = ver ? ver.warmtestroom / (ver.lengte / 1000) / dt : null;
+  const afwijkingU = uVer === null ? null : Math.abs(uVer - uWand) / uWand;
+  const psiOk = uit !== null && uit.psi !== null && uit.psi > 0 && uit.psi < PSI_FORFAIT_ZIJSTIJL_B;
+  const geslaagd =
+    uit !== null &&
+    afwijkingU !== null &&
+    afwijkingU < 0.005 &&
+    psiOk &&
+    (uit.verdubbeling?.verschil_psi ?? 1) < 0.02 &&
+    (uit.f_rsi ?? 0) >= F_EIS_WOONFUNCTIE;
+  const f3 = (v: number | null | undefined) => (v === null || v === undefined ? "-" : v.toFixed(3));
+
+  return (
+    <Card>
+      <div className="space-y-2 text-xs text-on-surface-secondary" data-testid="verificatie-2d-dagkant">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-sm font-semibold text-on-surface">
+            Test d: dagkant (horizontale kozijnaansluiting) uit een detailboek
+          </span>
+          {uit && (
+            <span className={geslaagd ? "text-green-500" : "text-red-500"}>
+              {geslaagd ? "geslaagd" : "NIET geslaagd"}
+            </span>
+          )}
+          {!uit && !fout && <span>wordt doorgerekend...</span>}
+          {fout && <span className="text-red-500">{fout}</span>}
+        </div>
+        <table className="w-full text-left tabular-nums">
+          <thead className="text-on-surface-muted">
+            <tr>
+              <th className="font-medium">Controle</th>
+              <th className="font-medium">Verwacht</th>
+              <th className="font-medium">Berekend</th>
+              <th className="font-medium">Grens</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>U van de wand ver van het kozijn (1D)</td>
+              <td>{uWand.toFixed(4)} W/(m²·K) uit de lagen</td>
+              <td>{uVer === null ? "-" : `${uVer.toFixed(4)} W/(m²·K)`}</td>
+              <td>0,5 %</td>
+            </tr>
+            <tr>
+              <td>ψ zijstijl kozijn</td>
+              <td>onder forfaitair {PSI_FORFAIT_ZIJSTIJL_B} (NTA 8800 tabel I.1, pos. 6, kolom B)</td>
+              <td>{f3(uit?.psi)} W/(m·K)</td>
+              <td>0 &lt; ψ &lt; {PSI_FORFAIT_ZIJSTIJL_B}</td>
+            </tr>
+            <tr>
+              <td>ψ bij verdubbeld raster</td>
+              <td>zelfde waarde</td>
+              <td>{f3(uit?.verdubbeling?.psi)} W/(m·K)</td>
+              <td>2 %</td>
+            </tr>
+            <tr>
+              <td>fRsi (Rsi 0,13)</td>
+              <td>≥ {F_EIS_WOONFUNCTIE} (Bbl art. 4.119, woonfunctie)</td>
+              <td>
+                {f3(uit?.f_rsi)}
+                {uit?.tsi_min && ` (${uit.tsi_min.t.toFixed(2)} °C op x ${uit.tsi_min.x}, y ${uit.tsi_min.y})`}
+              </td>
+              <td>{F_EIS_WOONFUNCTIE}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="text-on-surface-muted">
+          Geen externe referentiewaarde: het detail is handmatig overgenomen uit een detailboek (maten op schaal
+          gemeten, kozijn als blok met equivalente λ uit Uf 1,6, glas als homogeen paneel met Ug 0,7, beide
+          aannames). Het koudste punt ligt daardoor op de glasrand en is alleen indicatief. Maten, λ-bronnen en
+          aannames: <code className="font-mono">tests/verification/thermal2d_dagkant-h001/bron.md</code>; in het
+          scherm te laden met "Voorbeeld: dagkant".
+        </p>
+      </div>
+    </Card>
+  );
+}
+
 export function HelpVerificatie2d() {
   return (
     <div className="space-y-3" data-testid="help-verificatie-2d">
@@ -122,6 +227,7 @@ export function HelpVerificatie2d() {
       {GEVALLEN_2D.map((g) => (
         <Geval key={g.id} {...g} />
       ))}
+      <GevalDagkant />
     </div>
   );
 }

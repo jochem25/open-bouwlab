@@ -323,3 +323,63 @@ fn rand_buiten_de_omtrek_geeft_waarschuwing() {
     assert_eq!(uit.waarschuwingen.len(), 1);
     assert!((uit.randen[0].lengte - 1000.0).abs() < 1e-6);
 }
+
+/// Test d: horizontale kozijnaansluiting (dagkant) uit een detailboek, zie
+/// `tests/verification/thermal2d_dagkant-h001/bron.md`. Geen externe
+/// referentiewaarde; de controle is 1D (ver van het kozijn moet de wand de
+/// U-waarde van de lagen geven), plausibiliteit van psi tegen de forfaitaire
+/// waarde van NTA 8800 tabel I.1 en roosterconvergentie.
+#[test]
+fn dagkant_h001_1d_controle_psi_en_frsi() {
+    let inv = invoer("dagkant-h001");
+    let uit = bereken(&inv).unwrap();
+    let dt = inv.t_binnen - inv.t_buiten;
+    let u_wand = inv.delen_1d[0].u;
+
+    // 1D-controle: warmtestroomdichtheid op de binnenrand ver van het kozijn.
+    let ver = uit.randen.iter().find(|r| r.naam == "binnen wand ver").unwrap();
+    let q_ver = ver.warmtestroom / (ver.lengte / 1000.0);
+    let afwijking_u = (q_ver / dt - u_wand).abs() / u_wand;
+    // Binnenoppervlaktetemperatuur ver van het kozijn tegen de 1D-waarde.
+    let t_1d = inv.t_binnen - dt * u_wand * inv.randen[5].rs.unwrap();
+    let m_ver = uit.meetpunten.iter().find(|m| m.naam == "wand_ver_binnen").unwrap();
+
+    let v = uit.verdubbeling.as_ref().unwrap();
+    println!(
+        "dagkant H001: L2D {:.4} W/(m·K), som U·l {:.4}, psi {:.4} -> {:.4} bij verdubbeling ({:+.2} %), \
+         fRsi {:.3} (Tsi,min {:.2} °C op x {:.0} y {:.0}), U ver {:.5} tegen 1D {:.5} ({:.3} %), \
+         Tsi ver {:.3} tegen 1D {:.3}, cellen {} -> {}",
+        uit.l2d,
+        uit.som_ul,
+        uit.psi.unwrap(),
+        v.psi.unwrap(),
+        100.0 * v.verschil_psi.unwrap(),
+        uit.f_rsi.unwrap(),
+        uit.tsi_min.as_ref().unwrap().t,
+        uit.tsi_min.as_ref().unwrap().x,
+        uit.tsi_min.as_ref().unwrap().y,
+        q_ver / dt,
+        u_wand,
+        100.0 * afwijking_u,
+        m_ver.t,
+        t_1d,
+        uit.oplosser.cellen,
+        v.cellen
+    );
+    for m in &uit.meetpunten {
+        println!("  {} ({}, {}): {:.3} °C", m.naam, m.x, m.y, m.t);
+    }
+    for r in &uit.randen {
+        println!("  rand {:<24} {:>7.1} mm {:>8.4} W/m  T {:.2}..{:.2}", r.naam, r.lengte, r.warmtestroom, r.t_min, r.t_max);
+    }
+    assert!(afwijking_u < 0.005, "U ver van het kozijn wijkt {:.3} % af", 100.0 * afwijking_u);
+    assert!((m_ver.t - t_1d).abs() < 0.02);
+    assert!(uit.oplosser.balansfout < 1e-6, "balansfout {}", uit.oplosser.balansfout);
+    // Plausibel: positief en niet boven de forfaitaire waarde zonder voorwaarden
+    // (NTA 8800 tabel I.1, positie 6, kolom B: 0,19 W/(m·K)).
+    let psi = uit.psi.unwrap();
+    assert!(psi > 0.0 && psi < 0.19, "psi {psi}");
+    assert!(v.verschil_psi.unwrap().abs() < 0.02);
+    // Bbl art. 4.119 met tabel 4.117: woonfunctie f >= 0,65.
+    assert!(uit.f_rsi.unwrap() >= 0.65);
+}

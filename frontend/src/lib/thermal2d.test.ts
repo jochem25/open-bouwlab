@@ -21,6 +21,7 @@ import {
   rekenLambda,
   ruimRandenOp,
   uVanSnede,
+  voorbeeldDagkant,
   voorbeeldHoek,
 } from "./thermal2dModel";
 
@@ -56,6 +57,33 @@ describe("WASM-kern", () => {
     for (const m of uit.meetpunten) {
       expect(Math.abs(m.t - verwacht.temperaturen[m.naam]!), m.naam).toBeLessThanOrEqual(verwacht.tolerantie_t);
     }
+  });
+
+  it("test d (dagkant H001): 1D-controle, psi onder forfaitair, fRsi boven de eis", () => {
+    const invoer = JSON.parse(readFileSync(resolve(ROOT, "tests/verification/thermal2d_dagkant-h001/input.json"), "utf8")) as T2dInvoer;
+    const uit = kern(invoer);
+    const dt = invoer.t_binnen - invoer.t_buiten;
+    const ver = uit.randen.find((r) => r.naam === "binnen wand ver")!;
+    const uVer = ver.warmtestroom / (ver.lengte / 1000) / dt;
+    expect(Math.abs(uVer - invoer.delen_1d[0]!.u) / invoer.delen_1d[0]!.u).toBeLessThan(0.005);
+    expect(uit.psi!).toBeGreaterThan(0);
+    expect(uit.psi!).toBeLessThan(0.19);
+    expect(Math.abs(uit.verdubbeling!.verschil_psi!)).toBeLessThan(0.02);
+    expect(uit.f_rsi!).toBeGreaterThanOrEqual(0.65);
+  });
+
+  it("voorbeeld dagkant is dezelfde invoer als het verificatiebestand", () => {
+    const bestand = JSON.parse(readFileSync(resolve(ROOT, "tests/verification/thermal2d_dagkant-h001/input.json"), "utf8")) as T2dInvoer;
+    const invoer = naarInvoer(voorbeeldDagkant());
+    expect(invoer.rechthoeken.map((r) => [r.x, r.y, r.b, r.h, r.lambda])).toEqual(
+      bestand.rechthoeken.map((r) => [r.x, r.y, r.b, r.h, r.lambda]),
+    );
+    expect(invoer.rechthoeken.map((r) => r.naam)).toEqual(bestand.rechthoeken.map((r, i) => `${i + 1} ${r.naam}`));
+    expect(invoer.randen.map((r) => [r.soort, r.x1, r.y1, r.x2, r.y2, r.rs])).toEqual(
+      bestand.randen.map((r) => [r.soort, r.x1, r.y1, r.x2, r.y2, r.rs]),
+    );
+    expect(invoer.delen_1d).toEqual(bestand.delen_1d);
+    expect(Math.abs(kern(invoer).psi! - kern(bestand).psi!)).toBeLessThan(1e-9);
   });
 
   it("geeft een invoerfout door als leesbare melding en blijft bruikbaar", () => {

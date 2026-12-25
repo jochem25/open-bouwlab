@@ -23,6 +23,7 @@ import {
   naarInvoer,
   nieuwId,
   ruimRandenOp,
+  voorbeeldDagkant,
   voorbeeldHoek,
 } from "../lib/thermal2dModel";
 import { useDetail2dStore } from "../store/detail2dStore";
@@ -91,6 +92,9 @@ export function Detail2d() {
           <>
             <Button variant="secondary" size="sm" onClick={() => vervang(voorbeeldHoek())}>
               {t("detail2d.voorbeeld")}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => vervang(voorbeeldDagkant())}>
+              {t("detail2d.voorbeeldDagkant")}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => vervang(leegDetail())}>
               {t("detail2d.nieuw")}

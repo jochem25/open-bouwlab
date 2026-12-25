@@ -1111,6 +1111,7 @@
     "ondertitel": "Linear thermal bridge: ψ, fRsi and temperature field",
     "melding": "Indicative, not validated against the standard (ISO 10211 not held)",
     "voorbeeld": "Example: corner",
+    "voorbeeldDagkant": "Example: window reveal",
     "nieuw": "Empty detail",
     "bereken": "Calculate",
     "bezig": "Calculating...",

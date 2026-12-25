@@ -3,6 +3,7 @@
  * materialendatabase, randen en 1D-delen, en de vertaling naar de rekenkern.
  * Pure functies; maten in mm, y loopt omhoog.
  */
+import dagkantInvoer from "../../../tests/verification/thermal2d_dagkant-h001/input.json";
 import type { RandSoort, T2dInvoer } from "../types/thermal2d";
 import { getMaterialById } from "./materialsDatabase";
 import { surfaceResistances } from "./rcCalculation";
@@ -16,6 +17,8 @@ export interface DetailRechthoek {
   h: number;
   /** Eigen lambda [W/(m·K)]; gaat voor de materialendatabase. */
   lambdaEigen: number | null;
+  /** Eigen omschrijving (bijv. "kozijn (Uf 1,6)"); anders de materiaalnaam. */
+  naam?: string;
 }
 
 export interface DetailRand {
@@ -207,7 +210,8 @@ export function uVanSnede(
 
 /** Vertaling naar de rekenkern. Gooit een leesbare fout bij ontbrekende lambda. */
 export function naarInvoer(detail: Detail): T2dInvoer {
-  const naam = (r: DetailRechthoek) => getMaterialById(r.materiaalId)?.name ?? "onbekend materiaal";
+  const naam = (r: DetailRechthoek) =>
+    r.naam ?? getMaterialById(r.materiaalId)?.name ?? "onbekend materiaal";
   return {
     t_binnen: detail.tBinnen,
     t_buiten: detail.tBuiten,
@@ -276,4 +280,52 @@ export function voorbeeldHoek(): Detail {
   const u = uVanSnede(detail, "horizontaal", tot - 1)!;
   detail.delen = ["Gevel 1", "Gevel 2"].map((naam) => ({ id: nieuwId(), naam, u, lengte: been }));
   return detail;
+}
+
+/** Materiaal uit de database voor de kleur van een rechthoek van test d, op naam. */
+const DAGKANT_MATERIAAL: [string, string][] = [
+  ["metselwerk", "metselwerk-baksteen-1800-kg-m"],
+  ["spouw", "spouw-spouw-niet-gevent-rd-0-17"],
+  ["minerale wol", "isolatie-mineraal-steenwol-hoge-dichtheid"],
+  ["beton", "beton-beton-gewapend"],
+  ["stucwerk", "afwerking-stucwerk-gips"],
+  ["hout", "hout-naaldhout"],
+  ["compriband", "isolatie-kunststof-pur"],
+  ["kitvoeg", "isolatie-kunststof-pur"],
+  ["MDF", "hout-mdf"],
+  ["kozijn", "folie-overig-aluminium-pure-folie"],
+  ["glas", "plaatmateriaal-cellulair-glas-foamglas"],
+];
+
+/**
+ * Voorbeeld: dagkant (horizontale kozijnaansluiting) uit een detailboek, test d.
+ * Zelfde invoer als `tests/verification/thermal2d_dagkant-h001/input.json`
+ * (maten, aannames en bronnen in `bron.md` daar); elke rechthoek krijgt de
+ * lambda van het bestand als eigen lambda.
+ */
+export function voorbeeldDagkant(): Detail {
+  const inv = dagkantInvoer as T2dInvoer;
+  const materiaal = (naam: string) =>
+    DAGKANT_MATERIAAL.find(([sleutel]) => naam.startsWith(sleutel))?.[1] ?? "hout-naaldhout";
+  return {
+    ...leegDetail(),
+    tBinnen: inv.t_binnen,
+    tBuiten: inv.t_buiten,
+    rechthoeken: inv.rechthoeken.map((r) => ({
+      id: nieuwId(),
+      materiaalId: materiaal(r.naam),
+      naam: r.naam,
+      x: r.x,
+      y: r.y,
+      b: r.b,
+      h: r.h,
+      lambdaEigen: r.lambda,
+    })),
+    randen: inv.randen.flatMap((r) =>
+      r.soort === "adiabatisch"
+        ? []
+        : [{ id: nieuwId(), soort: r.soort, x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2, rs: r.rs! }],
+    ),
+    delen: (inv.delen_1d ?? []).map((d) => ({ id: nieuwId(), naam: d.naam, u: d.u, lengte: d.lengte })),
+  };
 }

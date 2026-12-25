@@ -43,6 +43,8 @@ describe("2D-detail", () => {
     expect(html).toContain("niet normatief gevalideerd");
     expect(html).toContain("eindige volumes");
     for (const g of GEVALLEN_2D) expect(html).toContain(g.verwacht.titel);
+    expect(html).toContain("Test d: dagkant");
+    expect(html).toContain("thermal2d_dagkant-h001/bron.md");
     expect(html).not.toMatch(/conform (NEN-EN-)?ISO 10211/i);
   });
 });
