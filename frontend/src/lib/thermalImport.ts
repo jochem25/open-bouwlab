@@ -121,6 +121,9 @@ export interface ThermalImportFile {
    * 3D viewer; rotation is applied in a later step.
    */
   true_north_deg?: number;
+  /** Bovenste verdiepingsvloer boven maaiveld in m; ontbreekt = onbekend. */
+  building_height_m?: number;
+  building_height_source?: string;
 }
 
 // ---------------------------------------------------------------------------

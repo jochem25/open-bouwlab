@@ -285,6 +285,10 @@
       "thermalMass": "Thermische massa",
       "ventilationSystem": "Ventilatiesysteem",
       "constructionYear": "Bouwjaar",
+      "buildingHeight": "Gebouwhoogte (bovenste vloer boven maaiveld)",
+      "buildingHeightMissing": "Niet ingevuld: de infiltratie rekent met h ≤ 3 m. Bij een hoger gebouw is dat te laag.",
+      "buildingHeightInvalid": "Vul de hoogte in meters in, tussen 0 en 300.",
+      "buildingHeightHint": "Vloer van de hoogst gelegen verdieping met een verblijfsgebied (ISSO 53 tabel 4.5).",
       "thetaMe": "Jaargem. buitentemp. θ_me",
       "thetaMeHint": "ISSO 53-standaard is 9 °C",
       "qv10Class": "Luchtdichtheidsklasse q_v10;kar",
@@ -455,6 +459,8 @@
       "colTotal": "Totaal verlies"
     },
     "report": {
+      "buildingHeightMissing": "niet ingevuld, gerekend met h ≤ 3 m",
+      "roomZ": "Reductiefactor infiltratie z (tabel 4.4)",
       "untitled": "Naamloos project",
       "coverSubtitle": "ISSO 53 — Warmteverliesberekening utiliteit",
       "normenLine": "ISSO 53 — Warmteverliesberekening voor utiliteitsgebouwen (vertrekhoogte ≤ 4 m)",

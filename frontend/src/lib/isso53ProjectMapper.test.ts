@@ -129,6 +129,7 @@ const building53: Isso53BuildingState = {
   thermalMass: "gemiddeld",
   ventilationSystem: "systemD",
   constructionYear: 2020,
+  buildingHeight: 5.1,
   thetaMe: 9.0,
   qv10KarClass: "From040To060",
   heatingUp: {
@@ -178,6 +179,7 @@ describe("toIsso53LegacyProject", () => {
     expect(b.thermalMass).toBe("gemiddeld");
     expect(b.ventilationSystem).toBe("systemD");
     expect(b.constructionYear).toBe(2020);
+    expect(b.buildingHeight).toBe(5.1);
     // radiator_ht (ISSO 51) → radiatorenConvHtEnLuchtverwarming (ISSO 53)
     expect(b.heatingSystem).toBe("radiatorenConvHtEnLuchtverwarming");
   });

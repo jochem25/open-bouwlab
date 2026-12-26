@@ -455,6 +455,16 @@ function buildUitgangspuntenSection(
               ? String(isso53Building.constructionYear)
               : "—",
           ],
+          [
+            i18next.t("isso53.building.buildingHeight", {
+              defaultValue: "Gebouwhoogte (bovenste vloer boven maaiveld)",
+            }),
+            isso53Building.buildingHeight != null
+              ? `${fmt2(isso53Building.buildingHeight)} m`
+              : i18next.t("isso53.report.buildingHeightMissing", {
+                  defaultValue: "niet ingevuld, gerekend met h ≤ 3 m",
+                }),
+          ],
         ],
       },
       ...buildHeatRecoveryBlocks(project),
@@ -738,6 +748,12 @@ function buildRoomInputBlocks(
     algemeenRows.push([
       i18next.t("isso53.room.ruimteType", { defaultValue: "Ruimtetype" }),
       ruimteTypeLabel(sidecar.ruimteType),
+    ]);
+    algemeenRows.push([
+      i18next.t("isso53.report.roomZ", {
+        defaultValue: "Reductiefactor infiltratie z (tabel 4.4)",
+      }),
+      fmt2(sidecar.infiltrationReductionZ),
     ]);
   }
   algemeenRows.push([

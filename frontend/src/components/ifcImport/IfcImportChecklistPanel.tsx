@@ -189,8 +189,16 @@ export function IfcImportChecklistPanel() {
   const projectConstructions = useModellerStore((s) => s.projectConstructions);
   const [, setTick] = useState(0);
   const dismissed = readDismissed(origin?.imported_at);
-  const items = useMemo(() => buildIfcImportChecklist(project, origin, projectConstructions),
-    [project, origin, projectConstructions],);
+  const norm = useProjectStore((s) => s.norm);
+  const building = useProjectStore((s) => s.isso53Building);
+  const rooms = useProjectStore((s) => s.isso53Rooms);
+  const items = useMemo(
+    () =>
+      buildIfcImportChecklist(
+        project, origin, projectConstructions, norm === "isso53" ? { building, rooms } : undefined,
+      ),
+    [project, origin, projectConstructions, norm, building, rooms],
+  );
 
   if (dismissed || !origin) return null;
   return (

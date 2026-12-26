@@ -258,8 +258,8 @@ function loadSnapshot(snap: DocumentSnapshot): void {
     // deze velden) → norm afleiden uit de verwarmings-shape, sidecars leeg/
     // default — zelfde fallback-semantiek als setProject zonder opts.
     norm: snap.project.norm ?? detectNormFromProject(snap.project.project),
-    isso53Building:
-      snap.project.isso53Building ?? { ...DEFAULT_ISSO53_BUILDING },
+    // Defaults eerst: een snapshot van voor een nieuw veld mist dat veld.
+    isso53Building: { ...DEFAULT_ISSO53_BUILDING, ...snap.project.isso53Building },
     isso53Rooms: snap.project.isso53Rooms ?? {},
     ventilation: snap.project.ventilation ?? { terminals: [], rooms: {} },
     // IFC-import-herkomst per tab herstellen (legacy snapshot: geen herkomst).

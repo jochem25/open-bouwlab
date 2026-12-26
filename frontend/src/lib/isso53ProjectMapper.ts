@@ -287,6 +287,8 @@ export function toIsso53LegacyProject(
     // Unknown-infiltratiepad; wij draaien Known, dus irrelevant voor de calc).
     constructionYear: isso53Building.constructionYear ?? 0,
     heatingSystem: resolveHeatingSystem(project),
+    // null → de kern rekent met de kolom h ≤ 3 m (tabel 4.5).
+    buildingHeight: isso53Building.buildingHeight,
   };
 
   const climate: Record<string, unknown> = {
