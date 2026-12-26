@@ -5727,6 +5727,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "thermal2d-core"
+version = "0.2.0"
+dependencies = [
+ "schemars 0.8.22",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "thermal2d-wasm"
+version = "0.2.0"
+dependencies = [
+ "serde_json",
+ "thermal2d-core",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"

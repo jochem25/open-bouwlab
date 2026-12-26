@@ -110,6 +110,7 @@
       "full": "Volledig (H.10)"
     },
     "rcCompare": "Rc-vergelijker",
+    "detail2d": "2D-detail (indicatief)",
     "constructie": {
       "hout": "Hout",
       "volgt": "Volgt in een latere versie",
@@ -1124,5 +1125,103 @@
       "geenJson": "Bestand is geen leesbare JSON.",
       "toelichting": "IFC met clearance: rood transparante vrije ruimte als representatie en als proxy 'Clearance' (voor Revit). IFC voor leverancier: zonder clearance-geometrie."
     }
+  },
+  "detail2d": {
+    "titel": "2D-detail (indicatief)",
+    "ondertitel": "Lineaire koudebrug: ψ, fRsi en temperatuurveld",
+    "melding": "Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit)",
+    "voorbeeld": "Voorbeeld: hoek",
+    "voorbeeldDagkant": "Voorbeeld: dagkant",
+    "deelsGedekt": {
+      "kop": "Omtrekstukken met maar deels een rand (de rest rekent adiabatisch):",
+      "regel": "van ({{x1}}, {{y1}}) naar ({{x2}}, {{y2}}): rand over {{gedekt}} van {{lengte}} mm. Zet de rand opnieuw of kort de rechthoek in."
+    },
+    "nieuw": "Leeg detail",
+    "bereken": "Berekenen",
+    "bezig": "Bezig met rekenen...",
+    "gereedschap": {
+      "kies": "Kiezen / schuiven",
+      "rechthoek": "Rechthoek tekenen",
+      "binnen": "Rand: binnen",
+      "buiten": "Rand: buiten",
+      "adiabatisch": "Rand: adiabatisch"
+    },
+    "soort": {
+      "binnen": "Binnen",
+      "buiten": "Buiten",
+      "adiabatisch": "Adiabatisch (geen rand)"
+    },
+    "stap": "Stap muis",
+    "tekenvlak": "Tekenvlak van het 2D-detail",
+    "klimaat": "Temperaturen en overgangsweerstanden",
+    "tBinnen": "Binnentemperatuur",
+    "tBuiten": "Buitentemperatuur",
+    "rsOpAlle": "Rsi/Rse op alle randen zetten",
+    "rsUitleg": "Gelden voor nieuw gezette randen. Startwaarden 0,13 en 0,04 horen bij horizontale warmtestroom (NTA 8800:2025+C1:2026 tabel C.2, gelezen 23-12-2026). Voor een schimmeltoets met fRsi geldt vaak een hogere Rsi: vul die in en reken apart.",
+    "rechthoeken": "Rechthoeken",
+    "materiaal": "Materiaal",
+    "breedte": "b [mm]",
+    "hoogte": "h [mm]",
+    "onbekend": "Onbekend materiaal",
+    "verwijder": "Verwijderen",
+    "rechthoekenUitleg": "Een lagere rij ligt bovenop een hogere rij. Laat λ leeg voor de droge λ uit de materialendatabase; een spouw met vaste Rd krijgt λ = d/Rd over de kleinste maat.",
+    "rand": "Rand",
+    "randen": "Randen",
+    "randenUitleg": "Kies boven het tekenvlak een randsoort en klik op de omtrek. Pas de coördinaten aan als maar een deel van een zijde binnen of buiten is. Omtrek zonder rand is adiabatisch.",
+    "delen": "1D-delen voor ψ",
+    "deel": "Deel",
+    "naam": "Naam",
+    "lengte": "Lengte [mm]",
+    "delenUitleg": "ψ = L2D − Σ U·l. De gekozen lengtes (binnen- of buitenmaten) bepalen de waarde van ψ; gebruik dezelfde maten als in de warmteverliesberekening.",
+    "snede": "U uit snede",
+    "horizontaal": "horizontaal",
+    "verticaal": "verticaal",
+    "plaats": "Plaats van de snede [mm]",
+    "geenSnede": "snede loopt niet van binnen- naar buitenrand",
+    "snedeToevoegen": "Snede toevoegen",
+    "deelToevoegen": "Leeg deel toevoegen",
+    "resultaat": "Resultaat",
+    "koudstePunt": "Koudste punt binnen",
+    "warmtestroom": "Warmtestroom binnen naar buiten",
+    "controle": "Raster {{cellen}} cellen, fout in warmtebalans {{balans}}.",
+    "controleRaster": "Verschil in {{grootheid}} met verdubbeld raster: {{verschil}} W/(m·K) ({{procent}} %).",
+    "rasterGrof": "Het resultaat verandert meer dan 1 % met een fijner raster. Gebruik de waarde niet zonder nadere controle.",
+    "zicht": {
+      "passend": "Passend",
+      "passendUitleg": "Hele detail in beeld",
+      "koudste": "Naar koudste punt",
+      "koudsteUitleg": "Inzoomen op het koudste punt binnen (na een berekening)",
+      "uitleg": "Zoomen: muiswiel. Pannen: slepen met de middelste muisknop, of met Kiezen op leeg vlak."
+    },
+    "weergave": {
+      "knop": "Weergave",
+      "lijnen": "Lijnen",
+      "kleur": "kleur",
+      "dikte": "dikte",
+      "materiaalgrens": "Materiaalgrenzen",
+      "isotherm": "Isothermen",
+      "randBinnen": "Rand binnen",
+      "randBuiten": "Rand buiten",
+      "randAdiabatisch": "Rand adiabatisch",
+      "kleurschaal": "Kleurenschaal temperatuurkaart",
+      "schaal": {
+        "koudwarm": "Koud-warm (blauw-rood)",
+        "viridis": "Viridis (kleurenblind-veilig)",
+        "grijs": "Grijs"
+      },
+      "toon": "Tonen",
+      "toonOptie": {
+        "kleurenkaart": "Kleurenkaart",
+        "isothermen": "Isothermen",
+        "isothermLabels": "Labels bij isothermen",
+        "materiaalLabels": "Materiaalnamen",
+        "randLabels": "Randlabels (soort en Rs)",
+        "koudstePunt": "Koudste punt",
+        "assen": "Assen (mm)"
+      },
+      "standaard": "Standaardwaarden",
+      "uitleg": "Per gebruiker bewaard. Standaard is de oorspronkelijke weergave."
+    },
+    "fRsiHint": "Bepaald met de Rsi van de binnenranden ({{rsi}} m²·K/W). Voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25): zet die op de binnenranden en reken apart."
   }
 }

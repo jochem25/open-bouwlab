@@ -4,3 +4,6 @@ frontend/scripts/*.mjs text eol=lf
 
 # Contractfixtures van ifc-ruimtebalans byte-gelijk aan de levering (sha in de test).
 frontend/src/lib/__fixtures__/rb-* -text
+
+# Gebouwde rekenkern (npm run build:thermal2d).
+*.wasm binary

@@ -170,6 +170,44 @@ export function HelpFormules() {
           opgelost: Φ_HL = (Φ_basis + Φ_extra) / (1 − f).
         </p>
       </Card>
+
+      <Card title="2D-detail: ψ en fRsi (indicatief)">
+        <FormulaBlock
+          formula="ψ = L2D − Σ(U_i × l_i)     fRsi = (T_si,min − T_e) / (T_i − T_e)"
+          reference="Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit). Zie Verificatie voor de testgevallen."
+        />
+        <SymbolList
+          symbols={[
+            ["L2D", "warmtestroom door het detail per meter diepte en per graad temperatuurverschil [W/(m·K)]"],
+            ["U_i, l_i", "U-waarde en referentielengte van de ongestoorde delen; door de gebruiker gekozen"],
+            ["T_si,min", "laagste oppervlaktetemperatuur op de binnenranden, inclusief hoekpunten"],
+          ]}
+        />
+        <ul className="list-disc space-y-1 pl-5 text-sm text-on-surface-secondary">
+          <li>
+            Methode: stationaire warmtegeleiding met eindige volumes op een rechthoekig raster dat
+            fijner wordt bij materiaalgrenzen. Elke berekening wordt herhaald met een in beide
+            richtingen verdubbeld raster; het verschil staat bij het resultaat.
+          </li>
+          <li>
+            Aannames: rechthoekige vormen, constante λ (droge waarde uit de materialendatabase, tenzij
+            zelf ingevuld), geen luchtstroming en geen vocht. Een spouw met vaste Rd is een vaste stof
+            met λ = d/Rd over de kleinste maat; dat klopt alleen voor warmtestroom dwars op de spouw.
+          </li>
+          <li>
+            Snij het detail ver genoeg van de koudebrug af: verleng de benen tot ψ niet meer
+            verandert. De snedevlakken zijn adiabatisch.
+          </li>
+          <li>
+            fRsi hoort bij de ingevulde Rsi. Voor ψ en voor een schimmeltoets gelden meestal
+            verschillende waarden; reken ze apart.
+          </li>
+          <li>
+            Niet mogelijk: puntvormige koudebruggen (3D), grond, meer dan twee temperaturen, schuine of
+            ronde vormen.
+          </li>
+        </ul>
+      </Card>
     </div>
   );
 }

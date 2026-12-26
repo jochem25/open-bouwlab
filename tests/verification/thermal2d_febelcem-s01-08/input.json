@@ -1,0 +1,144 @@
+{
+ "t_binnen": 20.0,
+ "t_buiten": -10.0,
+ "rechthoeken": [
+  {
+   "naam": "isolatie 260 (platen, 0,032)",
+   "x": 145,
+   "y": 0,
+   "b": 260,
+   "h": 1500,
+   "lambda": 0.032
+  },
+  {
+   "naam": "dragend metselwerk betonblokken 135 (1,1)",
+   "x": 10,
+   "y": 0,
+   "b": 135,
+   "h": 1473,
+   "lambda": 1.1
+  },
+  {
+   "naam": "gipsbepleistering 10",
+   "x": 0,
+   "y": 0,
+   "b": 10,
+   "h": 1500,
+   "lambda": 0.52
+  },
+  {
+   "naam": "PU-schuim 10 (montage)",
+   "x": 10,
+   "y": 1473,
+   "b": 135,
+   "h": 10,
+   "lambda": 0.035
+  },
+  {
+   "naam": "houten kader 17",
+   "x": 10,
+   "y": 1483,
+   "b": 360,
+   "h": 17,
+   "lambda": 0.13
+  },
+  {
+   "naam": "raam als paneel Uw 0,8 (100 diep)",
+   "x": 324,
+   "y": 1500,
+   "b": 100,
+   "h": 1000,
+   "lambda": 0.092593
+  }
+ ],
+ "randen": [
+  {
+   "naam": "binnen wand ver",
+   "soort": "binnen",
+   "x1": 0,
+   "y1": 0,
+   "x2": 0,
+   "y2": 300,
+   "rs": 0.13
+  },
+  {
+   "naam": "binnen wand nabij",
+   "soort": "binnen",
+   "x1": 0,
+   "y1": 300,
+   "x2": 0,
+   "y2": 1500,
+   "rs": 0.13
+  },
+  {
+   "naam": "binnen dagkant",
+   "soort": "binnen",
+   "x1": 0,
+   "y1": 1500,
+   "x2": 324,
+   "y2": 1500,
+   "rs": 0.13
+  },
+  {
+   "naam": "binnen raam",
+   "soort": "binnen",
+   "x1": 324,
+   "y1": 1500,
+   "x2": 324,
+   "y2": 2500,
+   "rs": 0.13
+  },
+  {
+   "naam": "buiten wand (spouwzijde isolatie)",
+   "soort": "buiten",
+   "x1": 405,
+   "y1": 0,
+   "x2": 405,
+   "y2": 1500,
+   "rs": 0.04
+  },
+  {
+   "naam": "buiten raam kop",
+   "soort": "buiten",
+   "x1": 405,
+   "y1": 1500,
+   "x2": 424,
+   "y2": 1500,
+   "rs": 0.04
+  },
+  {
+   "naam": "buiten raam",
+   "soort": "buiten",
+   "x1": 424,
+   "y1": 1500,
+   "x2": 424,
+   "y2": 2500,
+   "rs": 0.04
+  }
+ ],
+ "delen_1d": [
+  {
+   "naam": "gevel (vanaf dagkant)",
+   "u": 0.11853,
+   "lengte": 1500
+  },
+  {
+   "naam": "beglazing en profiel (Uw 0,8)",
+   "u": 0.8,
+   "lengte": 1000
+  }
+ ],
+ "meetpunten": [
+  {
+   "naam": "wand_ver_binnen",
+   "x": 1,
+   "y": 100
+  },
+  {
+   "naam": "hoek_dagkant_raam",
+   "x": 323,
+   "y": 1499
+  }
+ ],
+ "controle_verdubbeling": true
+}

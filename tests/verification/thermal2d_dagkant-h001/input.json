@@ -1,0 +1,264 @@
+{
+  "t_binnen": 20,
+  "t_buiten": 0,
+  "rechthoeken": [
+    {
+      "naam": "metselwerk 100",
+      "x": 0,
+      "y": 0,
+      "b": 100,
+      "h": 2000,
+      "lambda": 1.27
+    },
+    {
+      "naam": "spouw 53 (Rd 0,18)",
+      "x": 100,
+      "y": 0,
+      "b": 53,
+      "h": 2010,
+      "lambda": 0.2944
+    },
+    {
+      "naam": "minerale wol 147",
+      "x": 153,
+      "y": 0,
+      "b": 147,
+      "h": 1972,
+      "lambda": 0.034
+    },
+    {
+      "naam": "beton 250",
+      "x": 300,
+      "y": 0,
+      "b": 250,
+      "h": 2008,
+      "lambda": 2.018
+    },
+    {
+      "naam": "stucwerk 24",
+      "x": 300,
+      "y": 2008,
+      "b": 250,
+      "h": 24,
+      "lambda": 0.51
+    },
+    {
+      "naam": "hout sluitstrook 38",
+      "x": 153,
+      "y": 1972,
+      "b": 134,
+      "h": 38,
+      "lambda": 0.13
+    },
+    {
+      "naam": "hout sluitstrook 22",
+      "x": 95,
+      "y": 2010,
+      "b": 192,
+      "h": 22,
+      "lambda": 0.13
+    },
+    {
+      "naam": "compriband/PUR 13",
+      "x": 287,
+      "y": 1972,
+      "b": 13,
+      "h": 60,
+      "lambda": 0.035
+    },
+    {
+      "naam": "kitvoeg 10",
+      "x": 75,
+      "y": 2000,
+      "b": 25,
+      "h": 10,
+      "lambda": 0.035
+    },
+    {
+      "naam": "kozijn flens (Uf 1,6)",
+      "x": 75,
+      "y": 2010,
+      "b": 20,
+      "h": 22,
+      "lambda": 0.1692
+    },
+    {
+      "naam": "kozijn (Uf 1,6)",
+      "x": 75,
+      "y": 2032,
+      "b": 77,
+      "h": 65,
+      "lambda": 0.1692
+    },
+    {
+      "naam": "MDF dagkant 12",
+      "x": 152,
+      "y": 2032,
+      "b": 173,
+      "h": 12,
+      "lambda": 0.14
+    },
+    {
+      "naam": "glas (Ug 0,7)",
+      "x": 85,
+      "y": 2097,
+      "b": 40,
+      "h": 190,
+      "lambda": 0.03178
+    }
+  ],
+  "randen": [
+    {
+      "naam": "buiten metselwerk",
+      "soort": "buiten",
+      "x1": 0,
+      "y1": 0,
+      "x2": 0,
+      "y2": 2000,
+      "rs": 0.04
+    },
+    {
+      "naam": "buiten negge",
+      "soort": "buiten",
+      "x1": 0,
+      "y1": 2000,
+      "x2": 75,
+      "y2": 2000,
+      "rs": 0.04
+    },
+    {
+      "naam": "buiten kozijn",
+      "soort": "buiten",
+      "x1": 75,
+      "y1": 2000,
+      "x2": 75,
+      "y2": 2097,
+      "rs": 0.04
+    },
+    {
+      "naam": "buiten kozijn kop",
+      "soort": "buiten",
+      "x1": 75,
+      "y1": 2097,
+      "x2": 85,
+      "y2": 2097,
+      "rs": 0.04
+    },
+    {
+      "naam": "buiten glas",
+      "soort": "buiten",
+      "x1": 85,
+      "y1": 2097,
+      "x2": 85,
+      "y2": 2287,
+      "rs": 0.04
+    },
+    {
+      "naam": "binnen wand ver",
+      "soort": "binnen",
+      "x1": 550,
+      "y1": 0,
+      "x2": 550,
+      "y2": 500,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen wand nabij",
+      "soort": "binnen",
+      "x1": 550,
+      "y1": 500,
+      "x2": 550,
+      "y2": 2032,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen dagkant stuc",
+      "soort": "binnen",
+      "x1": 325,
+      "y1": 2032,
+      "x2": 550,
+      "y2": 2032,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen dagkant MDF kop",
+      "soort": "binnen",
+      "x1": 325,
+      "y1": 2032,
+      "x2": 325,
+      "y2": 2044,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen dagkant MDF",
+      "soort": "binnen",
+      "x1": 152,
+      "y1": 2044,
+      "x2": 325,
+      "y2": 2044,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen kozijn",
+      "soort": "binnen",
+      "x1": 152,
+      "y1": 2044,
+      "x2": 152,
+      "y2": 2097,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen kozijn kop",
+      "soort": "binnen",
+      "x1": 125,
+      "y1": 2097,
+      "x2": 152,
+      "y2": 2097,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen glas",
+      "soort": "binnen",
+      "x1": 125,
+      "y1": 2097,
+      "x2": 125,
+      "y2": 2287,
+      "rs": 0.13
+    }
+  ],
+  "delen_1d": [
+    {
+      "naam": "gevel (buitenmaat tot negge)",
+      "u": 0.20508,
+      "lengte": 2000
+    },
+    {
+      "naam": "kozijn (dagmaat tot kop)",
+      "u": 1.6,
+      "lengte": 97
+    },
+    {
+      "naam": "glas",
+      "u": 0.7,
+      "lengte": 190
+    }
+  ],
+  "meetpunten": [
+    {
+      "naam": "wand_ver_binnen",
+      "x": 549,
+      "y": 100
+    },
+    {
+      "naam": "hoek_stuc_dagkant",
+      "x": 549,
+      "y": 2031
+    },
+    {
+      "naam": "kozijn_mdf",
+      "x": 153,
+      "y": 2043
+    }
+  ],
+  "controle_verdubbeling": true
+}
