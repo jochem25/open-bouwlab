@@ -4,6 +4,11 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Uitrol 26-12-2026 (O-2026-12-23-14, open-bouwlab-2d)
+
+- feat/thermal2d (PR #1) naar main (be20001): 2D-detail stationaire warmte, zie "Nieuw" hieronder. Raakt isso51-core en isso53-core niet; `RESULT_REVISION` ongewijzigd, bestaande uitkomsten blijven geldig
+- Live: 0.2.0-build.37 (07:33 UTC). Nacontrole op hetzelfde image: Voorbeeld: dagkant psi 0,064 en fRsi 0,698, Help > Verificatie 4 van 4 geslaagd; 2786 (ISSO 53) 16.061 W en de vier ISSO 51-referenties ongewijzigd. Verslag: %KBA_SHARED%/uitvoer/open-bouwlab/OBL-deploy-26-12/LEVERING.md
+
 ### Ventilatie en omtrek uit het IFC (O-2026-12-24-06, live 25-12-2026 20:03 UTC, 0.2.0-build.36)
 
 - IFC-import neemt de toevoer per ruimte (dm³/s) uit het model over in het vertrek; ISSO 51 en ISSO 53 rekenen ermee. Alleen toevoer telt: een ruimte met afvoer en zonder toevoer krijgt 0. Staat de toevoer overal op 0, dan geldt het veld als niet ingevuld

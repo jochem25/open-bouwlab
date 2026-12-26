@@ -12,7 +12,7 @@
 - [ ] 2D-detail: weergave-instellingen meenemen zodra er een export of rapport van het detail is; sneltoetsen voor Passend en Naar koudste punt; rooktest draaien zodra playwright-core beschikbaar is
 - [ ] Review 25-12 scherm: uVanSnede precies op een naad valt door naar de onderliggende rechthoek; binnen en buiten op een recht omtrekstuk is niet in te voeren (markeerRand vervangt het hele stuk)
 - [ ] Vergelijking met THERM (niet geinstalleerd)
-- [ ] Review-dual, push, merge en deploy na go
+- [x] Review-dual, push, merge en deploy na go (26-12: merge be20001, live 0.2.0-build.37; verslag `%KBA_SHARED%/uitvoer/open-bouwlab/OBL-deploy-26-12/LEVERING.md`)
 - [ ] Desktopapp: WASM in de Tauri-webview niet getest
 - [ ] Detail opslaan bij het project of als bestand (nu alleen localStorage, een detail tegelijk)
 - [ ] Spouw met vaste Rd is een isotrope stof; klopt niet waar warmte langs de spouw loopt
