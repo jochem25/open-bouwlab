@@ -272,7 +272,7 @@ function infiltrationItems(
   isso53: { building: Isso53BuildingState; rooms: Record<string, Isso53RoomState> },
 ): ChecklistItem[] {
   const items: ChecklistItem[] = [];
-  const link = "/project";
+  const link = "/warmteverlies/instellingen";
   const height = isso53.building.buildingHeight;
   const fromModel = imported.building_height_m;
   if (height === null) {

@@ -117,7 +117,9 @@ describe("checklist infiltratie", () => {
     expect(hoogte.tekst).toContain("9 m");
   });
   it("meldt een ontbrekende hoogte", () => {
-    expect(items(origin(), null)[0]).toMatchObject({ id: "infiltratie-hoogte", severity: "ontbreekt" });
+    expect(items(origin(), null)[0]).toMatchObject({
+      id: "infiltratie-hoogte", severity: "ontbreekt", link: "/warmteverlies/instellingen",
+    });
   });
   it("zwijgt over een z die de gebruiker heeft aangepast, en buiten ISSO 53", () => {
     expect(items(origin(5), 5, 1).map((i) => i.id)).toEqual(["infiltratie-hoogte"]);
