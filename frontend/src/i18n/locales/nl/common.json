@@ -287,6 +287,7 @@
       "constructionYear": "Bouwjaar",
       "buildingHeight": "Gebouwhoogte (bovenste vloer boven maaiveld)",
       "buildingHeightMissing": "Niet ingevuld: de infiltratie rekent met h ≤ 3 m. Bij een hoger gebouw is dat te laag.",
+      "buildingHeightInvalid": "Vul de hoogte in meters in, tussen 0 en 300.",
       "buildingHeightHint": "Vloer van de hoogst gelegen verdieping met een verblijfsgebied (ISSO 53 tabel 4.5).",
       "thetaMe": "Jaargem. buitentemp. θ_me",
       "thetaMeHint": "ISSO 53-standaard is 9 °C",

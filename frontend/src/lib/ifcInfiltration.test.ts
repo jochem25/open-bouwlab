@@ -4,7 +4,7 @@ import type { Project } from "../types";
 import type { IfcImportOrigin } from "../types/ifcImport";
 import { DEFAULT_ISSO53_BUILDING, DEFAULT_ISSO53_ROOM } from "../types/projectV2";
 import { buildIfcImportChecklist } from "./ifcImportChecklist";
-import { nextBuildingHeight, reductionZ, reductionZByRoom } from "./ifcInfiltration";
+import { nextBuildingHeight, reductionZ, reductionZByRoom, withImportedInfiltration } from "./ifcInfiltration";
 import type { ThermalImportFile } from "./thermalImport";
 
 type Compass = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
@@ -66,10 +66,23 @@ describe("nextBuildingHeight", () => {
     ["ongewijzigde vorige importwaarde volgt het model", 4.8, 4.8, 5.1, 5.1],
     ["eigen waarde blijft staan", 9, 4.8, 5.1, 9],
     ["model zegt niets: niets wijzigen", 9, 4.8, undefined, 9],
+    ["model zonder hoogte wist de waarde uit het vorige model", 5.1, 5.1, undefined, null],
     ["nul is een waarde", 0, undefined, 5.1, 0],
     ["model 0 (alleen begane grond)", null, undefined, 0, 0],
   ])("%s", (_naam, current, previous, imported, expected) => {
     expect(nextBuildingHeight(current, previous, imported)).toBe(expected);
+  });
+});
+
+describe("withImportedInfiltration (normwissel 51 naar 53)", () => {
+  const rooms = { gang: { ...DEFAULT_ISSO53_ROOM, personen: 2 }, nieuw: DEFAULT_ISSO53_ROOM };
+  it("neemt hoogte en z uit de import mee", () => {
+    const r = withImportedInfiltration(DEFAULT_ISSO53_BUILDING, rooms, { building_height_m: 6.5, z: { gang: 0.5, weg: 0.7 } });
+    expect(r.building.buildingHeight).toBe(6.5);
+    expect(r.rooms).toEqual({ gang: { ...rooms.gang, infiltrationReductionZ: 0.5 }, nieuw: DEFAULT_ISSO53_ROOM });
+  });
+  it("laat alles staan zonder import", () => {
+    expect(withImportedInfiltration(DEFAULT_ISSO53_BUILDING, rooms, undefined)).toEqual({ building: DEFAULT_ISSO53_BUILDING, rooms });
   });
 });
 

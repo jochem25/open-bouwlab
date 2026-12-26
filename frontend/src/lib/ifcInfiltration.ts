@@ -2,6 +2,7 @@
  * Infiltratie-invoer voor ISSO 53 uit het IFC: de gebouwhoogte (tabel 4.5) en
  * de reductiefactor z per ruimte (tabel 4.4).
  */
+import type { Isso53BuildingState, Isso53RoomState } from "../types/projectV2";
 import type { ThermalConstruction, ThermalImportFile } from "./thermalImport";
 
 type Compass = NonNullable<ThermalConstruction["compass"]>;
@@ -56,13 +57,31 @@ export function reductionZByRoom(file: ThermalImportFile): Record<string, number
 
 /**
  * Gebouwhoogte na een import. Een leeg veld en een ongewijzigde waarde uit de
- * vorige import volgen het model; een eigen waarde blijft staan.
+ * vorige import volgen het model; een eigen waarde blijft staan. Kent het nieuwe
+ * model geen hoogte, dan wordt het veld weer leeg: de oude hoorde bij een ander model.
  */
 export function nextBuildingHeight(
   current: number | null,
   previousImport: number | undefined,
   imported: number | undefined,
 ): number | null {
-  if (imported === undefined) return current;
-  return current === null || current === previousImport ? imported : current;
+  return current === null || current === previousImport ? (imported ?? null) : current;
+}
+
+/** Hoogte en z uit een eerdere import op verse ISSO 53-gegevens (normwissel 51 naar 53). */
+export function withImportedInfiltration(
+  building: Isso53BuildingState,
+  rooms: Record<string, Isso53RoomState>,
+  imported: IfcInfiltrationSummary | undefined,
+): { building: Isso53BuildingState; rooms: Record<string, Isso53RoomState> } {
+  if (!imported) return { building, rooms };
+  return {
+    building: { ...building, buildingHeight: imported.building_height_m ?? building.buildingHeight },
+    rooms: Object.fromEntries(
+      Object.entries(rooms).map(([id, room]) => {
+        const z = imported.z[id];
+        return [id, z === undefined ? room : { ...room, infiltrationReductionZ: z }];
+      }),
+    ),
+  };
 }

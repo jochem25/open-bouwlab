@@ -21,6 +21,7 @@ import {
   DEFAULT_ISSO53_BUILDING,
   DEFAULT_ISSO53_ROOM,
 } from "../../types/projectV2";
+import { withImportedInfiltration } from "../../lib/ifcInfiltration";
 import type { ActiveNorm } from "../../types/projectV2";
 import type { ProjectResult } from "../../types";
 import "./NormChoiceModal.css";
@@ -118,8 +119,11 @@ export default function NormSwitchModal({ open, onClose }: NormSwitchModalProps)
       let lossyHeatingCount = 0;
       if (state.norm === "isso51") {
         // 51 → 53
-        const newIsso53Rooms = deriveIsso53RoomsFromIsso51(state.project);
-        const newIsso53Building = deriveIsso53BuildingFromIsso51(state.project);
+        const { building: newIsso53Building, rooms: newIsso53Rooms } = withImportedInfiltration(
+          deriveIsso53BuildingFromIsso51(state.project),
+          deriveIsso53RoomsFromIsso51(state.project),
+          state.ifcImport?.infiltration,
+        );
         // Map verwarmingssystemen voor building-default + alle rooms naar de
         // ISSO 53-set. Tel lossy keys (geen 1-op-1 norm-equivalent) voor
         // de toast-waarschuwing.

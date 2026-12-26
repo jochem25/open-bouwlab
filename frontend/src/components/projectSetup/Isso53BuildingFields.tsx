@@ -240,6 +240,12 @@ export function Isso53BuildingFields() {
             min="0"
             unit="m"
             value={isso53Building.buildingHeight ?? ""}
+            error={
+              isso53Building.buildingHeight !== null &&
+              (isso53Building.buildingHeight < 0 || isso53Building.buildingHeight > 300)
+                ? t("isso53.building.buildingHeightInvalid")
+                : undefined
+            }
             onChange={(e) =>
               updateIsso53Building({
                 buildingHeight:

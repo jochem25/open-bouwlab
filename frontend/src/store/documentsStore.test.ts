@@ -126,6 +126,22 @@ describe("tab-wissel — norm, sidecars en serverbinding zijn per tab", () => {
 // ---------------------------------------------------------------------------
 
 describe("legacy snapshot zonder sidecar-/serverbinding-velden", () => {
+  it("vult een veld aan dat de ISSO 53-gegevens in het snapshot nog niet kenden", () => {
+    const tabA = useDocumentsStore.getState().newTab();
+    useDocumentsStore.getState().newTab();
+    const snaps = useDocumentsStore.getState().snapshots;
+    const full = snaps[tabA]!;
+    const { buildingHeight: _weg, ...old } = { ...DEFAULT_ISSO53_BUILDING, thermalMass: "zwaar" as const };
+    useDocumentsStore.setState({
+      snapshots: {
+        ...snaps,
+        [tabA]: { ...full, project: { ...full.project, isso53Building: old as typeof DEFAULT_ISSO53_BUILDING } },
+      },
+    });
+    useDocumentsStore.getState().switchTab(tabA);
+    expect(useProjectStore.getState().isso53Building).toMatchObject({ buildingHeight: null, thermalMass: "zwaar" });
+  });
+
   it("laadt met defaults + norm-detectie (geen crash, geen stale binding)", () => {
     const tabA = useDocumentsStore.getState().newTab();
     const tabB = useDocumentsStore.getState().newTab();
