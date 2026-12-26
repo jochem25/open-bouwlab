@@ -1,4 +1,5 @@
 import { memo, useCallback, useState, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -73,6 +74,8 @@ export const ConstructionCells = memo(function ConstructionCells({
 }: ConstructionCellsProps) {
   const [layerEditorOpen, setLayerEditorOpen] = useState(false);
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const norm = useProjectStore((s) => s.norm);
 
   const projectConstructions = useModellerStore(
     (s) => s.projectConstructions,
@@ -334,6 +337,19 @@ export const ConstructionCells = memo(function ConstructionCells({
           onChange={(v) => onUpdate({ vertical_position: v as VerticalPosition })}
           options={VERTICAL_POSITION_LABELS}
         />
+        {norm === "isso53" && (
+          <label
+            className="flex items-center gap-1 pl-1 text-[10px] text-on-surface-muted"
+            title={t("isso53.construction.heatedTitle")}
+          >
+            <input
+              type="checkbox"
+              checked={construction.has_embedded_heating ?? false}
+              onChange={(e) => onUpdate({ has_embedded_heating: e.target.checked })}
+            />
+            {t("isso53.construction.heated")}
+          </label>
+        )}
       </td>
       <td className="px-1 py-1 text-center">
         <button

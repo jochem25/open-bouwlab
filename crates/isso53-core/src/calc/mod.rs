@@ -7,5 +7,6 @@ pub mod rc_high;
 pub mod room_load;
 pub mod shell;
 pub mod source_capacity;
+pub mod system_losses;
 pub mod transmission;
 pub mod ventilation;

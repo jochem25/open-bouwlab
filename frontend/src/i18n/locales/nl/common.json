@@ -274,6 +274,10 @@
     "subtitle": "Gebouw- en installatie-instellingen"
   },
   "isso53": {
+    "construction": {
+      "heated": "verwarmd",
+      "heatedTitle": "Vloer-, wand- of plafondverwarming in dit vlak. Het vlak telt dan niet als warmteverlies van het vertrek (factor 0); het verlies naar buiten, grond of onverwarmde ruimte telt als systeemverlies mee in het aansluitvermogen (ISSO 53 par. 5.1.2)."
+    },
     "building": {
       "sectionTitle": "ISSO 53 — Gebouwkenmerken",
       "shape": "Gebouwvorm",

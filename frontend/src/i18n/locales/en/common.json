@@ -274,6 +274,10 @@
     "subtitle": "Building and installation settings"
   },
   "isso53": {
+    "construction": {
+      "heated": "heated",
+      "heatedTitle": "Underfloor, wall or ceiling heating in this surface. The surface then has no heat loss from the room (factor 0); the loss to outside, ground or unheated space counts as a system loss in the connection capacity (ISSO 53 section 5.1.2)."
+    },
     "building": {
       "sectionTitle": "ISSO 53 — Building characteristics",
       "shape": "Building shape",

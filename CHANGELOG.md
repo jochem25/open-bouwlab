@@ -4,6 +4,13 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### ISSO 53: verwarmde vlakken met bronverlies (O-2026-12-25-05 stap C, nog niet live)
+
+- Nieuw aankruisveld **verwarmd** per vlak in de vertrekkentabel (alleen ISSO 53), voor vloer-, wand- of plafondverwarming
+- Een verwarmd vlak heeft factor 0 naar buiten, onverwarmde ruimte en buurpand (par. 4.2, 4.4, 4.5). Naar grond en verwarmde ruimte was dat al zo
+- Het bronverlies telt mee in het aansluitvermogen (formule 5.6): 20 % van het vertrekvermogen bij Rc ≥ 3 m²K/W, anders 50 %. In de schilmethode 15 % of 40 % voor vloeren (par. 3.8). Het vertrekvermogen zelf bevat dit niet (formule 4.1)
+- Projecten zonder verwarmd vlak houden dezelfde uitkomst. `RESULT_REVISION` 6 -> 7
+
 ### ISSO 53: gebouwhoogte en z per ruimte (O-2026-12-25-05, live 26-12-2026 08:13 UTC, 0.2.0-build.38)
 
 - Nieuw veld **Gebouwhoogte** bij de gebouwgegevens: de bovenste verdiepingsvloer boven het maaiveld, die de infiltratie bepaalt (tabel 4.5). Tot nu toe rekende elk ISSO 53-project met h ≤ 3 m. Is het veld leeg, dan blijft dat zo en staat er een waarschuwing bij het veld, bij de resultaten en in het rapport; de berekening gaat door

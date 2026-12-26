@@ -791,7 +791,9 @@ function buildRoomInputBlocks(
         : el.material_type ?? "—";
       return [
         el.description || "—",
-        typeLabel,
+        el.has_embedded_heating
+          ? `${typeLabel} (${i18next.t("isso53.construction.heated", { defaultValue: "verwarmd" })})`
+          : typeLabel,
         `${fmt2(el.area)} m²`,
         `${fmt2(el.u_value)} W/m²K`,
         boundaryLabel,

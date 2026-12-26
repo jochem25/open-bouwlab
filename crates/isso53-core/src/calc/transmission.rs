@@ -21,7 +21,8 @@ fn own_stratification(element: &ConstructionElement, system: HeatingSystem, room
 }
 
 /// ((θ_i + Δθ) − θ_x) / (θ_i − θ_e), met Δθ uit [`own_stratification`] en θ_x de
-/// temperatuur aan de andere zijde. 0 als θ_i gelijk is aan θ_e.
+/// temperatuur aan de andere zijde. 0 als θ_i gelijk is aan θ_e, en 0 voor een vlak
+/// met vloer-, wand- of plafondverwarming (par. 4.2 t/m 4.5).
 fn factor_to_temperature(
     element: &ConstructionElement,
     theta_i: f64,
@@ -31,7 +32,7 @@ fn factor_to_temperature(
     room_height: f64,
 ) -> f64 {
     let delta_t = theta_i - theta_e;
-    if delta_t.abs() < 0.001 {
+    if element.has_embedded_heating || delta_t.abs() < 0.001 {
         return 0.0;
     }
     (theta_i + own_stratification(element, system, room_height) - theta_x) / delta_t
@@ -123,7 +124,7 @@ pub fn calculate_h_t_exterior(
                 0.0
             });
 
-        let f_k = if delta_t.abs() > 0.001 {
+        let f_k = if delta_t.abs() > 0.001 || element.has_embedded_heating {
             factor_to_temperature(element, theta_i, theta_e, theta_e, heating_system, room_height)
         } else {
             1.0
@@ -139,7 +140,8 @@ pub fn calculate_h_t_exterior(
 /// anders een opgegeven factor, anders formule 4.14 t/m 4.16 met de bekende
 /// temperatuur van de ruimte. `None` als geen van drieën is ingevuld.
 ///
-/// De eerste twee zijn forfaitair en krijgen geen Δθ.
+/// De eerste twee zijn forfaitair en krijgen geen Δθ. Een verwarmd vlak heeft altijd
+/// f_k = 0.
 pub(crate) fn unheated_factor(
     element: &ConstructionElement,
     theta_i: f64,
@@ -147,6 +149,9 @@ pub(crate) fn unheated_factor(
     heating_system: HeatingSystem,
     room_height: f64,
 ) -> Option<f64> {
+    if element.has_embedded_heating {
+        return Some(0.0);
+    }
     element.unheated_space.map(f_k).or(element.temperature_factor).or_else(|| {
         element.adjacent_temperature.map(|theta_a| {
             factor_to_temperature(element, theta_i, theta_a, theta_e, heating_system, room_height)
