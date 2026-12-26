@@ -73,7 +73,8 @@
 - [x] ISSO 53: gebouwhoogte (tabel 4.5) als invoerveld en uit het IFC, z per ruimte (tabel 4.4) uit de gevelrichtingen bij import (G-8 stap A en B); live 26-12, 0.2.0-build.38
 - [ ] ISSO 53 zonder bouwjaar: de berekening wordt geweigerd ("construction year 0 is out of reasonable range"). De mapper stuurt 0 als het veld leeg is; bestond al voor build.38. Bouwjaar verplicht tonen, of in de kern optioneel maken
 - [ ] Normwissel 51 naar 53 na een IFC-import: gebruiksfunctie, ruimtetype en personen uit het model gaan nog verloren (hoogte en z gaan wel mee)
-- [ ] ISSO 53: verwarmde vlakken met bronverliezen 3.29/3.30 (G-8 stap C); niet live zonder apart besluit
+- [ ] ISSO 53: verwarmde vlakken met bronverliezen (G-8 stap C): gebouwd op feat/isso53-verwarmde-vlakken; mergen en live pas na besluit Jochem
+- [ ] ISSO 53: voorverwarmer Φ_vv (5.7, 5.8) en leidingverlies Φ_leid (bijlage D) in het aansluitvermogen; nu altijd 0
 - [ ] z bij import: een gebouw dat precies op 22,5 graden tussen twee windrichtingen staat kan per wand in een andere sector vallen; dan is de voorgestelde z niet betrouwbaar. Een afgeschuinde of ronde hoek telt als drie gevels (z = 0,7, "overige")
 - [ ] ISSO 53: reductiefactor z (tabel 4.4) per ruimte uit de gevelrichtingen; staat nu standaard op 1 en het label noemt tabel 5.1. Zelfde notitie, stap B
 - [ ] Grafiek met verlies per constructie (scherm en rapport) rekent zonder Δθ: een plafond tussen even warme ruimten ontbreekt, een plat dak staat te laag. De rapportgrafiek kent ook de ISSO 53-factor van de onverwarmde ruimte niet

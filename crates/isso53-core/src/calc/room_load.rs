@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::model::{Building, DesignConditions, HeatingUpConfig, Room, VentilationConfig};
 use crate::result::RoomResult;
 use crate::tables::temperature::resolve_theta_i;
-use crate::calc::{transmission, infiltration, ventilation, heating_up};
+use crate::calc::{transmission, infiltration, ventilation, heating_up, system_losses};
 
 /// Calculate the complete heat loss result for a single room.
 /// ISSO 53 formule 4.1, 4.2.
@@ -69,6 +69,10 @@ pub fn calculate_room(
     // Total heat loss: Φ_HL,i = Φ_T + Φ_V,i + Φ_hu − Φ_gain (formule 4.1)
     let total_heat_loss = transmission_result.phi_t + phi_air + phi_hu - phi_gain;
 
+    // Φ_verlies (par. 5.1.2): levert de opwekker extra, hoort niet in Φ_HL,i.
+    let phi_system = total_heat_loss.max(0.0)
+        * system_losses::source_loss_fraction(room, all_rooms, system_losses::FLOOR_ROOM_METHOD);
+
     Ok(RoomResult {
         room_id: room.id.clone(),
         room_name: room.name.clone(),
@@ -77,7 +81,7 @@ pub fn calculate_room(
         phi_v: ventilation_result.phi_vent,
         phi_i,
         phi_hu,
-        phi_system: 0.0, // systeemverliezen (leiding/ketel) buiten room-scope
+        phi_system,
         phi_gain,
         total_heat_loss,
         h_t_exterior: transmission_result.h_t_exterior,

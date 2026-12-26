@@ -9,10 +9,11 @@ use crate::calc::transmission::{
     calculate_h_t_adjacent_buildings, calculate_h_t_exterior, unheated_factor,
 };
 use crate::calc::ground::calculate_h_t_ground;
+use crate::calc::system_losses::{source_loss_fraction, FLOOR_SHELL_METHOD};
 use crate::formulas::RHO_CP_AIR;
 
 /// Calculate building heat loss via the shell method.
-/// ISSO 53 formule 3.1: Φ_HL,build = Φ_T,build + Φ_V,build + Φ_I,build + Φ_hu,build - Φ_gain,build
+/// ISSO 53 formule 3.1: Φ_HL,build = Φ_T,build + Φ_V,build + Φ_I,build + Φ_hu,build + Φ_add - Φ_gain,build
 pub fn calculate_shell(project: &Project) -> Result<f64> {
     // Determine building design temperature θ_i,gebouw (§3.1)
     // 22°C if any room has Gezondheidszorg function, otherwise 20°C
@@ -32,8 +33,10 @@ pub fn calculate_shell(project: &Project) -> Result<f64> {
     let mut h_t_ground = 0.0;
     let mut h_i_total = 0.0;  // For ventilation calculation
     let mut h_v_total = 0.0;  // For ventilation calculation
+    let mut phi_add_build = 0.0;  // Bronverlies van verwarmde vlakken (par. 3.8)
 
     for room in &project.rooms {
+        let h_t_before = h_t_exterior + h_t_unheated + h_t_adjacent_buildings + h_t_ground;
         // Group elements by boundary type
         let exterior_elements: Vec<_> = room.constructions.iter()
             .filter(|e| e.boundary_type == BoundaryType::Exterior)
@@ -70,12 +73,25 @@ pub fn calculate_shell(project: &Project) -> Result<f64> {
         // de volledige `calc/ventilation.rs`-pad toegepast (Hoofdstuk 4).
         let room_volume = room.floor_area * room.height;
         let estimated_q_v = room_volume * 0.5 / 3600.0; // 0.5 air changes per hour as m³/s
-        h_v_total += estimated_q_v * RHO_CP_AIR; // H_v without f_v
+        let h_v = estimated_q_v * RHO_CP_AIR; // H_v without f_v
+        h_v_total += h_v;
 
         // Rough infiltration estimate (simplified for shell method)
         // ASSUMPTION: 0.01 l/(s·m²) default infiltration rate
         let estimated_q_i = room.floor_area * 0.00001; // Very rough m³/s per m²
-        h_i_total += estimated_q_i * RHO_CP_AIR;
+        let h_i = estimated_q_i * RHO_CP_AIR;
+        h_i_total += h_i;
+
+        // Φ_verlies is een aandeel van het verlies van dit vertrek (formule 3.30).
+        let h_t_room =
+            h_t_exterior + h_t_unheated + h_t_adjacent_buildings + h_t_ground - h_t_before;
+        let h_air = if project.ventilation.system_type.has_natural_supply() {
+            h_i.max(h_v)
+        } else {
+            h_i + h_v
+        };
+        phi_add_build += source_loss_fraction(room, &project.rooms, FLOOR_SHELL_METHOD)
+            * ((h_t_room + h_air) * (theta_i_building - theta_e)).max(0.0);
     }
 
     // Calculate Φ_T,build
@@ -97,7 +113,7 @@ pub fn calculate_shell(project: &Project) -> Result<f64> {
 
     // Total building heat loss (formule 3.1)
     // Note: Φ_I is included in phi_v_build via formule 3.18/3.19
-    let phi_hl_build = phi_t_build + phi_v_build + phi_hu_build - phi_gain_build;
+    let phi_hl_build = phi_t_build + phi_v_build + phi_hu_build + phi_add_build - phi_gain_build;
 
     Ok(phi_hl_build)
 }

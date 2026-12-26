@@ -1,6 +1,6 @@
 # Ontwerpnotitie: wat er nog mist aan ISSO 53 voor utiliteit (G-8)
 
-2026-12-25, O-2026-12-25-05 deel 2. Status: **stap A en B gebouwd 26-12-2026** (akkoord Jochem 26-12: hoogte leeg = waarschuwen, niet blokkeren). Stap C volgt apart en gaat niet live zonder apart besluit.
+2026-12-25, O-2026-12-25-05 deel 2. Status: **stap A en B gebouwd 26-12-2026** (akkoord Jochem 26-12: hoogte leeg = waarschuwen, niet blokkeren). Stap C is gebouwd op `feat/isso53-verwarmde-vlakken` en gaat niet live zonder apart besluit.
 
 ## Conclusie
 
@@ -77,3 +77,19 @@ Doorlooptijd voor de agent, inclusief tests en review, zonder wachten op akkoord
 | Wanneer telt een richting als gevel | vanaf 10 % van het buitenwandvlak van de ruimte | stroken van enkele decimeters (dagkanten, verspringingen) zouden z anders verlagen van 1 naar 0,7, dus te weinig infiltratie |
 | Twee gevels tegenover elkaar met een strook ertussen | 0,7 ("overige"), niet 0,5 | de laagste waarde alleen als er echt niets anders is |
 | Bestaande projecten | houden hun z en krijgen een lege hoogte | geen stille verandering van invoer |
+
+## Gebouwd op 26-12-2026: keuzes in stap C
+
+| punt | keuze | waarom |
+|---|---|---|
+| Percentage voor de vloer | vertrekmethode 0,2 / 0,5 (par. 5.1.2); schilmethode 0,15 / 0,4 (par. 3.8) | de norm geeft in die twee paragrafen andere waarden; elke methode gebruikt de eigen |
+| Wand en plafond | 0,2 / 0,5 (par. 3.8) | par. 5.1.2 noemt ze zonder eigen waarde |
+| Vloerverwarming boven een ander gebouw | geen bronverlies | par. 5.1.2 geeft daar nul; de factor is ook 0, dus dit verlies staat nergens meer in |
+| Verwarmde wand of plafond naar een onverwarmde ruimte | bronverlies telt mee | par. 4.4 geeft factor 0, maar par. 3.8 en 5.1.2 noemen dit geval niet; zonder deze keuze verdwijnt het verlies |
+| Meer verwarmde vlakken van dezelfde soort | een keer het percentage, op basis van de laagste Rc | het percentage geldt voor het vertrek, niet per vlak; gelijk aan ISSO 51 |
+| Rc | 1/U min de overgangsweerstanden | gelijk aan ISSO 51; de kern kent alleen U |
+| Verwarmd vlak naar een garage buiten de schil | telt als buiten: factor 0 met bronverlies | de garage ligt op de buitentemperatuur |
+| Buurpand bij een collectieve installatie | bronverlies telt mee in 5.9, het gewone transmissieverlies niet | 5.9 telt Phi_add volledig, en 5.1.2 noemt het aangrenzend pand; de norm is hier dubbelzinnig, dit is de veilige kant |
+| Gelijktijdigheid | het bronverlies telt volledig mee, ook als de opwarmtoeslag met een factor < 1 telt | veilige kant |
+
+Niet gebouwd: voorverwarmer (5.7, 5.8) en leidingverlies (bijlage D); die blijven 0.

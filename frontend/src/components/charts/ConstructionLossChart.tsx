@@ -204,7 +204,7 @@ export function ConstructionLossChart({
           resolveUnheatedFactor,
         });
         const phiT = ce.u_value * ce.area * dT;
-        if (phiT <= 0) continue;
+        if (phiT <= 0 || ce.has_embedded_heating) continue; // verwarmd vlak: factor 0
 
         const matched = CATEGORIES.find((cat) =>
           cat.matchFn({

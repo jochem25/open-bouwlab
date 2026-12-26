@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::result::RoomResult;
 
 /// Calculate the individual connection capacity Φ_source.
-/// ISSO 53 formule 5.1: Φ_source = Σ(Φ_T,ie + Φ_T,iae + Φ_T,iaBE + Φ_T,ig) + Φ_Ven + g·Σ Φ_hu - Σ Φ_gain
+/// ISSO 53 formule 5.1: Φ_source = Σ(Φ_T,ie + Φ_T,iae + Φ_T,iaBE + Φ_T,ig) + Φ_Ven + g·Σ Φ_hu + Σ Φ_add - Σ Φ_gain
 /// where Φ_Ven = z·Σ(H_i)·Δθ + Σ(H_v)·Δθ (formule 5.2).
 ///
 /// `phi_hu_simultaneity` (`g`, ISSO 53 §4.1/§5.1) reduceert Σ Φ_hu naar het
@@ -29,6 +29,7 @@ pub fn calculate_individual(
     let mut phi_t_iabe_total = 0.0;   // Σ(Φ_T,iaBE) - adjacent building transmission
     let mut phi_t_ig_total = 0.0;     // Σ(Φ_T,ig) - ground transmission
     let mut phi_hu_total = 0.0;       // Σ Φ_hu - heating-up supplement
+    let mut phi_add_total = 0.0;      // Σ Φ_add - source losses of heated surfaces (5.6)
     let mut phi_gain_total = 0.0;     // Σ Φ_gain - internal gains
     let mut h_i_delta_theta_total = 0.0;  // z·Σ(H_i·Δθ) - infiltration with reduction
     let mut h_v_delta_theta_total = 0.0;  // Σ(H_v·Δθ) - ventilation
@@ -46,6 +47,7 @@ pub fn calculate_individual(
 
         // Heating-up and gains
         phi_hu_total += room.phi_hu;
+        phi_add_total += room.phi_system;
         phi_gain_total += room.phi_gain;
 
         // Ventilation components (formule 5.2)
@@ -62,7 +64,7 @@ pub fn calculate_individual(
 
     // Total connection capacity (formule 5.1)
     let phi_source = phi_t_ie_total + phi_t_iae_total + phi_t_iabe_total + phi_t_ig_total
-        + phi_ven + phi_hu_simultaneous - phi_gain_total;
+        + phi_ven + phi_hu_simultaneous + phi_add_total - phi_gain_total;
 
     Ok(phi_source)
 }
@@ -83,6 +85,7 @@ pub fn calculate_collective(
     // phi_t_iabe_total omitted - that's the key difference from individual
     let mut phi_t_ig_total = 0.0;     // Σ(Φ_T,ig) - ground transmission
     let mut phi_hu_total = 0.0;       // Σ Φ_hu - heating-up supplement
+    let mut phi_add_total = 0.0;      // Σ Φ_add - source losses of heated surfaces (5.6)
     let mut phi_gain_total = 0.0;     // Σ Φ_gain - internal gains
     let mut h_i_delta_theta_total = 0.0;  // z·Σ(H_i·Δθ) - infiltration with reduction
     let mut h_v_delta_theta_total = 0.0;  // Σ(H_v·Δθ) - ventilation
@@ -98,6 +101,7 @@ pub fn calculate_collective(
 
         // Heating-up and gains
         phi_hu_total += room.phi_hu;
+        phi_add_total += room.phi_system;
         phi_gain_total += room.phi_gain;
 
         // Ventilation components (formule 5.2)
@@ -113,7 +117,7 @@ pub fn calculate_collective(
 
     // Total connection capacity (formule 5.9 - no Φ_T,iaBE)
     let phi_source = phi_t_ie_total + phi_t_iae_total + phi_t_ig_total
-        + phi_ven + phi_hu_simultaneous - phi_gain_total;
+        + phi_ven + phi_hu_simultaneous + phi_add_total - phi_gain_total;
 
     Ok(phi_source)
 }

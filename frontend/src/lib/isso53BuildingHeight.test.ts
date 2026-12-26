@@ -35,3 +35,17 @@ describe("gebouwhoogte ISSO 53", () => {
     expect(report).toContain(tekst);
   });
 });
+
+it("het rapport noemt een verwarmd vlak", async () => {
+  const base = useProjectStore.getState().project as Project;
+  const vlak = { id: "c1", description: "vloer", area: 10, u_value: 0.2, boundary_type: "ground",
+    material_type: "masonry", vertical_position: "floor" } as const;
+  const room = { id: "a", name: "A", function: "living_room", floor_area: 10, height: 2.8, heating_system: "radiator_lt",
+    constructions: [{ ...vlak, has_embedded_heating: true }] } as unknown as Project["rooms"][number];
+  const result = { rooms: [new Proxy({ roomId: "a", roomName: "A" }, { get: (o, k) => Reflect.get(o, k) ?? 0 })],
+    summary: new Proxy({}, { get: () => 0 }) } as unknown as Isso53ProjectResult;
+  const report = async (p: Project) =>
+    JSON.stringify(await buildIsso53Report(p, result, DEFAULT_ISSO53_BUILDING, { a: DEFAULT_ISSO53_ROOM }));
+  expect(await report({ ...base, rooms: [room] })).toContain("(verwarmd)");
+  expect(await report({ ...base, rooms: [{ ...room, constructions: [vlak] }] })).not.toContain("(verwarmd)");
+});
