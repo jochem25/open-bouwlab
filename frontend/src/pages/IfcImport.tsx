@@ -15,6 +15,7 @@ import {
   type AnalyseProgress,
   type IfcAnalyseResponse,
 } from "../lib/ifcAnalyse";
+import { nextBuildingHeight, reductionZByRoom, type IfcInfiltrationSummary } from "../lib/ifcInfiltration";
 import { applyIfcVentilation } from "../lib/ifcVentilation";
 import type { FilteredImport } from "../lib/ifcImportFilter";
 import { importThermal, type ThermalImportResult } from "../lib/thermalImport";
@@ -58,6 +59,7 @@ export function IfcImport() {
   const replaceRoomsFromImport = useProjectStore((s) => s.replaceRoomsFromImport);
   const setIfcImport = useProjectStore((s) => s.setIfcImport);
   const updateIsso53Room = useProjectStore((s) => s.updateIsso53Room);
+  const updateIsso53Building = useProjectStore((s) => s.updateIsso53Building);
   const origin = useProjectStore((s) => s.ifcImport);
   const [projectForm, setProjectForm] = useState<IfcProjectForm>(() => ({
     ...EMPTY_PROJECT_FORM,
@@ -181,6 +183,17 @@ export function IfcImport() {
         ? applyIfcVentilation(withFunctions, loaded.response.ventilatie)
         : null;
       const project = ventilation?.project ?? withFunctions;
+      const { building_height_m, building_height_source } = loaded.response.thermal;
+      const infiltration: IfcInfiltrationSummary = {
+        ...(building_height_m != null ? { building_height_m, building_height_source } : {}),
+        z: reductionZByRoom(importFile),
+      };
+      const before = useProjectStore.getState();
+      const buildingHeight = nextBuildingHeight(
+        before.isso53Building.buildingHeight,
+        before.ifcImport?.infiltration?.building_height_m,
+        building_height_m,
+      );
       // Alleen de ruimten vervangen: projectgegevens, klimaat, instellingen en
       // serverkoppeling blijven behouden.
       replaceRoomsFromImport(project);
@@ -188,6 +201,10 @@ export function IfcImport() {
       for (const [id, fields] of Object.entries(ventilation?.isso53Rooms ?? {})) {
         updateIsso53Room(id, fields);
       }
+      for (const [id, z] of Object.entries(infiltration.z)) {
+        updateIsso53Room(id, { infiltrationReductionZ: z });
+      }
+      updateIsso53Building({ buildingHeight });
       setImportedBoundaries(applied.boundaries);
       setImportGeometry(applied.importGeometry);
       // Defaults uit het BEHOUDEN project (niet uit de mapper-defaults).
@@ -219,6 +236,7 @@ export function IfcImport() {
         destinations,
         ...(bengOrigin ? { beng: bengOrigin } : {}),
         ...(ventilation ? { ventilation: ventilation.summary } : {}),
+        infiltration,
         design_u_values: Object.fromEntries(
           importResult.construction_catalog
             .filter((e) => (e.design_u_values ?? []).length > 0)
@@ -246,6 +264,7 @@ export function IfcImport() {
       setImportGeometry,
       setIfcImport,
       updateIsso53Room,
+      updateIsso53Building,
       addToast,
       navigate,
     ],

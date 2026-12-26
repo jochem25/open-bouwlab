@@ -285,6 +285,9 @@
       "thermalMass": "Thermal mass",
       "ventilationSystem": "Ventilation system",
       "constructionYear": "Construction year",
+      "buildingHeight": "Building height (top floor above ground level)",
+      "buildingHeightMissing": "Not filled in: infiltration is calculated with h ≤ 3 m. For a taller building that is too low.",
+      "buildingHeightHint": "Floor of the highest storey with an occupied zone (ISSO 53 table 4.5).",
       "thetaMe": "Annual mean outdoor temp. θ_me",
       "thetaMeHint": "ISSO 53 default is 9 °C",
       "qv10Class": "Air permeability class q_v10;kar",
@@ -455,6 +458,8 @@
       "colTotal": "Total loss"
     },
     "report": {
+      "buildingHeightMissing": "not filled in, calculated with h ≤ 3 m",
+      "roomZ": "Infiltration reduction factor z (table 4.4)",
       "untitled": "Untitled project",
       "coverSubtitle": "ISSO 53 — Heat loss calculation for utility buildings",
       "normenLine": "ISSO 53 — Heat loss calculation for utility buildings (room height ≤ 4 m)",

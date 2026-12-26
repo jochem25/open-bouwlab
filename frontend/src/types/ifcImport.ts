@@ -1,6 +1,7 @@
 import type { DesignUValue } from "../lib/designU";
 import type { IfcAnalyseStored } from "../lib/ifcAnalyse";
 import type { IfcProjectForm } from "../lib/ifcProjectContext";
+import type { IfcInfiltrationSummary } from "../lib/ifcInfiltration";
 import type { IfcVentilationSummary } from "../lib/ifcVentilation";
 
 export type RoomFunctionSource = "model" | "naam" | "default";
@@ -98,6 +99,8 @@ export interface IfcImportOrigin {
   element_ifc_ids?: Record<string, string[]>;
   /** Ventilatie uit het model zoals die op de vertrekken is gezet. */
   ventilation?: IfcVentilationSummary;
+  /** Gebouwhoogte en z uit het model (alleen van belang voor ISSO 53). */
+  infiltration?: IfcInfiltrationSummary;
 }
 
 /** Herkomst van de BENG-geometrie uit een IFC-import. */

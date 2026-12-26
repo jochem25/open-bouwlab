@@ -231,6 +231,35 @@ export function Isso53BuildingFields() {
             {t("isso53.building.thetaMeHint")}
           </p>
         </div>
+        <div>
+          <Input
+            id="isso53_building_height"
+            label={t("isso53.building.buildingHeight")}
+            type="number"
+            step="0.1"
+            min="0"
+            unit="m"
+            value={isso53Building.buildingHeight ?? ""}
+            onChange={(e) =>
+              updateIsso53Building({
+                buildingHeight:
+                  e.target.value === "" ? null : Number(e.target.value),
+              })
+            }
+          />
+          {isso53Building.buildingHeight === null ? (
+            <p
+              role="status"
+              className="mt-1 text-xs font-medium text-[var(--theme-warning-text)]"
+            >
+              {t("isso53.building.buildingHeightMissing")}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-on-surface-muted">
+              {t("isso53.building.buildingHeightHint")}
+            </p>
+          )}
+        </div>
         <Select
           id="isso53_qv10_class"
           label={t("isso53.building.qv10Class")}

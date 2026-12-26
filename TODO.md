@@ -70,7 +70,9 @@
 - [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
 - [x] ISSO 53-kern: vloer boven buitenlucht met Δθ2 (4.5); onverwarmde ruimte met bekende temperatuur en aangrenzend pand met Δθ (4.15, 4.16, 4.19, 4.20) (G-33)
 - [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand hoort factor 0 te krijgen (par. 4.2, 4.4, 4.5), maar alleen samen met Φ_verlies1-3 (formule 3.29 en 3.30); die ontbreken nu, ook bij vloerverwarming op grond. Zie `docs/2026-12-25-isso53-utiliteit-ontwerp.md`, stap C
-- [ ] ISSO 53: gebouwhoogte (tabel 4.5) wordt niet gevraagd en niet doorgegeven; de kern rekent altijd met h ≤ 3 m, dus te weinig infiltratie bij hogere gebouwen. Het IFC kan de waarde dragen (`KBA_Gebouw.gebouwhoogte_m`), de engine leest die nog niet. Zelfde notitie, stap A
+- [x] ISSO 53: gebouwhoogte (tabel 4.5) als invoerveld en uit het IFC, z per ruimte (tabel 4.4) uit de gevelrichtingen bij import (G-8 stap A en B)
+- [ ] ISSO 53: verwarmde vlakken met bronverliezen 3.29/3.30 (G-8 stap C); niet live zonder apart besluit
+- [ ] z bij import: een gebouw dat precies op 22,5 graden tussen twee windrichtingen staat kan per wand in een andere sector vallen; dan is de voorgestelde z niet betrouwbaar
 - [ ] ISSO 53: reductiefactor z (tabel 4.4) per ruimte uit de gevelrichtingen; staat nu standaard op 1 en het label noemt tabel 5.1. Zelfde notitie, stap B
 - [ ] Grafiek met verlies per constructie (scherm en rapport) rekent zonder Δθ: een plafond tussen even warme ruimten ontbreekt, een plat dak staat te laag. De rapportgrafiek kent ook de ISSO 53-factor van de onverwarmde ruimte niet
 - [ ] ISSO 53: onverwarmde ruimten tellen mee in het gebouwtotaal, en hun vlak naar een verwarmde ruimte krijgt Δθ terwijl de andere kant forfaitair rekent

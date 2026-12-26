@@ -43,6 +43,15 @@
     "true_north_deg": {
       "type": "number",
       "description": "True north orientation in degrees for geometry rotation"
+    },
+    "building_height_m": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Optional: height of the topmost storey floor above ground level in m (ISSO 53 table 4.5, footnote 1). Absent = unknown."
+    },
+    "building_height_source": {
+      "type": "string",
+      "description": "Optional: where `building_height_m` came from (pset/property or measurement)."
     }
   },
   "definitions": {

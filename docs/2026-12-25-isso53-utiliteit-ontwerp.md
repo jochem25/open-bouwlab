@@ -1,6 +1,6 @@
 # Ontwerpnotitie: wat er nog mist aan ISSO 53 voor utiliteit (G-8)
 
-2026-12-25, O-2026-12-25-05 deel 2. Status: **voorstel, niet gebouwd**. Wacht op akkoord.
+2026-12-25, O-2026-12-25-05 deel 2. Status: **stap A en B gebouwd 26-12-2026** (akkoord Jochem 26-12: hoogte leeg = waarschuwen, niet blokkeren). Stap C volgt apart en gaat niet live zonder apart besluit.
 
 ## Conclusie
 
@@ -67,3 +67,13 @@ Doorlooptijd voor de agent, inclusief tests en review, zonder wachten op akkoord
 1. A en B bouwen? Advies: ja.
 2. C bouwen? Advies: ja, na A en B. Geen van de getoetste projecten heeft nu een verwarmd vlak aan staan.
 3. Leeg gelaten gebouwhoogte: waarschuwen (advies) of de berekening blokkeren?
+
+## Gebouwd op 26-12-2026: keuzes in stap A en B
+
+| punt | keuze | waarom |
+|---|---|---|
+| Hoogte uit het IFC | eerst `KBA_Gebouw.gebouwhoogte_m`, dan bovenste ruimtevloer min maaiveld; zonder maaiveld geen waarde | niet gokken; de app waarschuwt dan |
+| Eigen hoogte bij een nieuwe import | blijft staan, controlelijst noemt het verschil; een ongewijzigde importwaarde volgt het model | invoer van de gebruiker gaat voor |
+| Wanneer telt een richting als gevel | vanaf 10 % van het buitenwandvlak van de ruimte | stroken van enkele decimeters (dagkanten, verspringingen) zouden z anders verlagen van 1 naar 0,7, dus te weinig infiltratie |
+| Twee gevels tegenover elkaar met een strook ertussen | 0,7 ("overige"), niet 0,5 | de laagste waarde alleen als er echt niets anders is |
+| Bestaande projecten | houden hun z en krijgen een lege hoogte | geen stille verandering van invoer |

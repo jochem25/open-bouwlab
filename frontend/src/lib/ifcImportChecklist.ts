@@ -8,6 +8,7 @@
  */
 import type { ProjectConstruction } from "../components/modeller/types";
 import type { Project } from "../types";
+import type { Isso53BuildingState, Isso53RoomState } from "../types/projectV2";
 import type { IfcImportOrigin, IfcMaterialMatch, IfcMaterialSuggestion } from "../types/ifcImport";
 import {
   BUILDING_TYPE_LABELS,
@@ -22,6 +23,7 @@ import {
   type DesignUDifference,
   type DesignUValue,
 } from "./designU";
+import type { IfcInfiltrationSummary } from "./ifcInfiltration";
 import { orphanKind } from "./ifcImportFilter";
 import { matchIfcMaterial } from "./ifcMaterialMatcher";
 import { isUnresolvedLayer } from "./unresolvedMaterials";
@@ -261,10 +263,66 @@ function projectDesignUDifferences(
   return out;
 }
 
+const fmtM = (m: number): string => m.toLocaleString("nl-NL", { maximumFractionDigits: 2 });
+
+/** Gebouwhoogte (tabel 4.5) en z per ruimte (tabel 4.4) uit het model. */
+function infiltrationItems(
+  rooms: Project["rooms"],
+  imported: IfcInfiltrationSummary,
+  isso53: { building: Isso53BuildingState; rooms: Record<string, Isso53RoomState> },
+): ChecklistItem[] {
+  const items: ChecklistItem[] = [];
+  const link = "/project";
+  const height = isso53.building.buildingHeight;
+  const fromModel = imported.building_height_m;
+  if (height === null) {
+    items.push({
+      id: "infiltratie-hoogte",
+      severity: "ontbreekt",
+      aantal: 1,
+      link,
+      tekst:
+        "Gebouwhoogte is niet ingevuld en staat niet in het model: de infiltratie rekent met h ≤ 3 m. " +
+        "Bij een hoger gebouw is dat te laag.",
+    });
+  } else if (fromModel !== undefined) {
+    const source = imported.building_height_source ?? "IFC";
+    items.push({
+      id: "infiltratie-hoogte",
+      severity: "default",
+      aantal: 1,
+      link,
+      tekst:
+        height === fromModel
+          ? `Gebouwhoogte ${fmtM(height)} m uit het model overgenomen (${source}). Bepaalt de infiltratie.`
+          : `Gebouwhoogte: het model geeft ${fmtM(fromModel)} m (${source}), de berekening gebruikt de ingevulde ${fmtM(height)} m.`,
+    });
+  }
+  const reduced = rooms.filter((r) => {
+    const z = imported.z[r.id];
+    return z !== undefined && z < 1 && isso53.rooms[r.id]?.infiltrationReductionZ === z;
+  });
+  if (reduced.length > 0) {
+    items.push({
+      id: "infiltratie-z",
+      severity: "default",
+      aantal: reduced.length,
+      link: "/rooms",
+      tekst:
+        `${reduced.length} vertrekken: infiltratie verlaagd omdat de buitengevels tegenover elkaar liggen ` +
+        `of op drie of meer kanten zitten (ISSO 53 tabel 4.4).`,
+      details: reduced.map((r) => `${r.name}: z = ${fmtM(imported.z[r.id]!)}`),
+    });
+  }
+  return items;
+}
+
 export function buildIfcImportChecklist(
   project: Project,
   origin: IfcImportOrigin | null | undefined,
   projectConstructions: ProjectConstruction[] = [],
+  /** Alleen meegeven als het project met ISSO 53 rekent. */
+  isso53?: { building: Isso53BuildingState; rooms: Record<string, Isso53RoomState> },
 ): ChecklistItem[] {
   if (!origin) return [];
   const approved = new Set(origin.approved_room_ids);
@@ -488,6 +546,8 @@ export function buildIfcImportChecklist(
       });
     }
   }
+
+  if (isso53 && origin.infiltration) items.push(...infiltrationItems(rooms, origin.infiltration, isso53));
 
   // --- Projectdefaults -------------------------------------------------------
   const d = origin.defaults;

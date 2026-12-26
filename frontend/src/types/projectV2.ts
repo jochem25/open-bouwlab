@@ -370,6 +370,11 @@ export interface Isso53BuildingState {
    */
   bouwfase: Isso53VentilatieBouwfase;
   constructionYear: number | null;
+  /**
+   * Hoogte van de bovenste verdiepingsvloer boven het maaiveld in m (ISSO 53
+   * tabel 4.5, voetnoot 1). `null` = niet ingevuld: de kern rekent met h ≤ 3 m.
+   */
+  buildingHeight: number | null;
   /** Jaargemiddelde buitentemperatuur θ_me (°C). ISSO 53-default = 9,0. */
   thetaMe: number;
   /** Infiltratie-luchtdoorlatendheidsklasse q_v10;kar (ISSO 53 tabel 4.5). */
@@ -459,6 +464,7 @@ export const DEFAULT_ISSO53_BUILDING: Isso53BuildingState = {
   ventilationSystem: "systemD",
   bouwfase: "nieuwbouw",
   constructionYear: null,
+  buildingHeight: null,
   thetaMe: 9.0,
   qv10KarClass: "From040To060",
   heatingUp: {

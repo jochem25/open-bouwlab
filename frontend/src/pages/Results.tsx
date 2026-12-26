@@ -503,6 +503,7 @@ function Isso53Results({
 }) {
   const { t } = useTranslation();
   const { rooms, summary } = result;
+  const heightMissing = useProjectStore((s) => s.isso53Building.buildingHeight === null);
   const maatgevend = Math.max(
     summary.connectionCapacityIndividual,
     summary.connectionCapacityCollective,
@@ -564,6 +565,14 @@ function Isso53Results({
 
       <div className="space-y-6 p-6">
         <StaleResultBanner />
+        {heightMissing && (
+          <div
+            role="status"
+            className="rounded-md border border-[var(--theme-warning-border)] bg-[var(--theme-warning-bg)] px-4 py-3 text-sm font-medium text-[var(--theme-warning-text)]"
+          >
+            {t("isso53.building.buildingHeight")}: {t("isso53.building.buildingHeightMissing")}
+          </div>
+        )}
         {/* Gebouw-samenvatting metric cards */}
         <div className="grid grid-cols-4 gap-4">
           <div className="metric-card">
