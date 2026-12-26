@@ -71,7 +71,7 @@ pub fn calculate_room(
 
     // Φ_verlies (par. 5.1.2): levert de opwekker extra, hoort niet in Φ_HL,i.
     let phi_system = total_heat_loss.max(0.0)
-        * system_losses::source_loss_fraction(room, system_losses::FLOOR_ROOM_METHOD);
+        * system_losses::source_loss_fraction(room, all_rooms, system_losses::FLOOR_ROOM_METHOD);
 
     Ok(RoomResult {
         room_id: room.id.clone(),

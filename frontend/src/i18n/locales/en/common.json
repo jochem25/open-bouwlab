@@ -446,7 +446,7 @@
       "totalVentilationLoss": "Ventilation",
       "totalInfiltrationLoss": "Infiltration",
       "totalHeatingUp": "Heating-up supplement",
-      "totalSystemLosses": "System losses",
+      "totalSystemLosses": "System losses (in connection capacity)",
       "connectionTitle": "Connection capacity & shell loss",
       "connectionIndividual": "Individual (formula 5.1)",
       "connectionCollective": "Collective (formula 5.9)",
@@ -459,7 +459,7 @@
       "colPhiV": "Ventilation",
       "colPhiI": "Infiltration",
       "colPhiHu": "Heating-up",
-      "colPhiSystem": "System loss",
+      "colPhiSystem": "Not in Φ_HL",
       "colTotal": "Total loss"
     },
     "report": {

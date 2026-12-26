@@ -52,8 +52,9 @@ describe("verwarmd vlak aankruisen", () => {
     expect(rij(vloer)).toContain("verwarmd");
   });
 
-  it("staat niet bij ISSO 51", () => {
+  it("staat bij ISSO 51 alleen als het vlak al verwarmd is, zodat het uit kan", () => {
     stand.norm = "isso51";
-    expect(rij(vloer)).not.toContain('type="checkbox"');
+    expect(rij({ ...vloer, has_embedded_heating: false })).not.toContain('type="checkbox"');
+    expect(rij(vloer)).toMatch(/type="checkbox" checked=""/);
   });
 });

@@ -225,6 +225,7 @@ fn opposite_side_is_heated(element: &ConstructionElement, room: &Room, neighbour
 /// Geen thermische brug correctie (interne elementen).
 ///
 /// f_ia,k resolution (M4a):
+/// 0. Een verwarmd vlak heeft altijd f_ia,k = 0.
 /// 1. If `element.temperature_factor` is expliciet gezet → gebruik die DIRECT
 ///    als f_ia,k. Dekt gepubliceerde tussenvloer-/plafondfactoren die niet uit
 ///    een ΔT afgeleid zijn (bv. ISSO 53 voorbeeld 6.2: fiak=0,105 naar een
@@ -252,7 +253,9 @@ pub fn calculate_h_t_adjacent_rooms(
     for element in elements {
         // M4a: een expliciete temperature_factor wint van een ΔT-afgeleide
         // f_ia,k — geen θ_adj nodig in dat geval.
-        let f_ia_k = if let Some(factor) = element.temperature_factor {
+        let f_ia_k = if element.has_embedded_heating {
+            0.0 // par. 4.3, gaat voor op een eigen factor
+        } else if let Some(factor) = element.temperature_factor {
             factor
         } else {
             let mut neighbour: Option<&Room> = None;
@@ -281,8 +284,7 @@ pub fn calculate_h_t_adjacent_rooms(
                 )));
             };
 
-            let heated = element.has_embedded_heating
-                || neighbour.is_some_and(|n| opposite_side_is_heated(element, room, n));
+            let heated = neighbour.is_some_and(|n| opposite_side_is_heated(element, room, n));
             if heated || (theta_i - theta_e).abs() < 0.001 {
                 0.0
             } else {

@@ -88,6 +88,8 @@ Doorlooptijd voor de agent, inclusief tests en review, zonder wachten op akkoord
 | Verwarmde wand of plafond naar een onverwarmde ruimte | bronverlies telt mee | par. 4.4 geeft factor 0, maar par. 3.8 en 5.1.2 noemen dit geval niet; zonder deze keuze verdwijnt het verlies |
 | Meer verwarmde vlakken van dezelfde soort | een keer het percentage, op basis van de laagste Rc | het percentage geldt voor het vertrek, niet per vlak; gelijk aan ISSO 51 |
 | Rc | 1/U min de overgangsweerstanden | gelijk aan ISSO 51; de kern kent alleen U |
+| Verwarmd vlak naar een garage buiten de schil | telt als buiten: factor 0 met bronverlies | de garage ligt op de buitentemperatuur |
+| Buurpand bij een collectieve installatie | bronverlies telt mee in 5.9, het gewone transmissieverlies niet | 5.9 telt Phi_add volledig, en 5.1.2 noemt het aangrenzend pand; de norm is hier dubbelzinnig, dit is de veilige kant |
 | Gelijktijdigheid | het bronverlies telt volledig mee, ook als de opwarmtoeslag met een factor < 1 telt | veilige kant |
 
 Niet gebouwd: voorverwarmer (5.7, 5.8) en leidingverlies (bijlage D); die blijven 0.

@@ -90,7 +90,7 @@ pub fn calculate_shell(project: &Project) -> Result<f64> {
         } else {
             h_i + h_v
         };
-        phi_add_build += source_loss_fraction(room, FLOOR_SHELL_METHOD)
+        phi_add_build += source_loss_fraction(room, &project.rooms, FLOOR_SHELL_METHOD)
             * ((h_t_room + h_air) * (theta_i_building - theta_e)).max(0.0);
     }
 

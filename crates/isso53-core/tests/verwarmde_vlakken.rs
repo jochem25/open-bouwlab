@@ -20,11 +20,11 @@ fn vlak(boundary: &str, position: &str, u: f64, heated: bool) -> Value {
 }
 
 /// Een kantoor van 20 m2 met een onverwarmde gevel en het vlak onder toets.
-fn reken(vlakken: Vec<Value>) -> Value {
+fn project(vlakken: Vec<Value>) -> Value {
     let mut constructions = vec![vlak("exterior", "wall", 0.3, false)];
     constructions[0]["id"] = json!("gevel");
     constructions.extend(vlakken);
-    let project = json!({
+    json!({
         "info": { "name": "verwarmde vlakken" },
         "building": { "buildingShape": "meerlaags", "constructionYear": 2020,
             "buildingPosition": "meerlaagsTussen", "ventilationSystem": "systemD",
@@ -37,9 +37,16 @@ fn reken(vlakken: Vec<Value>) -> Value {
             "ruimteType": "verblijfsruimte", "floorArea": 20.0, "height": 2.8,
             "customTemperature": 20.0, "constructions": constructions, "bezetting": {},
             "ventilationQVEstablished": 0.02 }]
-    });
+    })
+}
+
+fn bereken(project: &Value) -> Value {
     let uit = isso53_core::calculate_from_json(&project.to_string()).expect("rekent");
     serde_json::from_str(&uit).unwrap()
+}
+
+fn reken(vlakken: Vec<Value>) -> Value {
+    bereken(&project(vlakken))
 }
 
 fn ruimte(r: &Value, veld: &str) -> f64 {
@@ -123,4 +130,66 @@ fn schilmethode_telt_vloerverlies_met_15_of_40_procent() {
         let warm = gebouw(&reken(vec![vlak("ground", "floor", u, true)]), "shellHeatLoss");
         gelijk(warm, basis * (1.0 + fractie));
     }
+}
+
+/// Twee ruimten: het kantoor met `vlak`, en een buurruimte `b` van het gegeven type.
+fn met_buur(vlak: Value, ruimte_type: &str) -> Value {
+    let mut p = project(vec![vlak]);
+    let mut b = p["rooms"][0].clone();
+    b["id"] = json!("b");
+    b["name"] = json!("Buur");
+    b["ruimteType"] = json!(ruimte_type);
+    b.as_object_mut().unwrap().remove("customTemperature");
+    b["constructions"].as_array_mut().unwrap().truncate(1); // alleen de gevel
+    p["rooms"].as_array_mut().unwrap().push(b);
+    bereken(&p)
+}
+
+#[test]
+fn verwarmde_vloer_boven_garage_levert_bronverlies_boven_vertrek_niet() {
+    for factor in [Value::Null, json!(1.0)] {
+        let mut vloer = vlak("adjacentRoom", "floor", 0.2, true);
+        vloer["adjacentRoomId"] = json!("b");
+        vloer["temperatureFactor"] = factor;
+        let garage = met_buur(vloer.clone(), "garage");
+        gelijk(ruimte(&garage, "hTAdjacentRooms"), 0.0); // par. 4.3, ook met een eigen factor
+        gelijk(ruimte(&garage, "phiSystem"), 0.2 * ruimte(&garage, "totalHeatLoss"));
+        gelijk(ruimte(&met_buur(vloer, "verblijfsruimte"), "phiSystem"), 0.0);
+    }
+}
+
+#[test]
+fn laagste_rc_en_de_grens_bij_drie() {
+    let u = |rc: f64| 1.0 / (rc + 0.17); // vloer op grond: R_si 0,17
+    for (vloeren, fractie) in [
+        (vec![0.2, 1.0], 0.5),
+        (vec![1.0, 0.2], 0.5),
+        (vec![u(3.0)], 0.2),
+        (vec![u(2.99)], 0.5),
+    ] {
+        let r = reken(vloeren.iter().map(|&u| vlak("ground", "floor", u, true)).collect());
+        gelijk(ruimte(&r, "phiSystem"), fractie * ruimte(&r, "totalHeatLoss"));
+    }
+}
+
+#[test]
+fn schilmethode_rekent_het_aandeel_per_vertrek() {
+    // Het tweede vertrek is kleiner en niet verwarmd: alleen het eerste krijgt 15 %.
+    let mut p = project(vec![vlak("ground", "floor", 0.2, true)]);
+    let mut b = p["rooms"][0].clone();
+    b["id"] = json!("b");
+    b["floorArea"] = json!(8.0);
+    b["constructions"].as_array_mut().unwrap().truncate(1); // alleen de gevel
+    let een = gebouw(&bereken(&p), "shellHeatLoss");
+    let mut alleen_b = p.clone();
+    alleen_b["rooms"] = json!([b.clone()]);
+    let twee = gebouw(&bereken(&alleen_b), "shellHeatLoss");
+    for volgorde in [[0, 1], [1, 0]] {
+        let kamers = [p["rooms"][0].clone(), b.clone()];
+        let mut beide = p.clone();
+        beide["rooms"] = json!([kamers[volgorde[0]], kamers[volgorde[1]]]);
+        gelijk(gebouw(&bereken(&beide), "shellHeatLoss"), een + twee);
+    }
+    p["rooms"][0]["constructions"][1] = vlak("exterior", "ceiling", 0.2, true);
+    gelijk(gebouw(&bereken(&p), "shellHeatLoss"), een / 1.15 * 1.2);
 }

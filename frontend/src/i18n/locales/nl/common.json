@@ -446,7 +446,7 @@
       "totalVentilationLoss": "Ventilatie",
       "totalInfiltrationLoss": "Infiltratie",
       "totalHeatingUp": "Opwarmtoeslag",
-      "totalSystemLosses": "Systeemverliezen",
+      "totalSystemLosses": "Systeemverliezen (in aansluitvermogen)",
       "connectionTitle": "Aansluitvermogen & schilverlies",
       "connectionIndividual": "Individueel (formule 5.1)",
       "connectionCollective": "Collectief (formule 5.9)",
@@ -459,7 +459,7 @@
       "colPhiV": "Ventilatie",
       "colPhiI": "Infiltratie",
       "colPhiHu": "Opwarmtoeslag",
-      "colPhiSystem": "Systeemverl.",
+      "colPhiSystem": "Niet in Φ_HL",
       "colTotal": "Totaal verlies"
     },
     "report": {

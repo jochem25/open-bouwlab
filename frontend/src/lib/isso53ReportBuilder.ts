@@ -516,12 +516,13 @@ function buildGebouwresultatenSection(
           ["Φ_V (ventilatie)", `${fmtW(summary.totalVentilationLoss)} W`],
           ["Φ_I (infiltratie)", `${fmtW(summary.totalInfiltrationLoss)} W`],
           ["Φ_hu (opwarmtoeslag)", `${fmtW(summary.totalHeatingUp)} W`],
-          ["Φ_system (systeemverliezen)", `${fmtW(summary.totalSystemLosses)} W`],
           ["Φ_gain (interne winsten)", `${fmtW(summary.totalInternalGains)} W`],
           [
             "<b>Φ_HL,build (gebouwtotaal)</b>",
             `<b>${fmtW(summary.totalBuildingHeatLoss)} W</b>`,
           ],
+          // Formule 4.1 kent dit verlies niet; het telt in het aansluitvermogen (5.1).
+          ["Φ_system (alleen in aansluitvermogen)", `${fmtW(summary.totalSystemLosses)} W`],
         ],
       },
       { type: "spacer", height_mm: 4 },

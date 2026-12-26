@@ -337,7 +337,8 @@ export const ConstructionCells = memo(function ConstructionCells({
           onChange={(v) => onUpdate({ vertical_position: v as VerticalPosition })}
           options={VERTICAL_POSITION_LABELS}
         />
-        {norm === "isso53" && (
+        {/* Bij ISSO 51 alleen als hij al aan staat (normwissel, import): die kern rekent er ook mee. */}
+        {(norm === "isso53" || construction.has_embedded_heating) && (
           <label
             className="flex items-center gap-1 pl-1 text-[10px] text-on-surface-muted"
             title={t("isso53.construction.heatedTitle")}
