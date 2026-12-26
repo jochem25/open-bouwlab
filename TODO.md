@@ -70,7 +70,8 @@
 - [x] ISSO 53-kern: gelaagdheid bij vloer of plafond naar een verwarmde ruimte, formule 4.11 en 4.12 (G-32)
 - [x] ISSO 53-kern: vloer boven buitenlucht met Δθ2 (4.5); onverwarmde ruimte met bekende temperatuur en aangrenzend pand met Δθ (4.15, 4.16, 4.19, 4.20) (G-33)
 - [ ] ISSO 53-kern: verwarmd vlak (`has_embedded_heating`) naar buitenlucht, onverwarmde ruimte of buurpand hoort factor 0 te krijgen (par. 4.2, 4.4, 4.5), maar alleen samen met Φ_verlies1-3 (formule 3.29 en 3.30); die ontbreken nu, ook bij vloerverwarming op grond. Zie `docs/2026-12-25-isso53-utiliteit-ontwerp.md`, stap C
-- [x] ISSO 53: gebouwhoogte (tabel 4.5) als invoerveld en uit het IFC, z per ruimte (tabel 4.4) uit de gevelrichtingen bij import (G-8 stap A en B)
+- [x] ISSO 53: gebouwhoogte (tabel 4.5) als invoerveld en uit het IFC, z per ruimte (tabel 4.4) uit de gevelrichtingen bij import (G-8 stap A en B); live 26-12, 0.2.0-build.38
+- [ ] ISSO 53 zonder bouwjaar: de berekening wordt geweigerd ("construction year 0 is out of reasonable range"). De mapper stuurt 0 als het veld leeg is; bestond al voor build.38. Bouwjaar verplicht tonen, of in de kern optioneel maken
 - [ ] Normwissel 51 naar 53 na een IFC-import: gebruiksfunctie, ruimtetype en personen uit het model gaan nog verloren (hoogte en z gaan wel mee)
 - [ ] ISSO 53: verwarmde vlakken met bronverliezen 3.29/3.30 (G-8 stap C); niet live zonder apart besluit
 - [ ] z bij import: een gebouw dat precies op 22,5 graden tussen twee windrichtingen staat kan per wand in een andere sector vallen; dan is de voorgestelde z niet betrouwbaar. Een afgeschuinde of ronde hoek telt als drie gevels (z = 0,7, "overige")
@@ -82,7 +83,7 @@
 - [ ] B' per woning als een IFC meer woningen bevat (ISSO 51 par. 2.5.5); nu één waarde per model
 - [ ] Omtrek van de woning (en grondwaterstand) invoeren bij handmatige invoer: B' staat daar op de ondergrens 2
 - [ ] Materiaalmatcher als API-stap, zodat headless rekenen geen U = 0 geeft (G-1)
-- [x] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7); zit in ifc-ruimtebalans, live zodra die is uitgerold
+- [x] Glas in vliesgevels en glaswanden: Uw uit het model op de opening (G-7); live 26-12 met ifc-ruimtebalans 708b50b
 - [x] CI-trigger `feat/obl-ifc` uit `.github/workflows/test.yml` halen bij de merge (25-12)
 
 ## Dynamische eigenschappen NEN-EN-ISO 13786 naast de Rc (2026-11-28, branch `feat/dynamisch-13786`, O-2026-11-28-01)

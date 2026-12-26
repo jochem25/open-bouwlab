@@ -4,13 +4,15 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
-### ISSO 53: gebouwhoogte en z per ruimte (O-2026-12-25-05)
+### ISSO 53: gebouwhoogte en z per ruimte (O-2026-12-25-05, live 26-12-2026 08:13 UTC, 0.2.0-build.38)
 
 - Nieuw veld **Gebouwhoogte** bij de gebouwgegevens: de bovenste verdiepingsvloer boven het maaiveld, die de infiltratie bepaalt (tabel 4.5). Tot nu toe rekende elk ISSO 53-project met h ≤ 3 m. Is het veld leeg, dan blijft dat zo en staat er een waarschuwing bij het veld, bij de resultaten en in het rapport; de berekening gaat door
 - IFC-import neemt de gebouwhoogte over uit `KBA_Gebouw.gebouwhoogte_m`, of anders gemeten vanaf het maaiveld. Een zelf ingevulde hoogte blijft staan; de controlelijst noemt dan het verschil
 - IFC-import stelt per ruimte de reductiefactor z voor (tabel 4.4) uit de ligging van de buitengevels. Een richting telt als gevel vanaf 10 % van het gevelvlak van de ruimte. Bestaande projecten houden hun z tot een nieuwe import
 - **Een ISSO 53-project met een ingevulde hoogte boven 3 m krijgt meer infiltratie.** `RESULT_REVISION` 5 -> 6: opgeslagen resultaten worden als verouderd gemeld
 - thermal-import 1.2: optioneel `building_height_m` en `building_height_source`; oudere bestanden blijven geldig
+- Engine ifc-ruimtebalans 708b50b live (08:10 UTC): gebouwhoogte, en een glazen buitenwand als opening met U_w (G-7)
+- Nacontrole live: 2786 (ISSO 53) 16.061 W bij gelijke invoer en 16.511 W met h = 5,1 m; de vier ISSO 51-referenties ongewijzigd. Verslag: %KBA_SHARED%/uitvoer/open-bouwlab/OBL-hoogte-z-26-12/LEVERING.md
 
 ### Uitrol 26-12-2026 (O-2026-12-23-14, open-bouwlab-2d)
 
