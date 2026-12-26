@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import RibbonButton from "./RibbonButton";
 import RibbonGroup from "./RibbonGroup";
@@ -8,11 +8,15 @@ import { useProjectStore } from "../../store/projectStore";
 import { createRoom } from "../../lib/roomDefaults";
 import { useRunCalculation } from "../../hooks/useRunCalculation";
 import { useToastStore } from "../../store/toastStore";
+import { useDetail2dStore } from "../../store/detail2dStore";
 
 export default function VertrekkenTab() {
   const { t } = useTranslation("ribbon");
   const { t: tc } = useTranslation("common");
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const detail2dBezig = useDetail2dStore((s) => s.bezig);
+  const vraagDetail2d = useDetail2dStore((s) => s.vraagBerekening);
   const addRoom = useProjectStore((s) => s.addRoom);
   const project = useProjectStore((s) => s.project);
   const isCalculating = useProjectStore((s) => s.isCalculating);
@@ -35,6 +39,21 @@ export default function VertrekkenTab() {
       addToast(msg, "error");
     }
   };
+
+  // Op het 2D-detail is er één bereken-actie: deze knop en die op de pagina
+  // delen hun status via de detail2d-store.
+  if (pathname === "/detail-2d") {
+    return (
+      <RibbonGroup label={tc("detail2d.titel")}>
+        <RibbonButton
+          icon={calculatorIcon}
+          label={detail2dBezig ? tc("detail2d.bezig") : t("vertrekken.calculate")}
+          disabled={detail2dBezig}
+          onClick={vraagDetail2d}
+        />
+      </RibbonGroup>
+    );
+  }
 
   return (
     <>

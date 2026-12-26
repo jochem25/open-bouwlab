@@ -42,6 +42,7 @@ import {
   type Isso53VerificationProjectDef,
   type VerificationProjectDef,
 } from "./verificationData";
+import { HelpVerificatie2d } from "./HelpVerificatie2d";
 import { HelpVerificatieDynamisch } from "./HelpVerificatieDynamisch";
 
 // ---------------------------------------------------------------------------
@@ -542,6 +543,7 @@ export function HelpVerificatie() {
       ))}
 
       <HelpVerificatieDynamisch />
+      <HelpVerificatie2d />
 
       <p className="text-xs leading-relaxed text-on-surface-muted">
         Bron-data: <code className="font-mono">tests/verification/</code> in de

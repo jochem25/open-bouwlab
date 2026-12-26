@@ -110,6 +110,7 @@
       "full": "Full (H.10)"
     },
     "rcCompare": "R-value comparator",
+    "detail2d": "2D detail (indicative)",
     "constructie": {
       "hout": "Timber",
       "volgt": "Coming in a later version",
@@ -1124,5 +1125,103 @@
       "geenJson": "File is not readable JSON.",
       "toelichting": "IFC with clearance: red transparent free space as representation and as proxy 'Clearance' (for Revit). IFC for supplier: without clearance geometry."
     }
+  },
+  "detail2d": {
+    "titel": "2D detail (indicative)",
+    "ondertitel": "Linear thermal bridge: ψ, fRsi and temperature field",
+    "melding": "Indicative, not validated against the standard (ISO 10211 not held)",
+    "voorbeeld": "Example: corner",
+    "voorbeeldDagkant": "Example: window reveal",
+    "deelsGedekt": {
+      "kop": "Perimeter pieces with only a partial edge (the rest is treated as adiabatic):",
+      "regel": "from ({{x1}}, {{y1}}) to ({{x2}}, {{y2}}): edge over {{gedekt}} of {{lengte}} mm. Set the edge again or shorten the rectangle."
+    },
+    "nieuw": "Empty detail",
+    "bereken": "Calculate",
+    "bezig": "Calculating...",
+    "gereedschap": {
+      "kies": "Select / move",
+      "rechthoek": "Draw rectangle",
+      "binnen": "Edge: interior",
+      "buiten": "Edge: exterior",
+      "adiabatisch": "Edge: adiabatic"
+    },
+    "soort": {
+      "binnen": "Interior",
+      "buiten": "Exterior",
+      "adiabatisch": "Adiabatic (no edge)"
+    },
+    "stap": "Mouse step",
+    "tekenvlak": "Drawing area of the 2D detail",
+    "klimaat": "Temperatures and surface resistances",
+    "tBinnen": "Interior temperature",
+    "tBuiten": "Exterior temperature",
+    "rsOpAlle": "Apply Rsi/Rse to all edges",
+    "rsUitleg": "Used for newly set edges. The initial values 0.13 and 0.04 are for horizontal heat flow (NTA 8800:2025+C1:2026 table C.2, read 23-12-2026). A mould check with fRsi often requires a higher Rsi: enter it and calculate separately.",
+    "rechthoeken": "Rectangles",
+    "materiaal": "Material",
+    "breedte": "w [mm]",
+    "hoogte": "h [mm]",
+    "onbekend": "Unknown material",
+    "verwijder": "Delete",
+    "rechthoekenUitleg": "A lower row lies on top of a higher row. Leave λ empty for the dry λ from the material database; a cavity with fixed R gets λ = d/R over its smallest dimension.",
+    "rand": "Edge",
+    "randen": "Edges",
+    "randenUitleg": "Pick an edge type above the drawing area and click the outline. Adjust the coordinates if only part of a side is interior or exterior. Outline without an edge is adiabatic.",
+    "delen": "1D parts for ψ",
+    "deel": "Part",
+    "naam": "Name",
+    "lengte": "Length [mm]",
+    "delenUitleg": "ψ = L2D − Σ U·l. The chosen lengths (internal or external dimensions) determine the value of ψ; use the same dimensions as in the heat loss calculation.",
+    "snede": "U from section",
+    "horizontaal": "horizontal",
+    "verticaal": "vertical",
+    "plaats": "Position of the section [mm]",
+    "geenSnede": "section does not run from an interior to an exterior edge",
+    "snedeToevoegen": "Add section",
+    "deelToevoegen": "Add empty part",
+    "resultaat": "Result",
+    "koudstePunt": "Coldest interior point",
+    "warmtestroom": "Heat flow interior to exterior",
+    "controle": "Grid {{cellen}} cells, heat balance error {{balans}}.",
+    "controleRaster": "Difference in {{grootheid}} with doubled grid: {{verschil}} W/(m·K) ({{procent}} %).",
+    "rasterGrof": "The result changes by more than 1 % with a finer grid. Do not use the value without further checking.",
+    "zicht": {
+      "passend": "Fit",
+      "passendUitleg": "Whole detail in view",
+      "koudste": "To coldest point",
+      "koudsteUitleg": "Zoom in on the coldest interior point (after a calculation)",
+      "uitleg": "Zoom: mouse wheel. Pan: drag with the middle mouse button, or with Select on empty space."
+    },
+    "weergave": {
+      "knop": "Display",
+      "lijnen": "Lines",
+      "kleur": "colour",
+      "dikte": "width",
+      "materiaalgrens": "Material boundaries",
+      "isotherm": "Isotherms",
+      "randBinnen": "Interior edge",
+      "randBuiten": "Exterior edge",
+      "randAdiabatisch": "Adiabatic edge",
+      "kleurschaal": "Colour scale of the temperature map",
+      "schaal": {
+        "koudwarm": "Cold-warm (blue-red)",
+        "viridis": "Viridis (colour-blind safe)",
+        "grijs": "Grey"
+      },
+      "toon": "Show",
+      "toonOptie": {
+        "kleurenkaart": "Colour map",
+        "isothermen": "Isotherms",
+        "isothermLabels": "Isotherm labels",
+        "materiaalLabels": "Material names",
+        "randLabels": "Edge labels (type and Rs)",
+        "koudstePunt": "Coldest point",
+        "assen": "Axes (mm)"
+      },
+      "standaard": "Defaults",
+      "uitleg": "Saved per user. The default is the original display."
+    },
+    "fRsiHint": "Determined with the Rsi of the interior edges ({{rsi}} m²·K/W). For a mould or condensation check a higher Rsi usually applies (for example 0.25): set it on the interior edges and calculate separately."
   }
 }

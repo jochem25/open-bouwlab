@@ -1,0 +1,24 @@
+{
+  "schema": "thermal2d-expected/2",
+  "soort": "referentie",
+  "titel": "Test e: Febelcem S01-08, zijaansluiting raamkozijn - spouwmuur (betonmetselblokken, passief)",
+  "bron": "Febelcem, Betonbouwconcepten en EPB, bundel 'Metselwerk betonblokken 2020', fiche S01-08 p. 21-22: Q 28,79 W bij 20/-10 °C met 1,00 m gevel (U 0,120) en 1,00 m beglazing en profiel (Uw 0,800), psi 0,040 W/(m·K), temperatuurfactor 0,85 (Tsi 15,40 °C). Maten gemeten uit de pdf-vectoren (1:10); lambda hout/PU/gips, Rsi/Rse en de ligging van het raamvlak zijn aannames",
+  "urls": [
+    "https://febelcem.be/app/uploads/2025/10/01_MetselwerkBetonblokken2020.pdf",
+    "https://febelcem.be/nl/publicaties/"
+  ],
+  "licentie": "De publicatie noemt geen licentie (alleen een aansprakelijkheidsclausule); de pdf staat niet in deze repo, alleen de gepubliceerde waarden worden geciteerd.",
+  "temperaturen": {},
+  "tolerantie_t": null,
+  "warmtestroom": null,
+  "tolerantie_warmtestroom": null,
+  "lengte_gevel_m": 1.0,
+  "grootheden": [
+    { "id": "l2d", "label": "L2D (1,00 m gevel + 1,00 m raam)", "eenheid": "W/(m·K)", "verwacht": 0.9597, "tolerantie": 0.015 },
+    { "id": "q", "label": "Q bij 30 K", "eenheid": "W", "verwacht": 28.79, "tolerantie": 0.45 },
+    { "id": "psi", "label": "ψ", "eenheid": "W/(m·K)", "verwacht": 0.04, "tolerantie": 0.015 },
+    { "id": "f_rsi", "label": "temperatuurfactor f (Rsi 0,13)", "eenheid": "", "verwacht": 0.847, "tolerantie": 0.03 }
+  ],
+  "controles": { "rand_1d": "binnen wand ver", "tolerantie_u_1d": 0.005, "tolerantie_verdubbeling": 0.02 },
+  "toelichting": "Tolerantie vooraf vastgelegd: ±0,015 W/(m·K) voor L2D en ψ (oorsprong van de lengtes ±10 mm × Uw 0,8 = 0,008; λ-aannames ≈ 0,004; Rse-keuze ≈ 0,002), ±0,03 voor f. Het model heeft 1,5 m gevel voor de 1D-controle; L2D en Q zijn herleid naar 1,00 m. Plausibiliteitstoets, geen validatie: de fiche geeft geen maatlijnen, Rs-waarden of ligging van het raamvlak; ψ ligt daardoor stelselmatig 0,012-0,015 onder de fiche (zie bron.md)."
+}

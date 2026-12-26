@@ -1,0 +1,104 @@
+{
+  "t_binnen": 20,
+  "t_buiten": 0,
+  "rechthoeken": [
+    {
+      "naam": "metselwerk been 1",
+      "x": 0,
+      "y": 0,
+      "b": 100,
+      "h": 1870,
+      "lambda": 0.9
+    },
+    {
+      "naam": "metselwerk been 2",
+      "x": 0,
+      "y": 0,
+      "b": 1870,
+      "h": 100,
+      "lambda": 0.9
+    },
+    {
+      "naam": "isolatie been 1",
+      "x": 100,
+      "y": 100,
+      "b": 150,
+      "h": 1770,
+      "lambda": 0.035
+    },
+    {
+      "naam": "isolatie been 2",
+      "x": 100,
+      "y": 100,
+      "b": 1770,
+      "h": 150,
+      "lambda": 0.035
+    },
+    {
+      "naam": "kalkzandsteen been 1",
+      "x": 250,
+      "y": 250,
+      "b": 120,
+      "h": 1620,
+      "lambda": 1.0
+    },
+    {
+      "naam": "kalkzandsteen been 2",
+      "x": 250,
+      "y": 250,
+      "b": 1620,
+      "h": 120,
+      "lambda": 1.0
+    }
+  ],
+  "randen": [
+    {
+      "naam": "buiten 1",
+      "soort": "buiten",
+      "x1": 0,
+      "y1": 0,
+      "x2": 0,
+      "y2": 1870,
+      "rs": 0.04
+    },
+    {
+      "naam": "buiten 2",
+      "soort": "buiten",
+      "x1": 0,
+      "y1": 0,
+      "x2": 1870,
+      "y2": 0,
+      "rs": 0.04
+    },
+    {
+      "naam": "binnen 1",
+      "soort": "binnen",
+      "x1": 370,
+      "y1": 370,
+      "x2": 370,
+      "y2": 1870,
+      "rs": 0.13
+    },
+    {
+      "naam": "binnen 2",
+      "soort": "binnen",
+      "x1": 370,
+      "y1": 370,
+      "x2": 1870,
+      "y2": 370,
+      "rs": 0.13
+    }
+  ],
+  "delen_1d": [
+    {
+      "naam": "been 1 (binnenmaat)",
+      "u": 0.21336403969248488,
+      "lengte": 1500
+    },
+    {
+      "naam": "been 2 (binnenmaat)",
+      "u": 0.21336403969248488,
+      "lengte": 1500
+    }
+  ]
+}

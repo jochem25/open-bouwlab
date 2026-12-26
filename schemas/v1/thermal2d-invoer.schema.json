@@ -1,0 +1,272 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Invoer",
+  "type": "object",
+  "required": [
+    "randen",
+    "rechthoeken",
+    "t_binnen",
+    "t_buiten"
+  ],
+  "properties": {
+    "controle_verdubbeling": {
+      "description": "Reken ook met een in beide richtingen verdubbeld raster en meld het verschil.",
+      "default": false,
+      "type": "boolean"
+    },
+    "delen_1d": {
+      "description": "Leeg = geen psi.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Deel1d"
+      }
+    },
+    "meetpunten": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Meetpunt"
+      }
+    },
+    "randen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Rand"
+      }
+    },
+    "raster": {
+      "default": {
+        "groei": 1.4,
+        "max_cel": 25.0,
+        "min_aantal": 4,
+        "min_cel": 2.0,
+        "verfijning": 1
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/RasterInstelling"
+        }
+      ]
+    },
+    "rechthoeken": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Rechthoek"
+      }
+    },
+    "t_binnen": {
+      "description": "Binnentemperatuur [graden C].",
+      "type": "number",
+      "format": "double"
+    },
+    "t_buiten": {
+      "description": "Buitentemperatuur [graden C].",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Deel1d": {
+      "description": "1D-deel voor psi = L2D - som(U_i * l_i).",
+      "type": "object",
+      "required": [
+        "lengte",
+        "u"
+      ],
+      "properties": {
+        "lengte": {
+          "description": "Referentielengte [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "u": {
+          "description": "U-waarde van het ongestoorde deel [W/(m²·K)].",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Meetpunt": {
+      "description": "Punt waarvan de temperatuur gevraagd wordt [mm].",
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Rand": {
+      "description": "Recht randsegment (horizontaal of verticaal) op de omtrek van het materiaal.",
+      "type": "object",
+      "required": [
+        "soort",
+        "x1",
+        "x2",
+        "y1",
+        "y2"
+      ],
+      "properties": {
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "rs": {
+          "description": "Warmteovergangsweerstand [m²·K/W]; 0 = oppervlaktetemperatuur opgelegd. Verplicht bij binnen en buiten.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "soort": {
+          "$ref": "#/definitions/RandSoort"
+        },
+        "x1": {
+          "type": "number",
+          "format": "double"
+        },
+        "x2": {
+          "type": "number",
+          "format": "double"
+        },
+        "y1": {
+          "type": "number",
+          "format": "double"
+        },
+        "y2": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "RandSoort": {
+      "oneOf": [
+        {
+          "description": "Temperatuur `t_binnen`, weerstand `rs` (Rsi).",
+          "type": "string",
+          "enum": [
+            "binnen"
+          ]
+        },
+        {
+          "description": "Temperatuur `t_buiten`, weerstand `rs` (Rse).",
+          "type": "string",
+          "enum": [
+            "buiten"
+          ]
+        },
+        {
+          "description": "Geen warmtestroom (symmetrie- of snedevlak). Ook de standaard voor omtrek waar geen rand is opgegeven.",
+          "type": "string",
+          "enum": [
+            "adiabatisch"
+          ]
+        }
+      ]
+    },
+    "RasterInstelling": {
+      "description": "Rasterverdeling tussen de materiaalgrenzen: klein bij een grens, daarna groeiend tot de maximale celmaat.",
+      "type": "object",
+      "properties": {
+        "groei": {
+          "description": "Groeifactor tussen buurcellen (1,0 tot en met 2,0).",
+          "default": 1.4,
+          "type": "number",
+          "format": "double"
+        },
+        "max_cel": {
+          "description": "Grootste celmaat [mm].",
+          "default": 25.0,
+          "type": "number",
+          "format": "double"
+        },
+        "min_aantal": {
+          "description": "Kleinste aantal cellen tussen twee grenzen.",
+          "default": 4,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "min_cel": {
+          "description": "Celmaat aan een materiaalgrens [mm].",
+          "default": 2.0,
+          "type": "number",
+          "format": "double"
+        },
+        "verfijning": {
+          "description": "Elke cel in beide richtingen in dit aantal delen splitsen.",
+          "default": 1,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Rechthoek": {
+      "description": "Rechthoek met een materiaal. Een latere rechthoek ligt bovenop een eerdere. Waar geen rechthoek ligt, is geen materiaal (lucht buiten het detail).",
+      "type": "object",
+      "required": [
+        "b",
+        "h",
+        "lambda",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "b": {
+          "description": "Breedte [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "h": {
+          "description": "Hoogte [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "lambda": {
+          "description": "Warmtegeleidingscoefficient [W/(m·K)].",
+          "type": "number",
+          "format": "double"
+        },
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "x": {
+          "description": "Linkerkant [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "description": "Onderkant [mm]; y loopt omhoog.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
