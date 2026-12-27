@@ -8,7 +8,7 @@
  * onder. Handmatig schuiven gaat via `components/zaagplan/ZaagDiagram.tsx`
  * en de pure functies in `lib/zaagplan/handmatig.ts`.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "../components/layout/PageHeader";
@@ -30,9 +30,17 @@ const inputClass =
 const thClass = "px-2 py-1.5 text-left text-xs font-medium uppercase tracking-wider text-on-surface-muted";
 const tdClass = "px-1 py-1 align-middle";
 
+/** Getal uit een invoerveld: spaties weg, komma als decimaalteken; bij punt én komma is het laatste het decimaalteken. */
 function getal(text: string, terugval: number): number {
-  const n = parseFloat(text.replace(",", "."));
-  return Number.isFinite(n) ? n : terugval;
+  const t = text.replace(/\s/g, "");
+  let genormaliseerd = t;
+  if (t.includes(",") && t.includes(".")) {
+    genormaliseerd = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  } else if (t.includes(",")) {
+    genormaliseerd = t.replace(",", ".");
+  }
+  const n = Number(genormaliseerd);
+  return genormaliseerd !== "" && Number.isFinite(n) ? n : terugval;
 }
 
 function mmOfM2(waarde: number, modus: ZaagModus): string {
@@ -49,6 +57,7 @@ export function Zaagplan({ modus }: { modus: ZaagModus }) {
   const geschiedenis = useZaagplanStore((s) => s.geschiedenis[modus]);
   const store = useZaagplanStore();
   const { voorraad, onderdelen, instellingen, resultaat, verouderd } = state;
+  const bekendeMaterialen = useMemo(() => new Set(voorraad.map((v) => v.naam.trim().toLowerCase())), [voorraad]);
   const [pdfBezig, setPdfBezig] = useState(false);
 
   const pasToe = useCallback(
@@ -275,7 +284,7 @@ export function Zaagplan({ modus }: { modus: ZaagModus }) {
             </thead>
             <tbody>
               {onderdelen.map((o) => {
-                const bekend = voorraad.some((v) => v.naam.trim().toLowerCase() === o.materiaal.trim().toLowerCase());
+                const bekend = bekendeMaterialen.has(o.materiaal.trim().toLowerCase());
                 return (
                   <tr key={o.id}>
                     <td className={tdClass}>

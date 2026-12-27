@@ -225,14 +225,63 @@ export function leesZaagBestand(tekst: string): ZaagBestand {
   const data = JSON.parse(tekst) as Partial<ZaagBestand>;
   if (data.schema !== "ohs-zaagplan") throw new Error("Dit is geen zaagplanbestand (schema ohs-zaagplan ontbreekt).");
   if (data.version !== 1) throw new Error(`Onbekende versie ${String(data.version)} van het zaagplanbestand.`);
+  const getal = (v: unknown): number | null => {
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    if (typeof v === "string" && v.trim() !== "") {
+      const n = Number(v.replace(",", "."));
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
+  };
+  const alsTekst = (v: unknown): string => (typeof v === "string" ? v : "");
+  const rij = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
   const modusState = (m: unknown, modus: ZaagModus): ZaagModusState => {
-    const s = (m ?? {}) as Partial<ZaagModusState>;
+    const s = rij(m) ?? {};
+    const voorraad: ZaagVoorraad[] = [];
+    for (const x of Array.isArray(s.voorraad) ? s.voorraad : []) {
+      const r = rij(x);
+      const lengte = r ? getal(r.lengte) : null;
+      if (!r || lengte === null || lengte <= 0) continue;
+      const aantal = r.aantal === null || r.aantal === undefined || r.aantal === "" ? null : getal(r.aantal);
+      voorraad.push({
+        id: alsTekst(r.id) || nieuwId("v"),
+        naam: alsTekst(r.naam),
+        lengte,
+        breedte: modus === "2d" ? getal(r.breedte) : null,
+        aantal: aantal === null ? null : Math.max(0, Math.floor(aantal)),
+      });
+    }
+    const onderdelen: ZaagOnderdeel[] = [];
+    for (const x of Array.isArray(s.onderdelen) ? s.onderdelen : []) {
+      const r = rij(x);
+      const lengte = r ? getal(r.lengte) : null;
+      if (!r || lengte === null || lengte <= 0) continue;
+      onderdelen.push({
+        id: alsTekst(r.id) || nieuwId("o"),
+        naam: alsTekst(r.naam),
+        lengte,
+        breedte: modus === "2d" ? getal(r.breedte) : null,
+        aantal: Math.max(1, Math.floor(getal(r.aantal) ?? 1)),
+        materiaal: alsTekst(r.materiaal),
+        nerf: Boolean(r.nerf),
+      });
+    }
+    const inst = rij(s.instellingen) ?? {};
+    const instellingen: ZaagInstellingen = {
+      kerf: Math.max(0, getal(inst.kerf) ?? STANDAARD_INSTELLINGEN.kerf),
+      maxDelen: Math.max(1, Math.floor(getal(inst.maxDelen) ?? STANDAARD_INSTELLINGEN.maxDelen)),
+      overlap: Math.max(0, getal(inst.overlap) ?? STANDAARD_INSTELLINGEN.overlap),
+      nerfAan: typeof inst.nerfAan === "boolean" ? inst.nerfAan : STANDAARD_INSTELLINGEN.nerfAan,
+    };
+    const res = rij(s.resultaat);
+    const resultaatGeldig =
+      res !== null && res.modus === modus && Array.isArray(res.staven) && Array.isArray(res.nietGeplaatst) && rij(res.samenvatting) !== null && rij(res.instellingen) !== null;
     return {
-      voorraad: Array.isArray(s.voorraad) ? s.voorraad : [],
-      onderdelen: Array.isArray(s.onderdelen) ? s.onderdelen : [],
-      instellingen: { ...STANDAARD_INSTELLINGEN, ...(s.instellingen ?? {}) },
-      resultaat: s.resultaat && s.resultaat.modus === modus ? s.resultaat : null,
-      verouderd: Boolean(s.verouderd),
+      voorraad,
+      onderdelen,
+      instellingen,
+      resultaat: resultaatGeldig ? (res as unknown as ZaagResultaat) : null,
+      verouderd: Boolean(s.verouderd) || (res !== null && !resultaatGeldig),
     };
   };
   return { schema: "ohs-zaagplan", version: 1, naam: typeof data.naam === "string" ? data.naam : "", d1: modusState(data.d1, "1d"), d2: modusState(data.d2, "2d") };

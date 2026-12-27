@@ -3,9 +3,10 @@
  *
  * Rekent de vaste gevallen uit `tests/verification/zaagplan_*` live door met
  * de TypeScript-kern en toetst ze met dezelfde `expected.json` als de
- * vitest-toets (`lib/zaagplan/verificatie.test.ts`). De referentie is de
- * vorige Python-kern met OR-Tools (exact minimum aantal staven); zie de
- * bronregel per geval. De kern is synchroon, dus dit rendert ook server-side.
+ * vitest-toets (`lib/zaagplan/verificatie.test.ts`). De referentie is voor 1D
+ * de vorige Python-kern met OR-Tools (exact minimum aantal staven) en voor 2D
+ * een handberekening; zie de bronregel per geval. De kern is synchroon, dus
+ * dit rendert ook server-side.
  */
 import { useMemo } from "react";
 
@@ -23,7 +24,7 @@ function Geval({ geval, uit }: { geval: ZaagGeval; uit: ToetsUitkomst }) {
           <span className="text-sm font-semibold text-on-surface">
             {verwacht.titel}{" "}
             <span className="rounded bg-surface-variant px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-on-surface-muted">
-              referentie OR-Tools
+              {verwacht.referentie.ortools_optimal ? "referentie OR-Tools" : "referentie handberekening"}
             </span>
           </span>
           <span className={uit.geslaagd ? "text-green-500" : "text-red-500"}>{uit.geslaagd ? "geslaagd" : "NIET geslaagd"}</span>
@@ -32,7 +33,7 @@ function Geval({ geval, uit }: { geval: ZaagGeval; uit: ToetsUitkomst }) {
           <thead className="text-on-surface-muted">
             <tr>
               <th className="font-medium">Grootheid</th>
-              <th className="font-medium">Oud (OR-Tools optimaal)</th>
+              <th className="font-medium">{verwacht.referentie.ortools_optimal ? "Oud (OR-Tools optimaal)" : "Handberekening"}</th>
               <th className="font-medium">Nieuw (Open Bouwlab)</th>
               <th className="font-medium">Toets</th>
             </tr>
@@ -57,7 +58,9 @@ function Geval({ geval, uit }: { geval: ZaagGeval; uit: ToetsUitkomst }) {
         )}
         {verwacht.toelichting && <p className="text-on-surface-muted">{verwacht.toelichting}</p>}
         <p className="text-on-surface-muted">
-          Toets: {verwacht.toets.uitleg} Bron: {verwacht.bron.beschrijving}, OR-Tools {verwacht.bron.ortools}, gedraaid {verwacht.bron.gedraaid}.{" "}
+          Toets: {verwacht.toets.uitleg} Bron: {verwacht.bron.beschrijving}
+          {verwacht.bron.ortools ? `, OR-Tools ${verwacht.bron.ortools}` : ""}, {verwacht.bron.ortools ? "gedraaid" : "nagerekend"} {verwacht.bron.gedraaid}.
+          {verwacht.bron.handberekening ? ` Handberekening: ${verwacht.bron.handberekening}` : ""}{" "}
           <code className="font-mono">{`tests/verification/${id}/`}</code>
         </p>
       </div>
@@ -72,14 +75,16 @@ export function HelpVerificatieZaagplan() {
 
   return (
     <div className="space-y-3" data-testid="help-verificatie-zaagplan">
-      <h3 className="mt-2 font-heading text-sm font-semibold uppercase tracking-wider text-on-surface-secondary">Zaagplan (1D, tegen OR-Tools)</h3>
+      <h3 className="mt-2 font-heading text-sm font-semibold uppercase tracking-wider text-on-surface-secondary">Zaagplan (1D tegen OR-Tools, 2D tegen handberekening)</h3>
       <p className="text-sm leading-relaxed text-on-surface-secondary">
-        De 1D-kern wordt vergeleken met de vorige zaagplan-backend (Python, OR-Tools, exact minimum aantal staven) op vaste gevallen:
-        een houtskeletbouwwand, een kozijnstaat, te weinig voorraad, te lange delen, veel kleine stukken, gemengde voorraad en een
-        grote staat van 70 regels. Per geval: niet meer afval dan de referentie, bij één onbeperkte voorraadmaat ook niet meer staven,
-        elk stuk precies één keer, zaagsnede meegeteld, herhaalbaar. De gevallen staan hier als voorbeeld; voorraadlengtes zijn geen
-        handelsnorm. De 2D-kern heeft geen externe referentie; die wordt getoetst op geldigheid (geen overlap, binnen de rand,
-        zaagsnede, nerf) in <code className="font-mono text-xs">lib/zaagplan/kern.test.ts</code>.
+        De 1D-kern wordt vergeleken met de vorige zaagplan-backend (Python, OR-Tools exact minimum aantal staven, plus de methoden
+        hybrid en ffd) op vaste gevallen: een houtskeletbouwwand, een kozijnstaat, te weinig voorraad, te lange delen, veel kleine
+        stukken, gemengde voorraad en een grote staat van 70 regels. Per geval: niet meer afval dan de beste oude methode, bij één
+        onbeperkte voorraadmaat ook niet meer staven dan OR-Tools, elk stuk precies één keer, zaagsnede meegeteld, herhaalbaar. De
+        2D-kern heeft geen externe referentie: drie gevallen met een handberekening van het aantal platen (met en zonder nerf), en
+        een toets op geldigheid (geen overlap, binnen de rand, zaagsnede aan alle kanten, nerf) op 400 willekeurige plaatstaten in{" "}
+        <code className="font-mono text-xs">lib/zaagplan/review.test.ts</code>. De gevallen staan hier als voorbeeld; maten zijn geen
+        handelsnorm.
       </p>
       <p
         className={`text-sm font-medium tabular-nums ${geslaagd < uitkomsten.length ? "text-red-500" : "text-on-surface"}`}

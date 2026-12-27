@@ -105,6 +105,11 @@ export function splitsStuk(
           deel: { index: i, totaal: n, origineleLengte: stuk.lengte },
         });
       }
+      // Bij een gebroken staaflengte kan het afronden een deel net te lang
+      // maken: dan exact gelijk verdelen.
+      if (delen.some((d) => d.lengte > maxLengte + EPS)) {
+        for (const d of delen) d.lengte = totaal / n;
+      }
       return delen;
     }
   }
@@ -179,9 +184,13 @@ export function bouwSamenvatting(
   };
 }
 
-/** Herbereken de samenvatting na een handmatige wijziging; rekentijd blijft staan. */
+/**
+ * Herbereken de samenvatting na een handmatige wijziging; rekentijd blijft
+ * staan. Lege staven blijven staan (de gebruiker haalt ze zelf weg) en tellen
+ * mee als ingekochte lengte, net als in het rapport.
+ */
 export function herbereken(res: ZaagResultaat): ZaagResultaat {
-  const staven = res.staven.filter((s) => s.stukken.length > 0);
+  const staven = res.staven;
   if (res.modus === "1d") {
     for (const st of staven) herpositioneer1d(st, res.instellingen.kerf);
   }

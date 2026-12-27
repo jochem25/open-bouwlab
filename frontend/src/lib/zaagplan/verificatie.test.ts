@@ -6,7 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { GEVALLEN_ZAAGPLAN, toetsGeval } from "./verificatie";
+import { GEVALLEN_ZAAGPLAN, referentieVan, toetsGeval } from "./verificatie";
 
 describe("zaagplan verificatiegevallen", () => {
   it("heeft minstens 10 gevallen met de drie verplichte soorten", () => {
@@ -27,13 +27,14 @@ describe("zaagplan verificatiegevallen", () => {
   it("vergelijkingstabel (oud OR-Tools naast nieuw)", () => {
     const rijen = GEVALLEN_ZAAGPLAN.map((g) => {
       const uit = toetsGeval(g);
-      const ref = g.verwacht.referentie.ortools_optimal;
+      const ref = referentieVan(g);
       const s = uit.resultaat.samenvatting;
-      return `| ${g.id.replace("zaagplan_", "")} | ${ref.staven} | ${s.aantalStaven} | ${Math.round(ref.afval_incl_kerf_mm)} | ${Math.round(s.afval)} | ${ref.afval_pct.toFixed(2)} | ${s.afvalPct.toFixed(2)} | ${ref.tijd_ms.toFixed(1)} | ${s.rekentijdMs.toFixed(1)} | ${g.verwacht.toets.max_niet_geplaatst} | ${s.nietGeplaatst} | ${s.ondergrens ?? "-"} | ${uit.geslaagd ? "ok" : "FOUT"} |`;
+      const grens = g.verwacht.toets.max_afval_incl_kerf_mm;
+      return `| ${g.id.replace("zaagplan_", "")} | ${ref.staven} | ${s.aantalStaven} | ${Math.round(ref.afval_incl_kerf_mm)} | ${grens === null ? "-" : Math.round(grens)} | ${Math.round(s.afval)} | ${ref.afval_pct.toFixed(2)} | ${s.afvalPct.toFixed(2)} | ${ref.tijd_ms === null ? "-" : ref.tijd_ms.toFixed(1)} | ${s.rekentijdMs.toFixed(1)} | ${g.verwacht.toets.max_niet_geplaatst} | ${s.nietGeplaatst} | ${s.ondergrens ?? "-"} | ${uit.geslaagd ? "ok" : "FOUT"} |`;
     });
     const tabel = [
-      "| geval | staven oud | staven nieuw | afval oud (mm) | afval nieuw (mm) | afval oud % | afval nieuw % | tijd oud (ms) | tijd nieuw (ms) | niet geplaatst verwacht | niet geplaatst nieuw | ondergrens | toets |",
-      "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+      "| geval | staven/platen oud | nieuw | afval oud (mm, 2D mm²) | grens (beste oude methode) | afval nieuw | afval oud % | afval nieuw % | tijd oud (ms) | tijd nieuw (ms) | niet geplaatst verwacht | niet geplaatst nieuw | ondergrens | toets |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
       ...rijen,
     ].join("\n");
     if (process.env.ZAAGPLAN_TABEL) writeFileSync(process.env.ZAAGPLAN_TABEL, `${tabel}\n`, "utf-8");

@@ -92,7 +92,11 @@ class Plaat {
     readonly breedte: number,
     readonly kerf: number,
   ) {
-    this.vrij = [{ x: 0, y: 0, w: lengte, h: breedte }];
+    // De plaat is intern met één zaagsnede vergroot en elk stuk neemt zijn
+    // zaagsnede rechts en onder mee (zie `plaats`). Zo blijft er ook links van
+    // en boven een al geplaatst stuk een zaagsnede vrij: de vrije rechthoek daar
+    // eindigt bij het stuk, en het nieuwe stuk heeft zelf l + kerf nodig.
+    this.vrij = [{ x: 0, y: 0, w: lengte + kerf, h: breedte + kerf }];
   }
 
   /** Beste positie voor maat l×b volgens de regel, of null. */
@@ -130,7 +134,7 @@ class Plaat {
     }
     let beste: { pos: { x: number; y: number; score: [number, number] }; o: (typeof opties)[number] } | null = null;
     for (const o of opties) {
-      const pos = this.zoek(o.l, o.b, regel);
+      const pos = this.zoek(o.l + this.kerf, o.b + this.kerf, regel);
       if (!pos) continue;
       if (!beste || pos.score[0] < beste.pos.score[0] - EPS || (Math.abs(pos.score[0] - beste.pos.score[0]) <= EPS && pos.score[1] < beste.pos.score[1] - EPS)) {
         beste = { pos, o };

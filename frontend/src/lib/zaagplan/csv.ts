@@ -58,14 +58,39 @@ export function splitsRegel(regel: string, scheiding: string): string[] {
   return uit;
 }
 
-function getal(tekst: string | undefined): number | null {
-  if (tekst === undefined) return null;
+/** Uitkomst van een getalcel: `waarde` null bij een lege cel; `fout` gezet bij onleesbaar of dubbelzinnig. */
+interface Getal {
+  waarde: number | null;
+  fout: string | null;
+}
+
+/**
+ * Lees een getal. Beide scheidingstekens aanwezig: het laatste is het
+ * decimaalteken ("1.234,5" en "1,234.5" → 1234.5). Eén scheidingsteken met
+ * precies drie cijfers erachter ("2.400", "1,250") is dubbelzinnig
+ * (duizendtal of decimaal) en wordt als fout gemeld, niet stil omgezet.
+ * Alleen een komma: decimale komma ("1234,5"). Alleen een punt: decimale punt.
+ */
+function getal(tekst: string | undefined): Getal {
+  if (tekst === undefined) return { waarde: null, fout: null };
   const t = tekst.trim().replace(/\s/g, "");
-  if (t === "") return null;
-  // "1.234,5" → 1234.5 ; "1234,5" → 1234.5 ; "1234.5" → 1234.5
-  const genormaliseerd = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
+  if (t === "") return { waarde: null, fout: null };
+  let genormaliseerd = t;
+  if (t.includes(",") && t.includes(".")) {
+    genormaliseerd = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  } else if (/^-?\d{1,3}([.,]\d{3})+$/.test(t)) {
+    return { waarde: null, fout: `dubbelzinnig getal '${tekst.trim()}' (duizendtal of decimaal?); schrijf bijvoorbeeld ${t.replace(/[.,]/g, "")} of ${t.replace(".", ",")}0` };
+  } else if (t.includes(",")) {
+    genormaliseerd = t.replace(",", ".");
+  }
   const n = Number(genormaliseerd);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? { waarde: n, fout: null } : { waarde: null, fout: `'${tekst.trim()}' is geen getal` };
+}
+
+/** Tekstcel: een beschermend apostrof voor formule-achtige tekst (zie `cel`) weer weghalen. */
+function tekstCel(cel: string | undefined): string {
+  if (cel === undefined) return "";
+  return /^'[=+\-@]/.test(cel) ? cel.slice(1) : cel;
 }
 
 function jaNee(tekst: string | undefined): boolean {
@@ -84,16 +109,45 @@ function kolomIndex(kop: string[]): Map<string, number> {
   return map;
 }
 
-function regels(tekst: string): { kop: string[]; data: string[][]; scheiding: string } | null {
-  const lijnen = tekst
-    .replace(/^\uFEFF/, "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !l.startsWith("#"));
-  const eerste = lijnen[0];
-  if (!eerste) return null;
+/**
+ * Kopregel en gegevensregels. Regels worden niet getrimd (een lege eerste cel
+ * bij tab-scheiding moet een lege cel blijven); lege regels vervallen.
+ * Commentaarregels met `#` worden alleen vóór de kopregel overgeslagen.
+ */
+function regels(inhoud: string): { kop: string[]; data: { nr: number; cellen: string[] }[]; scheiding: string } | null {
+  const lijnen = inhoud.replace(/^\uFEFF/, "").split(/\r?\n/);
+  let kopIndex = -1;
+  for (let i = 0; i < lijnen.length; i++) {
+    const l = (lijnen[i] ?? "").trim();
+    if (l.length > 0 && !l.startsWith("#")) {
+      kopIndex = i;
+      break;
+    }
+  }
+  if (kopIndex === -1) return null;
+  const eerste = lijnen[kopIndex] ?? "";
   const scheiding = detecteerScheiding(eerste);
-  return { kop: splitsRegel(eerste, scheiding), data: lijnen.slice(1).map((l) => splitsRegel(l, scheiding)), scheiding };
+  const data: { nr: number; cellen: string[] }[] = [];
+  for (let i = kopIndex + 1; i < lijnen.length; i++) {
+    const l = lijnen[i] ?? "";
+    if (l.trim().length === 0) continue;
+    data.push({ nr: i + 1, cellen: splitsRegel(l, scheiding) });
+  }
+  return { kop: splitsRegel(eerste.trim(), scheiding), data, scheiding };
+}
+
+/** Lees een verplichte maat (> 0) uit een cel; meldt de fout en geeft null terug. */
+function maat(cellen: string[], idx: Map<string, number>, veld: string, nr: number, fouten: string[]): number | null {
+  const g = getal(cellen[idx.get(veld) ?? -1]);
+  if (g.fout) {
+    fouten.push(`regel ${nr}: ${veld} ${g.fout}`);
+    return null;
+  }
+  if (g.waarde === null || g.waarde <= 0) {
+    fouten.push(`regel ${nr}: geen geldige ${veld}`);
+    return null;
+  }
+  return g.waarde;
 }
 
 export function leesOnderdelenCsv(tekst: string, modus: ZaagModus, standaardMateriaal = ""): CsvResultaat<ZaagOnderdeel> {
@@ -102,30 +156,41 @@ export function leesOnderdelenCsv(tekst: string, modus: ZaagModus, standaardMate
   const idx = kolomIndex(r.kop);
   const fouten: string[] = [];
   if (!idx.has("lengte")) return { rijen: [], fouten: ["kolom 'lengte' ontbreekt in de kopregel"] };
+  if (modus === "2d" && !idx.has("breedte")) return { rijen: [], fouten: ["kolom 'breedte' ontbreekt in de kopregel (2D)"] };
   const rijen: ZaagOnderdeel[] = [];
-  r.data.forEach((cellen, i) => {
-    const nr = i + 2;
-    const lengte = getal(cellen[idx.get("lengte") ?? -1]);
-    if (lengte === null || lengte <= 0) {
-      fouten.push(`regel ${nr}: geen geldige lengte`);
-      return;
+  for (const { nr, cellen } of r.data) {
+    const lengte = maat(cellen, idx, "lengte", nr, fouten);
+    if (lengte === null) continue;
+    let breedte: number | null = null;
+    if (modus === "2d") {
+      breedte = maat(cellen, idx, "breedte", nr, fouten);
+      if (breedte === null) continue;
     }
-    const breedte = idx.has("breedte") ? getal(cellen[idx.get("breedte") ?? -1]) : null;
-    if (modus === "2d" && (breedte === null || breedte <= 0)) {
-      fouten.push(`regel ${nr}: geen geldige breedte (2D)`);
-      return;
+    let aantal = 1;
+    if (idx.has("aantal")) {
+      const g = getal(cellen[idx.get("aantal") ?? -1]);
+      if (g.fout) {
+        fouten.push(`regel ${nr}: aantal ${g.fout}`);
+        continue;
+      }
+      if (g.waarde !== null) {
+        if (g.waarde < 1) {
+          fouten.push(`regel ${nr}: aantal moet minstens 1 zijn (${g.waarde})`);
+          continue;
+        }
+        aantal = Math.floor(g.waarde);
+      }
     }
-    const aantal = idx.has("aantal") ? getal(cellen[idx.get("aantal") ?? -1]) : 1;
     rijen.push({
       id: nieuwId("o"),
-      naam: cellen[idx.get("naam") ?? -1] ?? `Regel ${nr}`,
+      naam: tekstCel(cellen[idx.get("naam") ?? -1]) || `Regel ${nr}`,
       lengte,
-      breedte: modus === "2d" ? breedte : null,
-      aantal: aantal === null || aantal < 1 ? 1 : Math.floor(aantal),
-      materiaal: cellen[idx.get("materiaal") ?? -1] || standaardMateriaal,
+      breedte,
+      aantal,
+      materiaal: tekstCel(cellen[idx.get("materiaal") ?? -1]) || standaardMateriaal,
       nerf: idx.has("nerf") ? jaNee(cellen[idx.get("nerf") ?? -1]) : false,
     });
-  });
+  }
   return { rijen, fouten };
 }
 
@@ -135,35 +200,52 @@ export function leesVoorraadCsv(tekst: string, modus: ZaagModus): CsvResultaat<Z
   const idx = kolomIndex(r.kop);
   const fouten: string[] = [];
   if (!idx.has("lengte")) return { rijen: [], fouten: ["kolom 'lengte' ontbreekt in de kopregel"] };
+  if (modus === "2d" && !idx.has("breedte")) return { rijen: [], fouten: ["kolom 'breedte' ontbreekt in de kopregel (2D)"] };
   const rijen: ZaagVoorraad[] = [];
-  r.data.forEach((cellen, i) => {
-    const nr = i + 2;
-    const lengte = getal(cellen[idx.get("lengte") ?? -1]);
-    if (lengte === null || lengte <= 0) {
-      fouten.push(`regel ${nr}: geen geldige lengte`);
-      return;
+  for (const { nr, cellen } of r.data) {
+    const lengte = maat(cellen, idx, "lengte", nr, fouten);
+    if (lengte === null) continue;
+    let breedte: number | null = null;
+    if (modus === "2d") {
+      breedte = maat(cellen, idx, "breedte", nr, fouten);
+      if (breedte === null) continue;
     }
-    const breedte = idx.has("breedte") ? getal(cellen[idx.get("breedte") ?? -1]) : null;
-    if (modus === "2d" && (breedte === null || breedte <= 0)) {
-      fouten.push(`regel ${nr}: geen geldige breedte (2D)`);
-      return;
+    // aantal leeg = onbeperkt; 0 = niets beschikbaar; tekst = fout (niet stil onbeperkt)
+    let aantal: number | null = null;
+    if (idx.has("aantal")) {
+      const g = getal(cellen[idx.get("aantal") ?? -1]);
+      if (g.fout) {
+        fouten.push(`regel ${nr}: aantal ${g.fout}`);
+        continue;
+      }
+      if (g.waarde !== null) {
+        if (g.waarde < 0) {
+          fouten.push(`regel ${nr}: aantal mag niet negatief zijn (${g.waarde})`);
+          continue;
+        }
+        aantal = Math.floor(g.waarde);
+      }
     }
-    const aantalCel = idx.has("aantal") ? cellen[idx.get("aantal") ?? -1] : undefined;
-    const aantal = aantalCel === undefined || aantalCel.trim() === "" ? null : getal(aantalCel);
     rijen.push({
       id: nieuwId("v"),
-      naam: cellen[idx.get("naam") ?? -1] || cellen[idx.get("materiaal") ?? -1] || `Voorraad ${nr}`,
+      naam: tekstCel(cellen[idx.get("naam") ?? -1]) || tekstCel(cellen[idx.get("materiaal") ?? -1]) || `Voorraad ${nr}`,
       lengte,
-      breedte: modus === "2d" ? breedte : null,
-      aantal: aantal === null ? null : Math.max(0, Math.floor(aantal)),
+      breedte,
+      aantal,
     });
-  });
+  }
   return { rijen, fouten };
 }
 
+/**
+ * Eén cel schrijven. Tekst die met =, +, - of @ begint krijgt een apostrof
+ * ervoor, zodat een spreadsheet hem niet als formule uitvoert; `tekstCel()` haalt
+ * hem bij het inlezen weer weg.
+ */
 function cel(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return "";
-  const s = String(v);
+  let s = String(v);
+  if (typeof v === "string" && /^[=+\-@]/.test(s)) s = `'${s}`;
   return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

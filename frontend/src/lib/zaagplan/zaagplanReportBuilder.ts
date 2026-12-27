@@ -16,7 +16,9 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Hele millimeters zonder decimaal, anders één decimaal (zoals in de tekening). */
 function fmt(n: number, dec = 0): string {
+  if (dec === 0) return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : n.toFixed(1);
   return n.toFixed(dec);
 }
 

@@ -247,9 +247,19 @@ function beter(a: [number, number, number], b: [number, number, number]): boolea
   return false;
 }
 
-/** Aantal herstarts met verstoorde volgorde en de tijd (ms) waarna er geen nieuwe meer begint. */
+/**
+ * Herstarts met verstoorde volgorde: maximaal HERSTARTS, en bij grote staten
+ * minder (HERSTART_BUDGET / aantal stukken, minimaal HERSTARTS_MIN). Begrensd
+ * op werk en niet op kloktijd, zodat dezelfde invoer op elke machine hetzelfde
+ * zaagplan geeft.
+ */
 const HERSTARTS = 40;
-const HERSTART_TIJD_MS = 400;
+const HERSTARTS_MIN = 4;
+const HERSTART_BUDGET = 4000;
+
+export function aantalHerstarts(aantalStukken: number): number {
+  return Math.max(HERSTARTS_MIN, Math.min(HERSTARTS, Math.floor(HERSTART_BUDGET / Math.max(1, aantalStukken))));
+}
 
 /** Deterministische pseudo-toevalsreeks (LCG, 32 bit) zodat herstarts herhaalbaar zijn. */
 function reeks(zaad: number): () => number {
@@ -294,8 +304,8 @@ function strategieen(stukken: ZaagStuk[], voorraad: ZaagVoorraad[], kerf: number
 /**
  * Beste plan voor één materiaal: eerst alle strategieën op de aflopende
  * volgorde, daarna herstarts met verstoorde volgorde (vast zaad, dus
- * herhaalbaar) tot het aantal of de tijd op is. Stopt eerder als de
- * ondergrens voor het aantal staven is gehaald.
+ * herhaalbaar) tot het aantal op is. Stopt eerder als de ondergrens voor het
+ * aantal staven is gehaald.
  */
 function pakMateriaal(stukken: ZaagStuk[], voorraad: ZaagVoorraad[], kerf: number, ondergrens: number | null): Plan {
   const gesorteerd = stukken.slice().sort((a, b) => b.lengte - a.lengte || a.id.localeCompare(b.id));
@@ -312,10 +322,10 @@ function pakMateriaal(stukken: ZaagStuk[], voorraad: ZaagVoorraad[], kerf: numbe
     const b: Plan = beste;
     return b.nietGeplaatst.length === 0 && ondergrens !== null && b.staven.length <= ondergrens;
   };
-  const start = nu();
   const volgende = reeks(20261227);
-  for (let r = 1; r <= HERSTARTS && !klaar() && nu() - start < HERSTART_TIJD_MS; r++) {
-    const sterkte = r <= HERSTARTS / 2 ? 0.08 : 0.25;
+  const herstarts = aantalHerstarts(gesorteerd.length);
+  for (let r = 1; r <= herstarts && !klaar(); r++) {
+    const sterkte = r <= herstarts / 2 ? 0.08 : 0.25;
     for (const plan of strategieen(verstoord(gesorteerd, volgende, sterkte), voorraad, kerf, ["mbs"])) neem(plan, r);
   }
   return beste ?? { staven: [], nietGeplaatst: gesorteerd, naam: "geen" };

@@ -109,6 +109,7 @@ export function ZaagDiagram(p: ZaagDiagramProps) {
   const begin = (e: ReactPointerEvent, stuk: ZaagPlaatsing | ZaagStuk, bronStaafId: string | null, offsetX: number, offsetY: number) => {
     if (e.button !== 0) return;
     e.preventDefault(); // geen tekstselectie tijdens het slepen
+    wrapRef.current?.focus({ preventScroll: true }); // preventDefault blokkeert de focus; R en Delete moeten blijven werken
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const gedraaid = "gedraaid" in stuk ? stuk.gedraaid : false;
     const label = "nummer" in stuk ? stukLabel(stuk, modus).regel1 : stuk.naam;
@@ -122,11 +123,14 @@ export function ZaagDiagram(p: ZaagDiagramProps) {
     setSleep({ ...sleep, clientX: e.clientX, clientY: e.clientY, bewogen });
   };
 
+  const annuleer = () => setSleep(null);
+
   const eind = (e: ReactPointerEvent) => {
     if (!sleep) return;
     const s = sleep;
     setSleep(null);
-    if (!s.bewogen) return; // klik: alleen selecteren
+    const bewogen = s.bewogen || Math.hypot(e.clientX - s.startX, e.clientY - s.startY) > SLEEP_DREMPEL_PX;
+    if (!bewogen) return; // klik: alleen selecteren
     const doel = doelOnderPointer(e.clientX, e.clientY);
     if (!doel) return;
     if ("parkeer" in doel) {
@@ -214,6 +218,7 @@ export function ZaagDiagram(p: ZaagDiagramProps) {
               onPointerDown={(e) => begin(e, n.stuk, null, 0, 0)}
               onPointerMove={beweeg}
               onPointerUp={eind}
+              onPointerCancel={annuleer}
             >
               {n.stuk.naam} {n.stuk.lengte}
               {modus === "2d" ? ` × ${n.stuk.breedte}` : ""} <span className="opacity-60">· {n.reden}</span>
@@ -237,6 +242,7 @@ export function ZaagDiagram(p: ZaagDiagramProps) {
           onBegin={begin}
           onBeweeg={beweeg}
           onEind={eind}
+          onAnnuleer={annuleer}
           onVerwijder={() => p.onVerwijderStaaf(staaf.id)}
           verwijderLabel={t("zaagplan.staafVerwijderen")}
         />
@@ -267,6 +273,7 @@ interface StaafProps {
   onBegin: (e: ReactPointerEvent, stuk: ZaagPlaatsing, bronStaafId: string, offsetX: number, offsetY: number) => void;
   onBeweeg: (e: ReactPointerEvent) => void;
   onEind: (e: ReactPointerEvent) => void;
+  onAnnuleer: () => void;
   onVerwijder: () => void;
   verwijderLabel: string;
 }
@@ -331,6 +338,7 @@ function StaafWeergave(q: StaafProps) {
               }}
               onPointerMove={q.onBeweeg}
               onPointerUp={q.onEind}
+              onPointerCancel={q.onAnnuleer}
               data-stuk-id={s.id}
             >
               <rect

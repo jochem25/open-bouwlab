@@ -13,7 +13,7 @@
  *  - stuk past op zijn staaf/plaat (ongedraaid of gedraaid zoals opgegeven).
  */
 import type { ZaagInvoer, ZaagResultaat, ZaagStaaf } from "../../types/zaagplan";
-import { EPS, effectieveMaat, gebruikteLengte1d } from "./model";
+import { effectieveMaat, EPS, gebruikteLengte1d, materiaalSleutel } from "./model";
 
 export interface Controle {
   fouten: string[];
@@ -70,7 +70,7 @@ export function controleerStaaf(staaf: ZaagStaaf, kerf: number, modus: "1d" | "2
 }
 
 /** Volledige controle van een resultaat tegen zijn invoer. */
-export function controleerResultaat(res: ZaagResultaat, invoer: ZaagInvoer): Controle {
+export function controleerResultaat(res: ZaagResultaat, invoer: ZaagInvoer, opties: { legeStavenToegestaan?: boolean } = {}): Controle {
   const fouten: string[] = [];
   const kerf = res.instellingen.kerf;
 
@@ -116,8 +116,11 @@ export function controleerResultaat(res: ZaagResultaat, invoer: ZaagInvoer): Con
       if (res.modus === "2d" && p.gedraaid && res.instellingen.nerfAan && p.nerf) {
         fouten.push(`${st.id}: ${p.naam} is gedraaid terwijl de nerfrichting vast is`);
       }
+      if (materiaalSleutel(p.materiaal) !== materiaalSleutel(st.naam)) {
+        fouten.push(`${st.id}: ${p.naam} (${p.materiaal}) ligt op materiaal ${st.naam}`);
+      }
     }
-    if (st.stukken.length === 0) fouten.push(`${st.id}: lege staaf/plaat in het resultaat`);
+    if (st.stukken.length === 0 && !opties.legeStavenToegestaan) fouten.push(`${st.id}: lege staaf/plaat in het resultaat`);
   }
 
   // 3. Voorraadaantallen.

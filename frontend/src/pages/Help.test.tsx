@@ -39,9 +39,10 @@ describe("Help-pagina", () => {
 
   it("rendert de zaagplan-verificatie met alle gevallen geslaagd", () => {
     const html = renderToString(<Help initialSection="verificatie" />);
-    expect(html).toContain("Zaagplan (1D, tegen OR-Tools)");
+    expect(html).toContain("Zaagplan (1D tegen OR-Tools, 2D tegen handberekening)");
+    expect(html).toContain("zaagplan_2d-nerf-vast");
     expect(html).toContain("zaagplan_kozijnstaat");
-    expect(html).toMatch(/12 gevallen, 12 geslaagd/);
+    expect(html).toMatch(/15 gevallen, 15 geslaagd/);
   });
 
   it("Formules rendert de zaagplan-ondergrens", () => {

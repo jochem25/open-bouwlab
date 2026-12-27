@@ -1,0 +1,29 @@
+{
+  "modus": "2d",
+  "voorraad": [
+    {
+      "id": "v-plaat-2440x1220",
+      "naam": "plaat 18 mm (voorbeeld)",
+      "lengte": 2440,
+      "breedte": 1220,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-paneel",
+      "naam": "paneel",
+      "lengte": 1200,
+      "breedte": 600,
+      "aantal": 4,
+      "materiaal": "plaat 18 mm (voorbeeld)",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 4,
+    "maxDelen": 1,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

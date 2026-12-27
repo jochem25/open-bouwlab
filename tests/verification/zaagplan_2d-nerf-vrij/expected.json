@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "titel": "2D: dezelfde drie fronten met nerf uit: gedraaid op een plaat",
+  "soort": "referentie",
+  "toelichting": "Nerf uit: gedraaid naar 800 x 1000 passen er drie naast elkaar (3 x 800 + 2 x 4 = 2408 <= 2440, 1000 <= 1220): een plaat.",
+  "bron": {
+    "beschrijving": "Handberekening (indeling met de hand nagerekend, zie handberekening)",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "Geen externe 2D-referentie; het aantal platen volgt uit de passing van de maten met zaagsnede. Oppervlakten in mm².",
+    "handberekening": "Gedraaid 800 breed: 3 x 800 + 2 x 4 = 2408 <= 2440; 1000 <= 1220 -> 3 op 1 plaat."
+  },
+  "referentie": {
+    "handmatig": {
+      "staven": 1,
+      "voorraad_mm": 2976800,
+      "netto_mm": 2400000,
+      "afval_incl_kerf_mm": 576800,
+      "afval_pct": 19.38,
+      "total_waste_oud": null,
+      "niet_geplaatst": 0,
+      "tijd_ms": null,
+      "eenheid": "mm2"
+    }
+  },
+  "toets": {
+    "criterium": "staven_en_afval",
+    "max_staven": 1,
+    "max_afval_incl_kerf_mm": 576800,
+    "max_niet_geplaatst": 0,
+    "niet_geplaatst_gecorrigeerd": false,
+    "uitleg": "Open Bouwlab mag niet meer platen gebruiken dan de handberekening; afval volgt dan uit het aantal platen. Alle stukken geplaatst, zonder overlap, binnen de rand, met zaagsnede en nerf."
+  }
+}

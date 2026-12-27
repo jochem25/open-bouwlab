@@ -78,6 +78,6 @@
     "max_afval_incl_kerf_mm": 2006,
     "max_niet_geplaatst": 0,
     "niet_geplaatst_gecorrigeerd": false,
-    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de beste van de drie oude methoden (ortools_optimal, hybrid, ffd); bij een enkele onbeperkte voorraadmaat ook niet meer staven dan OR-Tools (bewezen minimum). Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
   }
 }

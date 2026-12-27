@@ -7,7 +7,7 @@
  */
 import type { ZaagPlaatsing, ZaagResultaat, ZaagStaaf, ZaagStuk, ZaagVoorraad } from "../../types/zaagplan";
 import { controleerStaaf } from "./controles";
-import { EPS, effectieveMaat, herbereken, herpositioneer1d } from "./model";
+import { EPS, effectieveMaat, herbereken, herpositioneer1d, materiaalSleutel } from "./model";
 import { magDraaien } from "./optimize2d";
 
 export type Uitkomst = { ok: true; resultaat: ZaagResultaat } | { ok: false; fout: string };
@@ -38,6 +38,12 @@ function neemWeg(res: ZaagResultaat, stukId: string): ZaagPlaatsing | ZaagStuk |
   return null;
 }
 
+/** Fouttekst als het stuk niet van het materiaal van de staaf/plaat is, anders null. */
+function materiaalFout(stuk: ZaagStuk, doel: ZaagStaaf): string | null {
+  if (materiaalSleutel(stuk.materiaal) === materiaalSleutel(doel.naam)) return null;
+  return `ander materiaal: ${stuk.naam} is ${stuk.materiaal || "zonder materiaal"}, de ${doel.naam} niet`;
+}
+
 function alsPlaatsing(s: ZaagPlaatsing | ZaagStuk): ZaagPlaatsing {
   return { ...s, nummer: 0, x: 0, y: 0, gedraaid: "gedraaid" in s ? s.gedraaid : false };
 }
@@ -56,21 +62,21 @@ export function parkeer(res: ZaagResultaat, stukId: string): Uitkomst {
   return { ok: true, resultaat: herbereken(r) };
 }
 
-/** 1D: zet een stuk op een staaf vóór positie `index` (einde = stukken.length). */
+/**
+ * 1D: zet een stuk op een staaf vóór positie `index`. De index telt in de
+ * staaf ZONDER het verplaatste stuk (zoals het diagram hem bepaalt), dus
+ * binnen dezelfde staaf is `index = stukken.length - 1` het einde.
+ */
 export function verplaats1d(res: ZaagResultaat, stukId: string, doelStaafId: string, index: number): Uitkomst {
   const r = kloon(res);
   const doel = r.staven.find((s) => s.id === doelStaafId);
   if (!doel) return { ok: false, fout: "staaf niet gevonden" };
-  const bronStaaf = r.staven.find((s) => s.stukken.some((p) => p.id === stukId));
-  let idx = index;
-  if (bronStaaf && bronStaaf.id === doel.id) {
-    const oud = doel.stukken.findIndex((p) => p.id === stukId);
-    if (oud !== -1 && oud < idx) idx--;
-  }
   const s = neemWeg(r, stukId);
   if (!s) return { ok: false, fout: "stuk niet gevonden" };
+  const mf = materiaalFout(s, doel);
+  if (mf) return { ok: false, fout: mf };
   const p = alsPlaatsing(s);
-  doel.stukken.splice(Math.max(0, Math.min(idx, doel.stukken.length)), 0, p);
+  doel.stukken.splice(Math.max(0, Math.min(index, doel.stukken.length)), 0, p);
   herpositioneer1d(doel, r.instellingen.kerf);
   const fouten = controleerStaaf(doel, r.instellingen.kerf, "1d");
   if (fouten.length > 0) return { ok: false, fout: `past niet: ${fouten[0]}` };
@@ -102,6 +108,8 @@ export function verplaats2d(
   if (!doel) return { ok: false, fout: "plaat niet gevonden" };
   const s = neemWeg(r, stukId);
   if (!s) return { ok: false, fout: "stuk niet gevonden" };
+  const mf = materiaalFout(s, doel);
+  if (mf) return { ok: false, fout: mf };
   const p = alsPlaatsing(s);
   if (gedraaid && !magDraaien(p, r.instellingen.nerfAan)) {
     return { ok: false, fout: "nerfrichting vast: dit stuk mag niet gedraaid worden" };
@@ -156,9 +164,13 @@ export function voegStaafToe(res: ZaagResultaat, v: ZaagVoorraad): Uitkomst {
     return { ok: false, fout: `voorraad ${v.naam} ${v.lengte} mm is op (${v.aantal} beschikbaar)` };
   }
   const r = kloon(res);
-  const n = r.staven.length + 1;
+  // Vaste, unieke id (geen tijdstempel): dezelfde handeling geeft dezelfde id.
+  const prefix = res.modus === "1d" ? "staaf" : "plaat";
+  const bestaand = new Set(r.staven.map((s) => s.id));
+  let n = r.staven.length + 1;
+  while (bestaand.has(`${prefix}-h${n}`)) n++;
   const staaf: ZaagStaaf = {
-    id: `${res.modus === "1d" ? "staaf" : "plaat"}-h${n}-${Date.now().toString(36)}`,
+    id: `${prefix}-h${n}`,
     voorraadId: v.id,
     naam: v.naam,
     lengte: v.lengte,
@@ -166,8 +178,7 @@ export function voegStaafToe(res: ZaagResultaat, v: ZaagVoorraad): Uitkomst {
     stukken: [],
   };
   r.staven.push(staaf);
-  // Niet via herbereken: die gooit lege staven weg. De samenvatting telt de lege staaf mee.
-  return { ok: true, resultaat: { ...r, samenvatting: herbereken({ ...r, staven: r.staven }).samenvatting } };
+  return { ok: true, resultaat: herbereken(r) };
 }
 
 /** Verwijder een staaf; haar stukken gaan naar de parkeerplaats. */

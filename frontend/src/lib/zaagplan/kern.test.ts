@@ -179,8 +179,10 @@ describe("handmatig schuiven", () => {
     expect(gep.ok).toBe(true);
     if (gep.ok) {
       expect(gep.resultaat.nietGeplaatst).toHaveLength(1);
-      expect(gep.resultaat.staven).toHaveLength(1);
-      expect(controleerResultaat(gep.resultaat, invoer).ok).toBe(true);
+      // De leeggehaalde staaf blijft staan tot de gebruiker hem weghaalt (review 27-12).
+      expect(gep.resultaat.staven).toHaveLength(2);
+      expect(gep.resultaat.staven.filter((s) => s.stukken.length === 0)).toHaveLength(1);
+      expect(controleerResultaat(gep.resultaat, invoer, { legeStavenToegestaan: true }).ok).toBe(true);
     }
   });
 
@@ -228,4 +230,13 @@ describe("CSV", () => {
     const uit = schrijfOnderdelenCsv(r.rijen, "2d");
     expect(leesOnderdelenCsv(uit, "2d").rijen[0]).toMatchObject({ lengte: 800, breedte: 400, nerf: true });
   });
+  it("CSV getallen: decimale komma, duizendtallen in beide conventies", () => {
+    const lees = (waarde: string) => leesOnderdelenCsv(`naam;lengte;aantal\nX;${waarde};1`, "1d", "m").rijen[0]?.lengte;
+    expect(lees("1234,5")).toBe(1234.5);
+    expect(lees("1.234,5")).toBe(1234.5);
+    expect(lees('"1,234.5"')).toBe(1234.5);
+    expect(lees("1234.5")).toBe(1234.5);
+    expect(lees("2 400")).toBe(2400);
+  });
+
 });

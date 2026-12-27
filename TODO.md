@@ -1,10 +1,12 @@
 # TODO
 
 ## Zaagplan (2026-12-27, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, O-2026-12-27-02)
-- [x] Module 1D en 2D met kern in de browser, handmatig schuiven, CSV/JSON, PDF-opbouw, Help en twaalf verificatiegevallen tegen OR-Tools (zie CHANGELOG)
+- [x] Module 1D en 2D met kern in de browser, handmatig schuiven, CSV/JSON, PDF-opbouw, Help en twaalf verificatiegevallen tegen OR-Tools plus drie 2D-gevallen met handberekening (zie CHANGELOG)
+- [x] Review tweede model (Opus 13 bevindingen, Ollama 12) verwerkt: 13 hersteld met tegenproeven (`review.test.ts`), rest onjuist of bewust niet (zie LEVERING.md §6)
 - [ ] PDF-knop end-to-end testen zodra rapport.openbouwlab.nl vanuit de app bereikbaar is (27-12: forward-auth-redirect vanuit de dev-proxy, alle modules); daarna de tekeningen op papier beoordelen (leesbaarheid labels bij veel kleine stukken)
-- [ ] Review door tweede model verwerken; merge en livegang alleen na apart go van Jochem (geen push gedaan)
-- [ ] 2D-kern heeft geen externe referentie: nog toetsen tegen een bekende plaatindeling of de oude maxrects-packer op dezelfde gevallen (alleen geldigheidscontroles nu)
+- [ ] Merge en livegang alleen na apart go van Jochem (geen push gedaan)
+- [ ] 2D-kern: naast de drie handberekende gevallen en de fuzz op geldigheid nog toetsen tegen de oude maxrects-packer op een grotere plaatstaat (optimaliteit)
+- [ ] Handmatig: slepen op een echt touchscherm testen (pointer events, `touch-action: none`); kern `herbereken` muteert posities in de doorgegeven staven (callers klonen eerst; defensief klonen is netter)
 - [ ] Guillotine-modus (alleen doorgaande zaagsneden) voor platenzagen; nu vrije MaxRects-indeling
 - [ ] Zaagplan opslaan bij het project of op de server (nu localStorage en JSON-bestand), Tauri-webview niet getest
 - [ ] Restlengtes als voorraad terugvoeren (reststukken uit een vorig zaagplan)

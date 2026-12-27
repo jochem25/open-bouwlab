@@ -1,0 +1,29 @@
+{
+  "modus": "2d",
+  "voorraad": [
+    {
+      "id": "v-plaat-2440x1220",
+      "naam": "plaat 18 mm (voorbeeld)",
+      "lengte": 2440,
+      "breedte": 1220,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-front",
+      "naam": "front",
+      "lengte": 1000,
+      "breedte": 800,
+      "aantal": 3,
+      "materiaal": "plaat 18 mm (voorbeeld)",
+      "nerf": true
+    }
+  ],
+  "instellingen": {
+    "kerf": 4,
+    "maxDelen": 1,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}
