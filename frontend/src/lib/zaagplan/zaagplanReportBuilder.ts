@@ -14,7 +14,7 @@ import { organisatieNaam } from "../../store/organisatieStore";
 import type { ZaagResultaat, ZaagVoorraad } from "../../types/zaagplan";
 import { svgToPngBase64 } from "../glaserSvg";
 import { effectieveMaat } from "./model";
-import { type Pagina1d, type Pagina2d, groepeerStaven, nummerBereik, paginas1d, paginas2d } from "./zaagplanPdf";
+import { type Pagina1d, type Pagina2d, groepeerStaven, nummerBereik, paginas1d, paginas2d, schaal2d } from "./zaagplanPdf";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -233,9 +233,14 @@ function buildStuklijst(arg: ZaagReportInput): Record<string, unknown> {
       }
     });
     content.push({ type: "spacer", height_mm: 4 });
+    const gedraaid = schaal2d(r.staven).gedraaid;
+    content.push({
+      type: "paragraph",
+      text: `Positie per stuk in mm: x langs de plaatlengte, y langs de plaatbreedte, gemeten vanaf de hoek 0,0 van de plaat. In de tekening ligt die hoek ${gedraaid ? "rechtsboven; x loopt naar beneden en y naar links" : "linksboven; x loopt naar rechts en y naar beneden"} (zie de markering 0,0 op elke plaat).`,
+    });
     content.push({
       type: "table",
-      title: "Positie per stuk (x langs de plaatlengte, y langs de breedte, vanaf de linkerbovenhoek)",
+      title: "Positie per stuk",
       headers: ["Nr", "Plaat", "Onderdeel", "Maat (mm)", "Positie x, y (mm)", "Gedraaid"],
       rows: perStuk,
     });

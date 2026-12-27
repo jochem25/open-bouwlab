@@ -19,9 +19,11 @@ import {
   paginas1d,
   paginas2d,
   pastTekst,
+  reeksenOnder,
   rijenPerPagina,
   schaal1d,
   schaal2d,
+  tekstBreedte,
   verdeelInPaginas,
 } from "./zaagplanPdf";
 
@@ -178,5 +180,72 @@ describe("rapport-JSON", () => {
     const stuklijst = secties.find((s) => s.title === "Stuklijst");
     const posities = stuklijst?.content.find((c) => c.type === "table" && c.title?.startsWith("Positie per stuk"));
     expect(posities?.rows).toHaveLength(r.samenvatting.aantalStukken);
+    // review Opus 27-12 #1: bij een gedraaide tekening ligt de oorsprong rechtsboven; dat staat in de tabeltitel en in de tekening
+    expect(schaal2d(r.staven).gedraaid).toBe(true);
+    const uitleg = stuklijst?.content.find((c) => c.type === "paragraph" && (c as { text?: string }).text?.startsWith("Positie per stuk")) as { text?: string } | undefined;
+    expect(uitleg?.text).toContain("rechtsboven; x loopt naar beneden en y naar links");
+    // de markering staat na de stukken in de SVG, anders ligt een stuk op 0,0 eroverheen
+    const svg = paginas2d(r.staven)[1]?.svg ?? "";
+    expect(svg).toContain("0,0 · x ↓ · y ←");
+    expect(svg.lastIndexOf("<rect")).toBeLessThan(svg.indexOf("0,0 · x ↓ · y ←"));
+  });
+});
+
+describe("reviewherstel 27-12 (Opus)", () => {
+  const stuk = (nummer: number, naam: string, lengte: number, breedte: number | null, x: number, onderdeelId = "o") => ({
+    id: `${onderdeelId}#${nummer}`,
+    onderdeelId,
+    naam,
+    lengte,
+    breedte,
+    materiaal: "m",
+    nerf: false,
+    nummer,
+    x,
+    y: 0,
+    gedraaid: false,
+  });
+
+  it("#2 2D: een strook van 600 × 150 op een gedraaide plaat krijgt naam en maat op een kleinere letter, niet alleen het nummer", () => {
+    // tekenvlak 75,6 breed × 302 hoog (schaal 0,504 van 2440 × 1220 op A4); op 18 past "7. Strook" niet, op 13 wel
+    const l = kiesLabel(stuk(7, "Strook", 600, 150, 0), "2d", 75.6, 302, 18);
+    expect(l.regels).toEqual(["7. Strook", "600 × 150"]);
+    expect(l.fs).toBeGreaterThanOrEqual(13);
+    expect(l.fs).toBeLessThan(18);
+  });
+
+  it("#3 1D: zestig klossen van 40 mm krijgen één bereik onder de balk in plaats van zestig overlappende nummers", () => {
+    const kerf = 3;
+    const stukken = Array.from({ length: 60 }, (_, i) => stuk(i + 1, "Klos", 40, null, i * (40 + kerf)));
+    const staaf: ZaagStaaf = { id: "s1", voorraadId: "v", naam: "lat", lengte: 5400, breedte: 0, stukken };
+    const svg = paginas1d([staaf], kerf)[0]?.svg ?? "";
+    expect(svg).toContain(">1–60<");
+    expect(svg).not.toContain(">10<");
+    expect(svg).not.toContain(">59<");
+  });
+
+  it("#3 1D: losse smalle stukken van verschillende onderdelen: een nummer dat het vorige zou raken vervalt", () => {
+    const onder = [
+      { p: stuk(10, "a", 40, null, 0, "a"), x: 8, bw: 7.3 },
+      { p: stuk(11, "b", 40, null, 43, "b"), x: 15.8, bw: 7.3 },
+      { p: stuk(12, "c", 40, null, 400, "c"), x: 80, bw: 7.3 },
+    ];
+    expect(reeksenOnder(onder).map((r) => r.label)).toEqual(["10", "12"]);
+  });
+
+  it("#4 1D: het lengtelabel naast een staaf die bijna zo lang is als de langste wordt weggelaten", () => {
+    const staven: ZaagStaaf[] = [
+      { id: "a", voorraadId: "v1", naam: "lang", lengte: 5400, breedte: 0, stukken: [] },
+      { id: "b", voorraadId: "v2", naam: "bijna", lengte: 5390, breedte: 0, stukken: [] },
+      { id: "c", voorraadId: "v3", naam: "kort", lengte: 2700, breedte: 0, stukken: [] },
+    ];
+    const svg = paginas1d(staven, 3)[0]?.svg ?? "";
+    expect(svg).not.toContain(">5390<");
+    expect(svg).toContain(">2700<");
+  });
+
+  it("#5 hoofdletters tellen zwaarder in de breedteschatting", () => {
+    expect(tekstBreedte("BOVENREGEL", 13)).toBeGreaterThan(tekstBreedte("bovenregel", 13));
+    expect(tekstBreedte("BOVENREGEL", 13)).toBeCloseTo(10 * 0.72 * 13 + 6, 6);
   });
 });

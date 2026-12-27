@@ -44,9 +44,15 @@ function fmt(n: number): string {
   return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : n.toFixed(1);
 }
 
-/** Geschatte tekstbreedte (Helvetica, gemiddeld 0,56 em per teken) past in `breedte`. */
+/** Geschatte tekstbreedte in eenheden (Helvetica: hoofdletters ≈ 0,72 em, overige tekens ≈ 0,56 em) plus 6 speling. */
+export function tekstBreedte(tekst: string, fontSize: number): number {
+  let b = 0;
+  for (const ch of tekst) b += ch >= "A" && ch <= "Z" ? 0.72 : 0.56;
+  return b * fontSize + 6;
+}
+
 export function pastTekst(tekst: string, fontSize: number, breedte: number): boolean {
-  return tekst.length * fontSize * 0.56 + 6 <= breedte;
+  return tekstBreedte(tekst, fontSize) <= breedte;
 }
 
 function tekst(x: number, y: number, inhoud: string, fs: number, opties: { anchor?: string; bold?: boolean; kleur?: string } = {}): string {
@@ -65,10 +71,16 @@ function arcering(id: string): string {
 export function kiesLabel(p: ZaagPlaatsing, modus: "1d" | "2d", bw: number, bh: number, fs = FS): { regels: string[]; fs: number; onder: boolean } {
   const lbl = stukLabel(p, modus);
   const nr = String(p.nummer);
-  const tweeRegels = bh >= 2 * fs + 6;
-  if (tweeRegels && pastTekst(lbl.regel1, fs, bw) && pastTekst(lbl.regel2, fs, bw)) return { regels: [lbl.regel1, lbl.regel2], fs, onder: false };
-  if (tweeRegels && pastTekst(nr, fs, bw) && pastTekst(lbl.regel2, fs, bw)) return { regels: [nr, lbl.regel2], fs, onder: false };
+  // Van groot naar klein (nooit onder FS): de eerste grootte waarop naam én maat passen wint,
+  // daarna nummer én maat, pas dan alleen het nummer.
+  for (let f = Math.max(fs, FS); f >= FS; f--) {
+    if (bh >= 2 * f + 6 && pastTekst(lbl.regel1, f, bw) && pastTekst(lbl.regel2, f, bw)) return { regels: [lbl.regel1, lbl.regel2], fs: f, onder: false };
+  }
+  for (let f = Math.max(fs, FS); f >= FS; f--) {
+    if (bh >= 2 * f + 6 && pastTekst(nr, f, bw) && pastTekst(lbl.regel2, f, bw)) return { regels: [nr, lbl.regel2], fs: f, onder: false };
+  }
   if (pastTekst(nr, fs, bw) && bh >= fs + 4) return { regels: [nr], fs, onder: false };
+  if (pastTekst(nr, FS, bw) && bh >= FS + 4) return { regels: [nr], fs: FS, onder: false };
   if (pastTekst(nr, FS_KLEIN, bw) && bh >= FS_KLEIN + 3) return { regels: [nr], fs: FS_KLEIN, onder: false };
   return { regels: [nr], fs: FS_KLEIN, onder: true };
 }
@@ -152,10 +164,15 @@ function rij1d(g: StaafGroep, y: number, schaal: number, kerf: number, kleuren: 
   const by = y + BALK_Y;
   d.push(arcering(`arc-${st.id}`));
   d.push(`<rect x="${MARGE}" y="${by}" width="${bw0.toFixed(2)}" height="${BALK_H}" fill="url(#arc-${esc(st.id)})" stroke="${KLEUR.rand}" stroke-width="1"/>`);
-  if (st.lengte < maxL - 1e-6) {
+  // Lengte naast een kortere staaf, alleen als het in de afbeelding past (de titelregel noemt de lengte ook).
+  if (st.lengte < maxL - 1e-6 && MARGE + bw0 + 6 + tekstBreedte(fmt(st.lengte), FS_KLEIN) <= PDF_BREEDTE) {
     d.push(tekst(MARGE + bw0 + 6, by + BALK_H / 2 + 4, `${fmt(st.lengte)}`, FS_KLEIN, { kleur: KLEUR.tekstMuted }));
   }
-  for (const p of st.stukken) {
+  // Stukken die te smal zijn voor een nummer in de balk: nummer eronder. Aaneengesloten smalle
+  // stukken van hetzelfde onderdeel krijgen samen één bereik ("10–34"), anders lopen de nummers over elkaar.
+  const stukken = [...st.stukken].sort((a, b) => a.x - b.x);
+  const onder: { p: ZaagPlaatsing; x: number; bw: number }[] = [];
+  for (const p of stukken) {
     const x = MARGE + p.x * schaal;
     const bw = p.lengte * schaal;
     const kleur = stukKleur(kleuren.get(p.onderdeelId) ?? 0);
@@ -166,7 +183,7 @@ function rij1d(g: StaafGroep, y: number, schaal: number, kerf: number, kleuren: 
     const lbl = kiesLabel(p, "1d", bw, BALK_H);
     const cx = x + bw / 2;
     if (lbl.onder) {
-      d.push(tekst(cx, y + ONDER_Y, lbl.regels[0] ?? "", lbl.fs, { anchor: "middle" }));
+      onder.push({ p, x, bw });
     } else if (lbl.regels.length === 2) {
       d.push(tekst(cx, by + 19, lbl.regels[0] ?? "", lbl.fs, { anchor: "middle", bold: true }));
       d.push(tekst(cx, by + 37, lbl.regels[1] ?? "", lbl.fs, { anchor: "middle" }));
@@ -174,7 +191,36 @@ function rij1d(g: StaafGroep, y: number, schaal: number, kerf: number, kleuren: 
       d.push(tekst(cx, by + BALK_H / 2 + lbl.fs / 2 - 1, lbl.regels[0] ?? "", lbl.fs, { anchor: "middle", bold: true }));
     }
   }
+  for (const r of reeksenOnder(onder)) d.push(tekst(r.cx, y + ONDER_Y, r.label, FS_KLEIN, { anchor: "middle" }));
   return d.join("");
+}
+
+/** Labels onder de balk: één bereik per aaneengesloten reeks smalle stukken van hetzelfde onderdeel; een label dat het vorige raakt vervalt. */
+export function reeksenOnder(onder: { p: ZaagPlaatsing; x: number; bw: number }[]): { cx: number; label: string }[] {
+  const uit: { cx: number; label: string }[] = [];
+  let i = 0;
+  let vorigeRechts = Number.NEGATIVE_INFINITY;
+  while (i < onder.length) {
+    const eerste = onder[i];
+    if (!eerste) break;
+    let j = i;
+    while (j + 1 < onder.length) {
+      const a = onder[j];
+      const b = onder[j + 1];
+      if (!a || !b || b.p.onderdeelId !== a.p.onderdeelId || b.p.nummer !== a.p.nummer + 1 || b.x > a.x + a.bw + 3 * a.bw) break;
+      j++;
+    }
+    const laatste = onder[j] ?? eerste;
+    const label = j > i ? `${eerste.p.nummer}–${laatste.p.nummer}` : String(eerste.p.nummer);
+    const cx = (eerste.x + laatste.x + laatste.bw) / 2;
+    const halve = (tekstBreedte(label, FS_KLEIN) - 6) / 2;
+    if (cx - halve >= vorigeRechts + 2) {
+      uit.push({ cx, label });
+      vorigeRechts = cx + halve;
+    }
+    i = j + 1;
+  }
+  return uit;
 }
 
 /**
@@ -278,6 +324,16 @@ export function paginaPlaat2d(plaat: ZaagStaaf, index: number, totaal: number, s
     } else {
       d.push(tekst(cx, cy + lbl.fs / 2 - 1, lbl.regels[0] ?? "", lbl.fs, { anchor: "middle", bold: true }));
     }
+  }
+  // Oorsprong van de posities in de stuklijst (plaatcoördinaat 0,0): linksboven, of rechtsboven als de
+  // tekening gedraaid is. Na de stukken getekend, anders ligt een stuk op 0,0 eroverheen.
+  {
+    const o = rechthoek(0, 0, 0, 0);
+    const assen = s.gedraaid ? "0,0 · x ↓ · y ←" : "0,0 · x → · y ↓";
+    const bOrsprong = tekstBreedte(assen, FS_KLEIN) + 4;
+    const ox = s.gedraaid ? o.X - bOrsprong - 2 : o.X + 2;
+    d.push(`<rect x="${ox.toFixed(2)}" y="${(o.Y + 2).toFixed(2)}" width="${bOrsprong.toFixed(2)}" height="${FS_KLEIN + 5}" fill="${KLEUR.achtergrond}" stroke="${KLEUR.rand}" stroke-width="0.6"/>`);
+    d.push(tekst(ox + 2, o.Y + FS_KLEIN + 3, assen, FS_KLEIN, { kleur: KLEUR.tekst }));
   }
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${PDF_BREEDTE}" height="${h}" viewBox="0 0 ${PDF_BREEDTE} ${h}">${d.join("")}</svg>`,
