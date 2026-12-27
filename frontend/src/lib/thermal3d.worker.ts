@@ -34,5 +34,5 @@ self.onmessage = async (e: MessageEvent<WorkerVraag>) => {
   } catch (err) {
     antwoord = { fout: err instanceof Error ? err.message : String(err) };
   }
-  self.postMessage(antwoord, overdracht);
+  self.postMessage(antwoord, { transfer: overdracht });
 };

@@ -1,0 +1,108 @@
+/**
+ * Beeldfuncties van het 3D-detail: temperatuur op een punt van het veld,
+ * bemonstering van een snijvlak en isothermen daarop (marching squares, eenvoudig).
+ * Pure functies, los van three.js.
+ */
+import type { T3dVeld } from "../types/thermal3d";
+import type { As } from "./thermal3dModel";
+
+export { isothermNiveaus } from "./thermal2dBeeld";
+
+/** Index van het interval [lijnen[i], lijnen[i+1]) met v erin; -1 buiten het rooster. */
+export function celIndex(lijnen: number[], v: number): number {
+  const n = lijnen.length;
+  if (n < 2 || v < lijnen[0]! || v > lijnen[n - 1]!) return -1;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (lijnen[mid]! <= v) lo = mid;
+    else hi = mid;
+  }
+  return Math.min(lo, n - 2);
+}
+
+/** Celtemperatuur op een punt; NaN buiten het materiaal. */
+export function temperatuurOp3d(veld: T3dVeld, x: number, y: number, z: number): number {
+  const i = celIndex(veld.x, x);
+  const j = celIndex(veld.y, y);
+  const k = celIndex(veld.z, z);
+  if (i < 0 || j < 0 || k < 0) return NaN;
+  const nx = veld.x.length - 1;
+  const ny = veld.y.length - 1;
+  return veld.t[(k * ny + j) * nx + i]!;
+}
+
+/** 2D-assen (horizontaal, verticaal) van een snijvlak loodrecht op `as`. */
+export function snedeAssen3d(as: As): [As, As] {
+  return as === "z" ? ["x", "y"] : as === "y" ? ["x", "z"] : ["y", "z"];
+}
+
+export interface Bemonstering {
+  /** Rastermaat in beide richtingen. */
+  n: number;
+  /** Bereik van de twee vlakassen [mm]. */
+  h0: number;
+  h1: number;
+  v0: number;
+  v1: number;
+  /** Temperaturen, rij voor rij (v buiten, h binnen); NaN = leeg. */
+  t: Float32Array;
+}
+
+/** Bemonstert het veld op een regelmatig n×n-raster in het vlak `as` = `plaats`. */
+export function bemonsterSnede(veld: T3dVeld, as: As, plaats: number, n = 192): Bemonstering {
+  const [h, v] = snedeAssen3d(as);
+  const bereik = (a: As) => [veld[a][0]!, veld[a][veld[a].length - 1]!] as const;
+  const [h0, h1] = bereik(h);
+  const [v0, v1] = bereik(v);
+  const t = new Float32Array(n * n);
+  const p: Record<As, number> = { x: 0, y: 0, z: 0 };
+  p[as] = plaats;
+  for (let r = 0; r < n; r++) {
+    p[v] = v0 + ((r + 0.5) / n) * (v1 - v0);
+    for (let c = 0; c < n; c++) {
+      p[h] = h0 + ((c + 0.5) / n) * (h1 - h0);
+      t[r * n + c] = temperatuurOp3d(veld, p.x, p.y, p.z);
+    }
+  }
+  return { n, h0, h1, v0, v1, t };
+}
+
+/** Lijnstukken van een isotherm in rastercoördinaten (kolom, rij) van de bemonstering. */
+export function isothermOpSnede(b: Bemonstering, niveau: number): [number, number, number, number][] {
+  const { n, t } = b;
+  const uit: [number, number, number, number][] = [];
+  const kruising = (a: number, bb: number) => (a - niveau) / (a - bb);
+  for (let r = 0; r + 1 < n; r++) {
+    for (let c = 0; c + 1 < n; c++) {
+      const v00 = t[r * n + c]!;
+      const v10 = t[r * n + c + 1]!;
+      const v01 = t[(r + 1) * n + c]!;
+      const v11 = t[(r + 1) * n + c + 1]!;
+      if ([v00, v10, v01, v11].some((x) => Number.isNaN(x))) continue;
+      const punten: [number, number][] = [];
+      if ((v00 - niveau) * (v10 - niveau) < 0) punten.push([c + kruising(v00, v10), r]);
+      if ((v01 - niveau) * (v11 - niveau) < 0) punten.push([c + kruising(v01, v11), r + 1]);
+      if ((v00 - niveau) * (v01 - niveau) < 0) punten.push([c, r + kruising(v00, v01)]);
+      if ((v10 - niveau) * (v11 - niveau) < 0) punten.push([c + 1, r + kruising(v10, v11)]);
+      if (punten.length === 2) uit.push([punten[0]![0], punten[0]![1], punten[1]![0], punten[1]![1]]);
+      else if (punten.length === 4) {
+        uit.push([punten[0]![0], punten[0]![1], punten[2]![0], punten[2]![1]], [punten[1]![0], punten[1]![1], punten[3]![0], punten[3]![1]]);
+      }
+    }
+  }
+  return uit;
+}
+
+/** Laagste en hoogste temperatuur in het veld (zonder NaN). */
+export function bereik(veld: T3dVeld): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of veld.t) {
+    if (Number.isNaN(v)) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return Number.isFinite(min) ? [min, max] : [0, 1];
+}

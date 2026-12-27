@@ -9,6 +9,7 @@ import { createRoom } from "../../lib/roomDefaults";
 import { useRunCalculation } from "../../hooks/useRunCalculation";
 import { useToastStore } from "../../store/toastStore";
 import { useDetail2dStore } from "../../store/detail2dStore";
+import { useDetail3dStore } from "../../store/detail3dStore";
 
 export default function VertrekkenTab() {
   const { t } = useTranslation("ribbon");
@@ -17,6 +18,8 @@ export default function VertrekkenTab() {
   const { pathname } = useLocation();
   const detail2dBezig = useDetail2dStore((s) => s.bezig);
   const vraagDetail2d = useDetail2dStore((s) => s.vraagBerekening);
+  const detail3dBezig = useDetail3dStore((s) => s.bezig);
+  const vraagDetail3d = useDetail3dStore((s) => s.vraagBerekening);
   const addRoom = useProjectStore((s) => s.addRoom);
   const project = useProjectStore((s) => s.project);
   const isCalculating = useProjectStore((s) => s.isCalculating);
@@ -50,6 +53,19 @@ export default function VertrekkenTab() {
           label={detail2dBezig ? tc("detail2d.bezig") : t("vertrekken.calculate")}
           disabled={detail2dBezig}
           onClick={vraagDetail2d}
+        />
+      </RibbonGroup>
+    );
+  }
+
+  if (pathname === "/detail-3d") {
+    return (
+      <RibbonGroup label={tc("detail3d.titel")}>
+        <RibbonButton
+          icon={calculatorIcon}
+          label={detail3dBezig ? tc("detail3d.bezig") : t("vertrekken.calculate")}
+          disabled={detail3dBezig}
+          onClick={vraagDetail3d}
         />
       </RibbonGroup>
     );
