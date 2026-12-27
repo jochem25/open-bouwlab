@@ -726,10 +726,11 @@ export function herstelDetail3d(ruw: unknown): Detail3d | null {
     : [];
   const r = (d.raster ?? {}) as Partial<Raster3d>;
   const raster: Raster3d = {
-    minCel: isGetal(r.minCel) && r.minCel > 0 ? r.minCel : basis.raster.minCel,
+    // Zelfde grenzen als de kern (berekening.rs): anders kan de schatting in de browser al vastlopen.
+    minCel: isGetal(r.minCel) && r.minCel >= 0.001 ? r.minCel : basis.raster.minCel,
     maxCel: isGetal(r.maxCel) && r.maxCel > 0 ? r.maxCel : basis.raster.maxCel,
     groei: isGetal(r.groei) && r.groei >= 1 && r.groei <= 2 ? r.groei : basis.raster.groei,
-    minAantal: isGetal(r.minAantal) && r.minAantal >= 1 ? Math.round(r.minAantal) : basis.raster.minAantal,
+    minAantal: isGetal(r.minAantal) && r.minAantal >= 1 && r.minAantal <= 100 ? Math.round(r.minAantal) : basis.raster.minAantal,
   };
   const vb = d.voorbeeld as Voorbeeld | null | undefined;
   const voorbeeld = vb && typeof vb === "object" && (["hoekMetDak", "balkDoorGevel", "ankerDoorIsolatie"] as string[]).includes(vb.soort) && vb.parameters && typeof vb.parameters === "object" ? { soort: vb.soort, parameters: parameters(vb.soort, vb.parameters) } : null;

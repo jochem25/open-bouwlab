@@ -3,7 +3,9 @@
 ## 3D-detail, puntkoudebruggen (2026-12-27, branch `agent/open-bouwlab-3d/O-2026-12-27-03`, O-2026-12-27-03)
 - [x] Rekenkern `thermal3d-core` + WASM, toetsing met vooraf vastgelegde toleranties (wand 1D, 2D doorgetrokken, analytische balk, symmetrie, balans, verfijning, twee externe 3D-gevallen buiten de repo), rekentijd en geheugen gemeten (zie CHANGELOG)
 - [x] Scherm `/detail-3d` met drie voorbeelden, χ-aftrekking, f-toets Bbl, 3D-beeld met snijvlak, bestand, rapportblad, Help, vitest
-- [ ] Review tweede model (Opus) en Ollama verwerken (loopt 27-12; zie LEVERING.md in `%KBA_SHARED%/uitvoer/open-bouwlab/O-2026-12-27-03-3d/`)
+- [x] Review tweede model (Opus 21 bevindingen + normaanvullingen, Ollama 19 + 1 eigen) verwerkt 27-12: 24 hersteld met tegenproeven, 15 onjuist, 2 bewust niet (zie LEVERING.md §7 in `%KBA_SHARED%/uitvoer/open-bouwlab/O-2026-12-27-03-3d/`)
+- [ ] ψ uit 2D-snede neemt aan dat het verste uiteinde van de snede ongestoord is (U op 1 mm van dat uiteinde); bij een eigen detail met de storing aan die kant klopt de 1D-U niet. Netter: U uit de laagopbouw op een door de gebruiker gekozen plaats
+- [ ] Randen beperken tot de omtrek en een deel met gaten (zie onder); nu alleen een waarschuwing
 - [ ] Merge en livegang alleen na apart go van Jochem (geen push gedaan)
 - [ ] Rechten Physibel-materiaal navragen voordat iets daarvan (ook afgeleide geometrie) in repo of Help komt
 - [ ] PDF-knop end-to-end zodra rapport.openbouwlab.nl vanuit de app bereikbaar is; beeld in het rapport op papier beoordelen
@@ -12,7 +14,7 @@
 - [ ] 2D-snede: een uitsparing (λ = 0) die materiaal in de snede wegneemt wordt geweigerd (2D-kern kent geen uitsparingen)
 - [ ] Stap 3 (vorm uit IFC): `bereken_rooster` neemt een gevuld rooster aan; voxelisatie van IFC-geometrie nog te bouwen
 - [ ] Desktopapp: WASM en three.js in de Tauri-webview niet getest; grote roosters (> 1 M) op zwakke machines
-- [ ] Schimmeltoets: fRsi met Rsi 0,25 als keuze; nu de Rs van de randen zoals ingevuld
+- [ ] Schimmeltoets: fRsi met Rsi 0,25 als keuze; nu de Rs van de randen zoals ingevuld (hint in paneel, rapport en Help sinds de review)
 
 ## Zaagplan (2026-12-27, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, O-2026-12-27-02)
 - [x] Module 1D en 2D met kern in de browser, handmatig schuiven, CSV/JSON, PDF-opbouw, Help en twaalf verificatiegevallen tegen OR-Tools plus drie 2D-gevallen met handberekening (zie CHANGELOG)

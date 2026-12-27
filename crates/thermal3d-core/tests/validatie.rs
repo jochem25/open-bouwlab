@@ -239,6 +239,18 @@ fn omgeving_zonder_rand_telt_niet_mee() {
     assert!(uit.waarschuwingen.is_empty());
 }
 
+/// Extreme rasterinstellingen geven een fout en geen eindeloze lus (Ollama-review 27-12).
+#[test]
+fn extreem_raster_geeft_fout() {
+    let mut inv = wand();
+    inv.raster.min_cel = 0.001;
+    inv.raster.groei = 1.0;
+    let fout = bereken(&inv).unwrap_err().to_string();
+    assert!(fout.contains("te groot"), "{fout}");
+    inv.raster.min_cel = 1e-9;
+    assert!(bereken(&inv).is_err());
+}
+
 /// Zelfde wand via een aangeleverd rooster geeft hetzelfde als via blokken.
 #[test]
 fn aangeleverd_rooster_geeft_zelfde_uitkomst() {

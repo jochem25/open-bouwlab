@@ -104,9 +104,17 @@ impl Rooster {
         }
         let (gx, gy, gz) = (grenzen(gx), grenzen(gy), grenzen(gz));
 
-        // Schatting vooraf: voorkomt dat een grote maat het geheugen vult.
+        // Schatting vooraf: voorkomt dat een grote maat het geheugen vult. Bij
+        // groei 1 blijft elke cel min_cel groot, dus telt die maat (review 27-12).
         let schatting = |g: &[f64]| {
-            ((g[g.len() - 1] - g[0]) / raster.max_cel * f64::from(raster.verfijning)).max(1.0)
+            let lengte = g[g.len() - 1] - g[0];
+            let grof = lengte / raster.max_cel;
+            let fijn = if raster.groei <= 1.0 {
+                lengte / raster.min_cel
+            } else {
+                0.0
+            };
+            (grof.max(fijn) * f64::from(raster.verfijning)).max(1.0)
         };
         let te_groot = |n: f64| {
             fout(format!(
@@ -123,11 +131,16 @@ impl Rooster {
             lijnen(&gz, raster),
         );
         let (nx, ny, nz) = (x.len() - 1, y.len() - 1, z.len() - 1);
-        if nx * ny * nz > MAX_CELLEN {
-            return Err(te_groot((nx * ny * nz) as f64));
+        // Gecontroleerd product: op wasm32 (32 bits) kan nx*ny*nz anders omklappen.
+        let aantal = nx
+            .checked_mul(ny)
+            .and_then(|n| n.checked_mul(nz))
+            .unwrap_or(usize::MAX);
+        if aantal > MAX_CELLEN {
+            return Err(te_groot(nx as f64 * ny as f64 * nz as f64));
         }
 
-        let mut lambda = vec![0.0; nx * ny * nz];
+        let mut lambda = vec![0.0; aantal];
         // Per blok het indexbereik: de blokgrenzen zijn roosterlijnen, dus de
         // cel met zijn midden in het blok ligt er helemaal in.
         let bereik = |l: &[f64], van: f64, tot: f64| -> std::ops::Range<usize> {

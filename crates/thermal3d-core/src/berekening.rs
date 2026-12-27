@@ -199,14 +199,14 @@ fn controleer(inv: &Invoer, met_blokken: bool) -> Result<(), Fout> {
     }
     let r = &inv.raster;
     if !eindig(&[r.min_cel, r.max_cel, r.groei])
-        || r.min_cel <= 0.0
+        || r.min_cel < 0.001
         || r.max_cel < r.min_cel
         || !(1.0..=2.0).contains(&r.groei)
         || !(1..=100).contains(&r.min_aantal)
         || !(1..=16).contains(&r.verfijning)
     {
         return Err(fout(
-            "raster: 0 < min_cel <= max_cel, groei 1 t/m 2, min_aantal 1 t/m 100, verfijning 1 t/m 16",
+            "raster: 0,001 mm <= min_cel <= max_cel, groei 1 t/m 2, min_aantal 1 t/m 100, verfijning 1 t/m 16",
         ));
     }
     Ok(())

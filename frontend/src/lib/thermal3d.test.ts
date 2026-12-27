@@ -229,6 +229,14 @@ describe("model", () => {
     expect(fEisBbl("bouwwerkGeenGebouw")).toBeNull();
   });
 
+  it("bestand met extreme rasterinstellingen valt terug op de standaard (Ollama-review 27-12)", () => {
+    const d = voorbeeldAnkerDoorIsolatie();
+    const tekst = JSON.stringify({ schema: BESTAND_SCHEMA, detail: { ...d, raster: { minCel: 1e-9, maxCel: 50, groei: 1, minAantal: 1e9 } } });
+    const terug = uitBestand(tekst);
+    expect(terug.raster.minCel).toBe(d.raster.minCel);
+    expect(terug.raster.minAantal).toBe(d.raster.minAantal);
+  });
+
   it("rasterschatting negeert randcoördinaten buiten de blokken, zoals de kern (review 27-12)", () => {
     const d = voorbeeldAnkerDoorIsolatie();
     const groter: Detail3d = { ...d, randen: [...d.randen, { id: "extra", omgevingId: d.buitenId, x1: 0, y1: -100, z1: 0, x2: 0, y2: 700, z2: 600, rs: 0.04 }] };
