@@ -1,0 +1,374 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Uitvoer",
+  "type": "object",
+  "required": [
+    "binnen",
+    "buiten",
+    "meetpunten",
+    "melding",
+    "omgevingen",
+    "oplosser",
+    "randen",
+    "rooster",
+    "som_psil",
+    "som_ua",
+    "waarschuwingen",
+    "warmtestroom"
+  ],
+  "properties": {
+    "binnen": {
+      "type": "string"
+    },
+    "buiten": {
+      "type": "string"
+    },
+    "chi": {
+      "description": "Puntvormige warmtedoorgangscoefficient [W/K]; `null` zonder delen of zonder L3D.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double"
+    },
+    "f_rsi": {
+      "description": "(Tsi,min - T_buiten) / (T_binnen - T_buiten).",
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double"
+    },
+    "l3d": {
+      "description": "Thermische koppelingscoefficient [W/K]; alleen bij precies twee omgevingen.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "format": "double"
+    },
+    "meetpunten": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Punt"
+      }
+    },
+    "melding": {
+      "description": "Vaste melding over de status van de berekening.",
+      "type": "string"
+    },
+    "omgevingen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/OmgevingResultaat"
+      }
+    },
+    "oplosser": {
+      "$ref": "#/definitions/Oplosserinfo"
+    },
+    "randen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/RandResultaat"
+      }
+    },
+    "rooster": {
+      "$ref": "#/definitions/RoosterInfo"
+    },
+    "som_psil": {
+      "description": "som(psi_j x l_j) [W/K].",
+      "type": "number",
+      "format": "double"
+    },
+    "som_ua": {
+      "description": "som(U_i x A_i) [W/K].",
+      "type": "number",
+      "format": "double"
+    },
+    "tsi_min": {
+      "description": "Laagste oppervlaktetemperatuur aan de binnenomgeving, met plaats.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Punt"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verfijning": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Verfijning"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "waarschuwingen": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warmtestroom": {
+      "description": "Warmtestroom van de binnenomgeving het detail in [W].",
+      "type": "number",
+      "format": "double"
+    }
+  },
+  "definitions": {
+    "OmgevingResultaat": {
+      "type": "object",
+      "required": [
+        "naam",
+        "oppervlak",
+        "t",
+        "warmtestroom"
+      ],
+      "properties": {
+        "naam": {
+          "type": "string"
+        },
+        "oppervlak": {
+          "description": "Som van de randvlakken met deze omgeving [m²].",
+          "type": "number",
+          "format": "double"
+        },
+        "t": {
+          "type": "number",
+          "format": "double"
+        },
+        "t_opp_max": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Punt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "t_opp_min": {
+          "description": "Laagste oppervlaktetemperatuur aan deze omgeving, met plaats.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Punt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warmtestroom": {
+          "description": "Warmtestroom van deze omgeving het detail in [W].",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "Oplosserinfo": {
+      "type": "object",
+      "required": [
+        "balansfout",
+        "cellen",
+        "iteraties",
+        "residu"
+      ],
+      "properties": {
+        "balansfout": {
+          "description": "|som van alle randstromen| / grootste instroom.",
+          "type": "number",
+          "format": "double"
+        },
+        "cellen": {
+          "description": "Aantal cellen met materiaal.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "iteraties": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "residu": {
+          "description": "||b - A·T|| / ||b||, na afloop opnieuw berekend.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "Punt": {
+      "description": "Punt met temperatuur [mm, graden C].",
+      "type": "object",
+      "required": [
+        "naam",
+        "t",
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "naam": {
+          "type": "string"
+        },
+        "t": {
+          "type": "number",
+          "format": "double"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        },
+        "z": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "RandResultaat": {
+      "type": "object",
+      "required": [
+        "naam",
+        "oppervlak",
+        "t_max",
+        "t_min",
+        "warmtestroom"
+      ],
+      "properties": {
+        "naam": {
+          "type": "string"
+        },
+        "omgeving": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oppervlak": {
+          "description": "Oppervlakte waarover het vlak op de omtrek ligt [m²].",
+          "type": "number",
+          "format": "double"
+        },
+        "t_max": {
+          "type": "number",
+          "format": "double"
+        },
+        "t_min": {
+          "description": "Laagste oppervlaktetemperatuur op het vlak [graden C].",
+          "type": "number",
+          "format": "double"
+        },
+        "warmtestroom": {
+          "description": "Warmtestroom [W]; positief = het detail in.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "RoosterInfo": {
+      "description": "Roosterlijnen; het temperatuurveld zelf zit in [`Veld`].",
+      "type": "object",
+      "required": [
+        "cellen_totaal",
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "cellen_totaal": {
+          "description": "nx * ny * nz, inclusief lege cellen.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "x": {
+          "description": "Roosterlijnen x [mm], nx + 1 stuks.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "y": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "z": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      }
+    },
+    "Verfijning": {
+      "description": "Resultaat van de controle met het verfijnde rooster.",
+      "type": "object",
+      "required": [
+        "cellen"
+      ],
+      "properties": {
+        "cellen": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "chi": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "f_rsi": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "l3d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "tsi_min": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "verschil_chi": {
+          "description": "Absolute verandering van chi [W/K].",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "verschil_l3d": {
+          "description": "Relatieve verandering van L3D (fractie).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      }
+    }
+  }
+}

@@ -23,6 +23,8 @@ members = [
     "crates/openaec-project-shared",
     "crates/thermal2d-core",
     "crates/thermal2d-wasm",
+    "crates/thermal3d-core",
+    "crates/thermal3d-wasm",
     "crates/trap-core",
     "crates/uniec3-import",
     "crates/vabi-importer",

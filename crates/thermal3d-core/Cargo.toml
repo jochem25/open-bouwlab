@@ -1,0 +1,15 @@
+[package]
+name = "thermal3d-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Stationaire 3D-warmtegeleiding (eindige volumes, rechthoekig rooster): L3D, chi, Tsi,min en fRsi. Indicatief, niet normatief gevalideerd. Puur Rust zonder I/O."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+schemars = "0.8"
+
+[dev-dependencies]
+thermal2d-core = { path = "../thermal2d-core" }

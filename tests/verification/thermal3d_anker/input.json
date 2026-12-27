@@ -1,0 +1,25 @@
+{
+  "omgevingen": [
+    { "naam": "binnen", "t": 20 },
+    { "naam": "buiten", "t": 0 }
+  ],
+  "blokken": [
+    { "naam": "kalkzandsteen", "x": 0, "y": 0, "z": 0, "dx": 100, "dy": 600, "dz": 600, "lambda": 1.0 },
+    { "naam": "isolatie", "x": 100, "y": 0, "z": 0, "dx": 150, "dy": 600, "dz": 600, "lambda": 0.035 },
+    { "naam": "metselwerk", "x": 250, "y": 0, "z": 0, "dx": 100, "dy": 600, "dz": 600, "lambda": 0.9 },
+    { "naam": "stalen anker 20 x 20", "x": 50, "y": 290, "z": 290, "dx": 250, "dy": 20, "dz": 20, "lambda": 50 }
+  ],
+  "randen": [
+    { "naam": "binnen", "omgeving": "binnen", "x1": 0, "y1": 0, "z1": 0, "x2": 0, "y2": 600, "z2": 600, "rs": 0.13 },
+    { "naam": "buiten", "omgeving": "buiten", "x1": 350, "y1": 0, "z1": 0, "x2": 350, "y2": 600, "z2": 600, "rs": 0.04 }
+  ],
+  "delen_vlak": [
+    { "naam": "wand 0,6 x 0,6 m", "u": 0.2156, "oppervlak": 0.36 }
+  ],
+  "meetpunten": [
+    { "naam": "ankerkop binnen", "x": 50, "y": 300, "z": 300 },
+    { "naam": "ankerkop buiten", "x": 300, "y": 300, "z": 300 }
+  ],
+  "raster": { "min_cel": 5, "max_cel": 50, "groei": 1.5, "min_aantal": 3, "verfijning": 1 },
+  "controle_verfijning": true
+}
