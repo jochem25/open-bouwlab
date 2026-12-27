@@ -1,5 +1,15 @@
 # TODO
 
+## Zaagplan (2026-12-27, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, O-2026-12-27-02)
+- [x] Module 1D en 2D met kern in de browser, handmatig schuiven, CSV/JSON, PDF-opbouw, Help en twaalf verificatiegevallen tegen OR-Tools (zie CHANGELOG)
+- [ ] PDF-knop end-to-end testen zodra rapport.openbouwlab.nl vanuit de app bereikbaar is (27-12: forward-auth-redirect vanuit de dev-proxy, alle modules); daarna de tekeningen op papier beoordelen (leesbaarheid labels bij veel kleine stukken)
+- [ ] Review door tweede model verwerken; merge en livegang alleen na apart go van Jochem (geen push gedaan)
+- [ ] 2D-kern heeft geen externe referentie: nog toetsen tegen een bekende plaatindeling of de oude maxrects-packer op dezelfde gevallen (alleen geldigheidscontroles nu)
+- [ ] Guillotine-modus (alleen doorgaande zaagsneden) voor platenzagen; nu vrije MaxRects-indeling
+- [ ] Zaagplan opslaan bij het project of op de server (nu localStorage en JSON-bestand), Tauri-webview niet getest
+- [ ] Restlengtes als voorraad terugvoeren (reststukken uit een vorig zaagplan)
+- [ ] Oude repo jochem25/zaagplan archiveren na akkoord (alleen gelezen)
+
 ## Eigen adres openbouwlab.nl (2026-12-27, branch `agent/open-bouwlab-adres/O-2026-12-27-01`, O-2026-12-27-01)
 - [x] Adressen die de code gebruikt naar openbouwlab.nl, rapport.openbouwlab.nl en auth.kolthofbouwadvies.nl (zie CHANGELOG)
 - [ ] Livegang (planner, apart go): in `/opt/openaec` `REPORTS_API_URL=https://rapport.openbouwlab.nl` en `AUTHENTIK_API_URL=https://auth.kolthofbouwadvies.nl` zetten, `cors_origins` in `organisaties.json` nalopen, container opnieuw aanmaken met `docker compose up -d warmteverlies` (een gewone restart leest `env_file` niet opnieuw; `REPORTS_API_URL` wordt bij de start gelezen, `AUTHENTIK_API_URL` bij het eerste `ak-`-token en daarna vastgehouden). Daarna een echt `ak-`-token en een rapport testen. Verslag: `%KBA_SHARED%/uitvoer/open-bouwlab/O-2026-12-27-01-adres/LEVERING.md`

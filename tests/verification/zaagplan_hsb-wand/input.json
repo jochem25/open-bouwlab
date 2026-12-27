@@ -1,0 +1,90 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-KVH_38x140-5400",
+      "naam": "KVH 38x140",
+      "lengte": 5400,
+      "breedte": null,
+      "aantal": null
+    },
+    {
+      "id": "v-KVH_38x89-4200",
+      "naam": "KVH 38x89",
+      "lengte": 4200,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-Stijl",
+      "naam": "Stijl",
+      "lengte": 2540,
+      "breedte": null,
+      "aantal": 14,
+      "materiaal": "KVH 38x140",
+      "nerf": false
+    },
+    {
+      "id": "o-Onderregel",
+      "naam": "Onderregel",
+      "lengte": 3600,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 38x140",
+      "nerf": false
+    },
+    {
+      "id": "o-Bovenregel",
+      "naam": "Bovenregel",
+      "lengte": 3600,
+      "breedte": null,
+      "aantal": 4,
+      "materiaal": "KVH 38x140",
+      "nerf": false
+    },
+    {
+      "id": "o-Raveel",
+      "naam": "Raveel",
+      "lengte": 1180,
+      "breedte": null,
+      "aantal": 6,
+      "materiaal": "KVH 38x140",
+      "nerf": false
+    },
+    {
+      "id": "o-Kalf",
+      "naam": "Kalf",
+      "lengte": 1104,
+      "breedte": null,
+      "aantal": 6,
+      "materiaal": "KVH 38x89",
+      "nerf": false
+    },
+    {
+      "id": "o-Klos",
+      "naam": "Klos",
+      "lengte": 362,
+      "breedte": null,
+      "aantal": 24,
+      "materiaal": "KVH 38x89",
+      "nerf": false
+    },
+    {
+      "id": "o-Lat",
+      "naam": "Lat",
+      "lengte": 2200,
+      "breedte": null,
+      "aantal": 8,
+      "materiaal": "KVH 38x89",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

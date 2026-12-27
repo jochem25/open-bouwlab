@@ -1,0 +1,47 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-lat-2400",
+      "naam": "lat",
+      "lengte": 2400,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-Klos_300",
+      "naam": "Klos 300",
+      "lengte": 300,
+      "breedte": null,
+      "aantal": 40,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-Klos_450",
+      "naam": "Klos 450",
+      "lengte": 450,
+      "breedte": null,
+      "aantal": 30,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-Klos_620",
+      "naam": "Klos 620",
+      "lengte": 620,
+      "breedte": null,
+      "aantal": 20,
+      "materiaal": "lat",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 0,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

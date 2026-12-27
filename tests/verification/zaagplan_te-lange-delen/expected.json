@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "titel": "Te lange delen: liggers 7000 en 5200 op staven van 4000, splitsen in 2 met overlap 100",
+  "soort": "referentie",
+  "toelichting": "De oude optimizer splitst het eerste deel op staaflengte en geeft het tweede deel rest + overlap, maar trekt per deel (staaflengte - overlap) af: de som van de delen wordt L + 2 x overlap (7000 -> 4000 + 3200). Open Bouwlab verdeelt gelijk met som L + (n-1) x overlap (7000 -> 3550 + 3550). Daardoor verschilt het netto en dus het afval; alleen het aantal staven wordt getoetst (7, ondergrens 6 is niet haalbaar: 3550 past met niets samen).",
+  "bron": {
+    "beschrijving": "Oude zaagplan-backend optimizer_1d.py, repo jochem25/zaagplan main 22c20be (alleen gelezen)",
+    "bestand": "D:\\dev\\calc\\zaagplan\\backend\\optimizer_1d.py",
+    "sha256": "d0f7784689f85bf59bdc9b6184fcd29751e3900f236f5215995734bedb205737",
+    "ortools": "9.15.6755",
+    "python": "3.14.0",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "De oude optimizer kent geen materiaal; per materiaal apart gedraaid en opgeteld. afval_incl_kerf_mm = voorraad - netto, vergelijkbaar met Open Bouwlab; total_waste_oud telt zaagsneden niet als afval."
+  },
+  "referentie": {
+    "ortools_optimal": {
+      "staven": 7,
+      "voorraad_mm": 28000,
+      "netto_mm": 23400,
+      "total_waste_oud": 4594.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 3.76,
+      "per_materiaal": {
+        "balk": {
+          "staven": 7,
+          "voorraad_mm": 28000,
+          "netto_mm": 23400,
+          "niet_geplaatst": 0,
+          "tijd_ms": 3.76
+        }
+      },
+      "afval_incl_kerf_mm": 4600,
+      "afval_pct": 16.43
+    },
+    "hybrid": {
+      "staven": 7,
+      "voorraad_mm": 28000,
+      "netto_mm": 23400,
+      "total_waste_oud": 4594.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.04,
+      "per_materiaal": {
+        "balk": {
+          "staven": 7,
+          "voorraad_mm": 28000,
+          "netto_mm": 23400,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.04
+        }
+      },
+      "afval_incl_kerf_mm": 4600,
+      "afval_pct": 16.43
+    },
+    "ffd": {
+      "staven": 7,
+      "voorraad_mm": 28000,
+      "netto_mm": 23400,
+      "total_waste_oud": 4594.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.02,
+      "per_materiaal": {
+        "balk": {
+          "staven": 7,
+          "voorraad_mm": 28000,
+          "netto_mm": 23400,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.02
+        }
+      },
+      "afval_incl_kerf_mm": 4600,
+      "afval_pct": 16.43
+    }
+  },
+  "toets": {
+    "criterium": "staven",
+    "max_staven": 7,
+    "max_afval_incl_kerf_mm": null,
+    "max_niet_geplaatst": 0,
+    "niet_geplaatst_gecorrigeerd": false,
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+  }
+}

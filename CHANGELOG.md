@@ -4,6 +4,19 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Zaagplan (O-2026-12-27-02, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, niet gemerged)
+
+- Nieuwe module **Zaagplan** in de zijbalk: `/zaagplan/1d` (latten, balken, profielen uit handelslengtes) en `/zaagplan/2d` (platen met nerfrichting). Vervangt de losse tool cutlist.open-aec.com (repo jochem25/zaagplan, uit); er is geen Python-server en geen OR-Tools meer nodig, de kern draait in de browser (`frontend/src/lib/zaagplan/`, TypeScript)
+- 1D: best fit decreasing en minimum-bin-slack (MBS') over vaste voorraadvolgordes en beste vulling, krimpen naar kortere maten, slecht gevulde staven leegmaken, daarna herhaalbare herstarts met een verstoorde volgorde (vast zaad). Doel: alles plaatsen, dan minste ingekochte lengte, dan minste staven. Ondergrens ⌈Σ(l+k)/(L+k)⌉ bij één onbeperkte maat; gehaald = bewezen minimaal. Te lange delen worden in gelijke delen gesplitst met overlap per verbinding (som = l + (n−1)·overlap)
+- 2D: eigen MaxRects (BSSF, BAF, BL) over vijf sorteervolgordes; nerf aan/uit per onderdeel; zaagsnede als tussenruimte; deterministisch, geen time-out
+- Voorraad met aantallen (leeg = onbeperkt), zaagsnede instelbaar, materialen gekoppeld op naam; de voorbeeldstaten heten "(voorbeeld)" en zijn geen handelsmaten
+- Handmatig schuiven: slepen tussen staven/platen en parkeerplaats, draaien (R), parkeren (Del), staaf of plaat toevoegen of verwijderen, ongedaan maken; een verplaatsing die niet past wordt geweigerd met reden. Elk resultaat blijft geldig volgens `controles.ts` (elk stuk één keer, binnen de rand, geen overlap, zaagsnede meegeteld, voorraadaantallen)
+- CSV in en uit (voorraad, onderdelen, stuklijst; scheidingsteken en decimale komma herkend, Nederlandse en Engelse kolomnamen, foute regels gemeld), JSON opslaan/openen (`ohs-zaagplan` versie 1), localStorage `ohs-zaagplan`, PDF voor de werkplaats via BM Reports (`zaagplanReportBuilder.ts`: uitgangspunten, samenvatting, tekening en tabel per staaf/plaat, stuklijst, niet geplaatst)
+- Help: Gebruik (werkwijze, CSV-formaat), Formules (passen, afval, ondergrens, splitsen) en Verificatie: twaalf vaste 1D-gevallen in `tests/verification/zaagplan_*` tegen de oude Python-kern met OR-Tools (exact minimum aantal staven), live doorgerekend. Uitkomst: in alle twaalf gevallen evenveel staven en evenveel of minder afval; `gemengde-voorraad` minder afval (4 × 2500 in plaats van 2 × 6000) omdat de oude kern alleen het aantal staven minimaliseerde
+- Fouten van de oude tool die niet zijn overgenomen: materiaalsoort genegeerd door de backend, aantal 0 stil als onbeperkt, zaagsnede hard op 3 mm in de API-aanroep, stille terugval naar een heuristiek bij een onhaalbare aantalsbeperking (niet-geplaatste stukken werden als 0 gemeld), splitsen gaf delen met som l + 2·overlap, 2D-resultaat niet herhaalbaar (tijdslimiet), wisselen van modus wiste de invoer, ongeldige CSV-regels stil op 0
+- Niet getest: de PDF-knop tegen de rapportserver (rapport.openbouwlab.nl stuurt op 27-12 vanuit de dev-proxy door naar inloggen; geldt voor alle modules). Dezelfde rapport-JSON is lokaal met de v2-renderer van openaec-reports gerenderd en gevalideerd
+
+
 ### Eigen adres openbouwlab.nl (O-2026-12-27-01, nog niet live)
 
 - Rapporten gaan standaard naar https://rapport.openbouwlab.nl: de dev-proxy in `vite.config.ts`, `frontend/.env.development`, `frontend/.env.production` en `crates/isso51-api/.env.example`. Op de server bepaalt `REPORTS_API_URL` het adres; die waarde moet bij de livegang mee

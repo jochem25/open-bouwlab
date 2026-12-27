@@ -19,6 +19,7 @@ import { Beng } from "./pages/Beng";
 import { VentilationBalance } from "./pages/VentilationBalance";
 import { DoorGapCalculator } from "./pages/DoorGapCalculator";
 import { HwaCalculator } from "./pages/HwaCalculator";
+import { Zaagplan } from "./pages/Zaagplan";
 import { HellingbaanCalculator } from "./pages/HellingbaanCalculator";
 import { HoekenCalculator } from "./pages/HoekenCalculator";
 import { UitzettingCalculator } from "./pages/UitzettingCalculator";
@@ -76,6 +77,8 @@ export function App() {
             <Route path="/tools/hellingbaan" element={<HellingbaanCalculator />} />
             <Route path="/tools/hoeken" element={<HoekenCalculator />} />
             <Route path="/tools/uitzetting" element={<UitzettingCalculator />} />
+            <Route path="/zaagplan/1d" element={<Zaagplan modus="1d" />} />
+            <Route path="/zaagplan/2d" element={<Zaagplan modus="2d" />} />
             <Route path="/constructie/staal" element={<ConstructieStaal />} />
             <Route path="/constructie/beton" element={<ConstructieBeton />} />
             <Route path="/constructie/hout" element={<ConstructieHout />} />

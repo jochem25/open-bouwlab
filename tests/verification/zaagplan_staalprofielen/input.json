@@ -1,0 +1,63 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-Koker_80x80x4-12000",
+      "naam": "Koker 80x80x4",
+      "lengte": 12000,
+      "breedte": null,
+      "aantal": 2
+    },
+    {
+      "id": "v-Koker_80x80x4-6000",
+      "naam": "Koker 80x80x4",
+      "lengte": 6000,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-Ligger",
+      "naam": "Ligger",
+      "lengte": 3200,
+      "breedte": null,
+      "aantal": 5,
+      "materiaal": "Koker 80x80x4",
+      "nerf": false
+    },
+    {
+      "id": "o-Kolom",
+      "naam": "Kolom",
+      "lengte": 2700,
+      "breedte": null,
+      "aantal": 4,
+      "materiaal": "Koker 80x80x4",
+      "nerf": false
+    },
+    {
+      "id": "o-Schoor",
+      "naam": "Schoor",
+      "lengte": 1450,
+      "breedte": null,
+      "aantal": 8,
+      "materiaal": "Koker 80x80x4",
+      "nerf": false
+    },
+    {
+      "id": "o-Dwars",
+      "naam": "Dwars",
+      "lengte": 900,
+      "breedte": null,
+      "aantal": 10,
+      "materiaal": "Koker 80x80x4",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

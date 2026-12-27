@@ -1,0 +1,29 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-lat-3000",
+      "naam": "lat",
+      "lengte": 3000,
+      "breedte": null,
+      "aantal": 2
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-A",
+      "naam": "A",
+      "lengte": 1400,
+      "breedte": null,
+      "aantal": 6,
+      "materiaal": "lat",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

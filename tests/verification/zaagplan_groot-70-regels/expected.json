@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "titel": "Grote staat: 70 regels, 1 tot 3 stuks, lengtes 300-2800 op 5100",
+  "soort": "referentie",
+  "toelichting": "Rekentijd en kwaliteit bij veel verschillende lengtes (seed 20261227). De oude patroongenerator kapt op 1000 patronen af.",
+  "bron": {
+    "beschrijving": "Oude zaagplan-backend optimizer_1d.py, repo jochem25/zaagplan main 22c20be (alleen gelezen)",
+    "bestand": "D:\\dev\\calc\\zaagplan\\backend\\optimizer_1d.py",
+    "sha256": "d0f7784689f85bf59bdc9b6184fcd29751e3900f236f5215995734bedb205737",
+    "ortools": "9.15.6755",
+    "python": "3.14.0",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "De oude optimizer kent geen materiaal; per materiaal apart gedraaid en opgeteld. afval_incl_kerf_mm = voorraad - netto, vergelijkbaar met Open Bouwlab; total_waste_oud telt zaagsneden niet als afval."
+  },
+  "referentie": {
+    "ortools_optimal": {
+      "staven": 43,
+      "voorraad_mm": 219300,
+      "netto_mm": 212040,
+      "total_waste_oud": 6999.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 17.91,
+      "per_materiaal": {
+        "kvh 45x95": {
+          "staven": 43,
+          "voorraad_mm": 219300,
+          "netto_mm": 212040,
+          "niet_geplaatst": 0,
+          "tijd_ms": 17.91
+        }
+      },
+      "afval_incl_kerf_mm": 7260,
+      "afval_pct": 3.31
+    },
+    "hybrid": {
+      "staven": 43,
+      "voorraad_mm": 219300,
+      "netto_mm": 212040,
+      "total_waste_oud": 6999.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.29,
+      "per_materiaal": {
+        "kvh 45x95": {
+          "staven": 43,
+          "voorraad_mm": 219300,
+          "netto_mm": 212040,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.29
+        }
+      },
+      "afval_incl_kerf_mm": 7260,
+      "afval_pct": 3.31
+    },
+    "ffd": {
+      "staven": 43,
+      "voorraad_mm": 219300,
+      "netto_mm": 212040,
+      "total_waste_oud": 6999.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.23,
+      "per_materiaal": {
+        "kvh 45x95": {
+          "staven": 43,
+          "voorraad_mm": 219300,
+          "netto_mm": 212040,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.23
+        }
+      },
+      "afval_incl_kerf_mm": 7260,
+      "afval_pct": 3.31
+    }
+  },
+  "toets": {
+    "criterium": "staven_en_afval",
+    "max_staven": 43,
+    "max_afval_incl_kerf_mm": 7260,
+    "max_niet_geplaatst": 0,
+    "niet_geplaatst_gecorrigeerd": false,
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+  }
+}

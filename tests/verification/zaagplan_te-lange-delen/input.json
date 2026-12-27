@@ -1,0 +1,47 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-balk-4000",
+      "naam": "balk",
+      "lengte": 4000,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-Ligger_7000",
+      "naam": "Ligger 7000",
+      "lengte": 7000,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "balk",
+      "nerf": false
+    },
+    {
+      "id": "o-Ligger_5200",
+      "naam": "Ligger 5200",
+      "lengte": 5200,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "balk",
+      "nerf": false
+    },
+    {
+      "id": "o-Regel",
+      "naam": "Regel",
+      "lengte": 1200,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "balk",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 100,
+    "nerfAan": true
+  }
+}

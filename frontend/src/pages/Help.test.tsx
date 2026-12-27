@@ -34,6 +34,19 @@ describe("Help-pagina", () => {
     const html = renderToString(<Help />);
     expect(html).toContain("Werkflow in zes stappen");
     expect(html).toContain("Drie invoerroutes");
+    expect(html).toContain("Zaagplan (1D en 2D)");
+  });
+
+  it("rendert de zaagplan-verificatie met alle gevallen geslaagd", () => {
+    const html = renderToString(<Help initialSection="verificatie" />);
+    expect(html).toContain("Zaagplan (1D, tegen OR-Tools)");
+    expect(html).toContain("zaagplan_kozijnstaat");
+    expect(html).toMatch(/12 gevallen, 12 geslaagd/);
+  });
+
+  it("Formules rendert de zaagplan-ondergrens", () => {
+    const html = renderToString(<Help initialSection="formules" />);
+    expect(html).toContain("ondergrens = ⌈ Σ (l_i + k) / (L + k) ⌉");
   });
 
   it.each([

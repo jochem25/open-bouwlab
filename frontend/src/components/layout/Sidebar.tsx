@@ -171,6 +171,24 @@ function IconThermometer({ className }: { className?: string }) {
   );
 }
 
+function IconSaw({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 9h18v4H3z" />
+      <path d="M5 13v2M8 13v2M11 13v2M14 13v2M17 13v2M20 13v2" />
+    </svg>
+  );
+}
+
+function IconSheet({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="1" />
+      <path d="M3 12h10M13 4v16M13 12h8" />
+    </svg>
+  );
+}
+
 function IconClipboardList({ className }: { className?: string }) {
   return (
     <svg className={className} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -225,6 +243,7 @@ type GroupKey =
   | "constructie"
   | "trap"
   | "rekentools"
+  | "zaagplan"
   | "library"
   | "help";
 
@@ -346,6 +365,15 @@ export const NAV_GROUPS: ReadonlyArray<NavGroupSpec> = [
       { to: "/tools/hellingbaan", labelKey: "sidebar.hellingbaan", Icon: IconRamp },
       { to: "/tools/hoeken", labelKey: "sidebar.hoeken", Icon: IconAngle },
       { to: "/tools/uitzetting", labelKey: "sidebar.uitzetting", Icon: IconThermometer },
+    ],
+  },
+  {
+    key: "zaagplan",
+    titleKey: "sidebar.groups.zaagplan",
+    defaultCollapsed: false,
+    items: [
+      { to: "/zaagplan/1d", labelKey: "sidebar.zaagplan1d", Icon: IconSaw },
+      { to: "/zaagplan/2d", labelKey: "sidebar.zaagplan2d", Icon: IconSheet },
     ],
   },
   {

@@ -1,0 +1,38 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-lat-4000",
+      "naam": "lat",
+      "lengte": 4000,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-Vol",
+      "naam": "Vol",
+      "lengte": 4000,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-Half",
+      "naam": "Half",
+      "lengte": 1998,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "lat",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

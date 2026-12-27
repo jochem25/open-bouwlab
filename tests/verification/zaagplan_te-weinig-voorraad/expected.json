@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "titel": "Te weinig voorraad: 6 stuks van 1400 op 2 staven van 3000",
+  "soort": "referentie",
+  "toelichting": "Twee staven met elk twee stukken; twee stukken blijven over. De oude optimizer meldt 0 niet geplaatst: hybrid en ffd laten stukken zonder voorraad stil vallen (alleen een print), en ortools_optimal valt bij een onhaalbare aantalsbeperking stil terug op hybrid.",
+  "bron": {
+    "beschrijving": "Oude zaagplan-backend optimizer_1d.py, repo jochem25/zaagplan main 22c20be (alleen gelezen)",
+    "bestand": "D:\\dev\\calc\\zaagplan\\backend\\optimizer_1d.py",
+    "sha256": "d0f7784689f85bf59bdc9b6184fcd29751e3900f236f5215995734bedb205737",
+    "ortools": "9.15.6755",
+    "python": "3.14.0",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "De oude optimizer kent geen materiaal; per materiaal apart gedraaid en opgeteld. afval_incl_kerf_mm = voorraad - netto, vergelijkbaar met Open Bouwlab; total_waste_oud telt zaagsneden niet als afval."
+  },
+  "referentie": {
+    "ortools_optimal": {
+      "staven": 2,
+      "voorraad_mm": 6000,
+      "netto_mm": 5600,
+      "total_waste_oud": 394.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 3.28,
+      "per_materiaal": {
+        "lat": {
+          "staven": 2,
+          "voorraad_mm": 6000,
+          "netto_mm": 5600,
+          "niet_geplaatst": 0,
+          "tijd_ms": 3.28
+        }
+      },
+      "afval_incl_kerf_mm": 400,
+      "afval_pct": 6.67
+    },
+    "hybrid": {
+      "staven": 2,
+      "voorraad_mm": 6000,
+      "netto_mm": 5600,
+      "total_waste_oud": 394.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.03,
+      "per_materiaal": {
+        "lat": {
+          "staven": 2,
+          "voorraad_mm": 6000,
+          "netto_mm": 5600,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.03
+        }
+      },
+      "afval_incl_kerf_mm": 400,
+      "afval_pct": 6.67
+    },
+    "ffd": {
+      "staven": 2,
+      "voorraad_mm": 6000,
+      "netto_mm": 5600,
+      "total_waste_oud": 394.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.03,
+      "per_materiaal": {
+        "lat": {
+          "staven": 2,
+          "voorraad_mm": 6000,
+          "netto_mm": 5600,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.03
+        }
+      },
+      "afval_incl_kerf_mm": 400,
+      "afval_pct": 6.67
+    }
+  },
+  "toets": {
+    "criterium": "afval",
+    "max_staven": null,
+    "max_afval_incl_kerf_mm": 400,
+    "max_niet_geplaatst": 2,
+    "niet_geplaatst_gecorrigeerd": true,
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+  }
+}

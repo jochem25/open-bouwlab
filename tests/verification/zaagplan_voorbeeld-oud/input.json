@@ -1,0 +1,56 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-lat-4000",
+      "naam": "lat",
+      "lengte": 4000,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-A",
+      "naam": "A",
+      "lengte": 1200,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-B",
+      "naam": "B",
+      "lengte": 800,
+      "breedte": null,
+      "aantal": 5,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-C",
+      "naam": "C",
+      "lengte": 450,
+      "breedte": null,
+      "aantal": 8,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-D",
+      "naam": "D",
+      "lengte": 300,
+      "breedte": null,
+      "aantal": 4,
+      "materiaal": "lat",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

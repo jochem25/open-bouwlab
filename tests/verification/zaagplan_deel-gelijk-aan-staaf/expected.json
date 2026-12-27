@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "titel": "Delen gelijk aan de staaflengte",
+  "soort": "referentie",
+  "toelichting": "Een stuk van exact de staaflengte past zonder zaagsnede; twee halve met 3 mm kerf passen samen (1998+3+1998 = 3999).",
+  "bron": {
+    "beschrijving": "Oude zaagplan-backend optimizer_1d.py, repo jochem25/zaagplan main 22c20be (alleen gelezen)",
+    "bestand": "D:\\dev\\calc\\zaagplan\\backend\\optimizer_1d.py",
+    "sha256": "d0f7784689f85bf59bdc9b6184fcd29751e3900f236f5215995734bedb205737",
+    "ortools": "9.15.6755",
+    "python": "3.14.0",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "De oude optimizer kent geen materiaal; per materiaal apart gedraaid en opgeteld. afval_incl_kerf_mm = voorraad - netto, vergelijkbaar met Open Bouwlab; total_waste_oud telt zaagsneden niet als afval."
+  },
+  "referentie": {
+    "ortools_optimal": {
+      "staven": 3,
+      "voorraad_mm": 12000,
+      "netto_mm": 11996,
+      "total_waste_oud": 1.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 3.44,
+      "per_materiaal": {
+        "lat": {
+          "staven": 3,
+          "voorraad_mm": 12000,
+          "netto_mm": 11996,
+          "niet_geplaatst": 0,
+          "tijd_ms": 3.44
+        }
+      },
+      "afval_incl_kerf_mm": 4,
+      "afval_pct": 0.03
+    },
+    "hybrid": {
+      "staven": 3,
+      "voorraad_mm": 12000,
+      "netto_mm": 11996,
+      "total_waste_oud": 1.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.03,
+      "per_materiaal": {
+        "lat": {
+          "staven": 3,
+          "voorraad_mm": 12000,
+          "netto_mm": 11996,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.03
+        }
+      },
+      "afval_incl_kerf_mm": 4,
+      "afval_pct": 0.03
+    },
+    "ffd": {
+      "staven": 3,
+      "voorraad_mm": 12000,
+      "netto_mm": 11996,
+      "total_waste_oud": 1.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.01,
+      "per_materiaal": {
+        "lat": {
+          "staven": 3,
+          "voorraad_mm": 12000,
+          "netto_mm": 11996,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.01
+        }
+      },
+      "afval_incl_kerf_mm": 4,
+      "afval_pct": 0.03
+    }
+  },
+  "toets": {
+    "criterium": "staven_en_afval",
+    "max_staven": 3,
+    "max_afval_incl_kerf_mm": 4,
+    "max_niet_geplaatst": 0,
+    "niet_geplaatst_gecorrigeerd": false,
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-Hardhout_67x114-6000",
+      "naam": "Hardhout 67x114",
+      "lengte": 6000,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-Stijl_2311",
+      "naam": "Stijl 2311",
+      "lengte": 2311,
+      "breedte": null,
+      "aantal": 12,
+      "materiaal": "Hardhout 67x114",
+      "nerf": false
+    },
+    {
+      "id": "o-Stijl_1811",
+      "naam": "Stijl 1811",
+      "lengte": 1811,
+      "breedte": null,
+      "aantal": 8,
+      "materiaal": "Hardhout 67x114",
+      "nerf": false
+    },
+    {
+      "id": "o-Bovendorpel_1180",
+      "naam": "Bovendorpel 1180",
+      "lengte": 1180,
+      "breedte": null,
+      "aantal": 10,
+      "materiaal": "Hardhout 67x114",
+      "nerf": false
+    },
+    {
+      "id": "o-Onderdorpel_880",
+      "naam": "Onderdorpel 880",
+      "lengte": 880,
+      "breedte": null,
+      "aantal": 6,
+      "materiaal": "Hardhout 67x114",
+      "nerf": false
+    },
+    {
+      "id": "o-Dorpel_2380",
+      "naam": "Dorpel 2380",
+      "lengte": 2380,
+      "breedte": null,
+      "aantal": 4,
+      "materiaal": "Hardhout 67x114",
+      "nerf": false
+    },
+    {
+      "id": "o-Tussenstijl",
+      "naam": "Tussenstijl",
+      "lengte": 1200,
+      "breedte": null,
+      "aantal": 10,
+      "materiaal": "Hardhout 67x114",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

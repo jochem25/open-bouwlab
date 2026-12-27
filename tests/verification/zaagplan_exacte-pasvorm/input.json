@@ -1,0 +1,38 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-lat-2000",
+      "naam": "lat",
+      "lengte": 2000,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-A",
+      "naam": "A",
+      "lengte": 1000,
+      "breedte": null,
+      "aantal": 4,
+      "materiaal": "lat",
+      "nerf": false
+    },
+    {
+      "id": "o-B",
+      "naam": "B",
+      "lengte": 997,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "lat",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}

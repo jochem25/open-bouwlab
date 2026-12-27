@@ -93,6 +93,38 @@ export function HelpGebruik() {
         </ul>
       </Card>
 
+      <Card title="Zaagplan (1D en 2D)">
+        <p className="text-sm leading-relaxed text-on-surface-secondary">
+          Losse module onder <Kbd>Zaagplan</Kbd> in de zijbalk, los van het project. 1D voor latten, balken en profielen uit
+          handelslengtes; 2D voor platen met nerfrichting. De kern rekent in de browser; er is geen server nodig.
+        </p>
+        <ol className="mt-3 space-y-3">
+          <Step nr={1} title="Voorraad">
+            Per materiaal de beschikbare lengtes of plaatmaten, met aantal (leeg = onbeperkt). De voorbeeldmaten na{" "}
+            <Kbd>Voorbeeld</Kbd> zijn alleen een voorbeeld, geen handelsnorm.
+          </Step>
+          <Step nr={2} title="Onderdelen">
+            Naam, lengte (2D: lengte × breedte), aantal en materiaal; het materiaal moet letterlijk overeenkomen met een
+            voorraadregel (hoofdletters tellen niet). In 2D zet <em>nerf</em> de draairichting vast.
+          </Step>
+          <Step nr={3} title="Instellingen">
+            Zaagsnede in mm (tussen stukken, niet aan de rand). 1D: splitsen van te lange delen in gelijke delen met een overlap
+            per verbinding. 2D: nerfrichting aan of uit.
+          </Step>
+          <Step nr={4} title="Berekenen en bijschaven">
+            <Kbd>Zaagplan berekenen</Kbd> geeft per staaf of plaat een tekening. Sleep een stuk naar een andere staaf, plaat of de
+            parkeerplaats; <Kbd>R</Kbd> draait (2D), <Kbd>Del</Kbd> parkeert, <Kbd>Ongedaan maken</Kbd> zet terug. Een verplaatsing die
+            niet past wordt geweigerd met reden.
+          </Step>
+          <Step nr={5} title="Uitwisselen">
+            CSV in en uit voor voorraad en onderdelen (scheidingsteken ; of , of tab, decimale komma toegestaan; kolommen
+            naam/lengte/breedte/aantal/materiaal/nerf, Nederlands of Engels). Ongeldige regels worden gemeld, niet stil op 0
+            gezet. <Kbd>Opslaan</Kbd>/<Kbd>Openen</Kbd> bewaart alles als JSON (schema <code className="font-mono text-xs">ohs-zaagplan</code>
+            , versie 1); <Kbd>PDF voor de werkplaats</Kbd> maakt een rapport met tekeningen en stuklijst.
+          </Step>
+        </ol>
+      </Card>
+
       <Card title="Eenheden-conventie">
         <p className="text-sm leading-relaxed text-on-surface-secondary">
           Luchtdebieten worden intern gerekend in{" "}

@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "titel": "Houtskeletbouw-wand: stijlen en regels in KVH, twee materialen",
+  "soort": "referentie",
+  "toelichting": "Realistische houtstaat van een wandelement; voorraadlengtes als voorbeeld, niet als norm.",
+  "bron": {
+    "beschrijving": "Oude zaagplan-backend optimizer_1d.py, repo jochem25/zaagplan main 22c20be (alleen gelezen)",
+    "bestand": "D:\\dev\\calc\\zaagplan\\backend\\optimizer_1d.py",
+    "sha256": "d0f7784689f85bf59bdc9b6184fcd29751e3900f236f5215995734bedb205737",
+    "ortools": "9.15.6755",
+    "python": "3.14.0",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "De oude optimizer kent geen materiaal; per materiaal apart gedraaid en opgeteld. afval_incl_kerf_mm = voorraad - netto, vergelijkbaar met Open Bouwlab; total_waste_oud telt zaagsneden niet als afval."
+  },
+  "referentie": {
+    "ortools_optimal": {
+      "staven": 22,
+      "voorraad_mm": 108000,
+      "netto_mm": 97152,
+      "total_waste_oud": 10722.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 9.51,
+      "per_materiaal": {
+        "kvh 38x140": {
+          "staven": 13,
+          "voorraad_mm": 70200,
+          "netto_mm": 64240,
+          "niet_geplaatst": 0,
+          "tijd_ms": 3.92
+        },
+        "kvh 38x89": {
+          "staven": 9,
+          "voorraad_mm": 37800,
+          "netto_mm": 32912,
+          "niet_geplaatst": 0,
+          "tijd_ms": 5.59
+        }
+      },
+      "afval_incl_kerf_mm": 10848,
+      "afval_pct": 10.04
+    },
+    "hybrid": {
+      "staven": 22,
+      "voorraad_mm": 108000,
+      "netto_mm": 97152,
+      "total_waste_oud": 10722.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.12,
+      "per_materiaal": {
+        "kvh 38x140": {
+          "staven": 13,
+          "voorraad_mm": 70200,
+          "netto_mm": 64240,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.07
+        },
+        "kvh 38x89": {
+          "staven": 9,
+          "voorraad_mm": 37800,
+          "netto_mm": 32912,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.06
+        }
+      },
+      "afval_incl_kerf_mm": 10848,
+      "afval_pct": 10.04
+    },
+    "ffd": {
+      "staven": 22,
+      "voorraad_mm": 108000,
+      "netto_mm": 97152,
+      "total_waste_oud": 10722.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.08,
+      "per_materiaal": {
+        "kvh 38x140": {
+          "staven": 13,
+          "voorraad_mm": 70200,
+          "netto_mm": 64240,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.04
+        },
+        "kvh 38x89": {
+          "staven": 9,
+          "voorraad_mm": 37800,
+          "netto_mm": 32912,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.04
+        }
+      },
+      "afval_incl_kerf_mm": 10848,
+      "afval_pct": 10.04
+    }
+  },
+  "toets": {
+    "criterium": "afval",
+    "max_staven": null,
+    "max_afval_incl_kerf_mm": 10848,
+    "max_niet_geplaatst": 0,
+    "niet_geplaatst_gecorrigeerd": false,
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+  }
+}

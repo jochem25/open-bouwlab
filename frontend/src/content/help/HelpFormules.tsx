@@ -208,6 +208,33 @@ export function HelpFormules() {
           </li>
         </ul>
       </Card>
+
+      <Card title="Zaagplan: afval, zaagsnede en ondergrens">
+        <p className="text-sm leading-relaxed text-on-surface-secondary">
+          Een zaagplan is een inpakprobleem (bin packing), geen normberekening. Een stuk van lengte l neemt in een staaf l + k in,
+          met k de zaagsnede; alleen de laatste zaagsnede van een staaf telt niet mee, omdat de rest afval is.
+        </p>
+        <FormulaBlock formula="past: Σ l_i + (n − 1) · k ≤ L" reference="n stukken in één staaf van lengte L; 2D per plaat: geen overlap en k ruimte tussen buurstukken" />
+        <FormulaBlock formula="afval = Σ L_staven − Σ l_i    (incl. zaagsneden)" reference="afval-% = afval / Σ L_staven × 100; benutting = 100 − afval-%" />
+        <FormulaBlock formula="ondergrens = ⌈ Σ (l_i + k) / (L + k) ⌉" reference="alleen bij één onbeperkte voorraadlengte per materiaal; gehaald = bewezen minimaal aantal staven" />
+        <FormulaBlock formula="splitsen: n = kleinste n ≤ max met (l + (n − 1) · o) / n ≤ L_max;  delen = (l + (n − 1) · o) / n" reference="o = overlap per verbinding; de delen zijn gelijk en tellen exact op tot l + (n − 1) · o" />
+        <SymbolList
+          symbols={[
+            ["l_i", "lengte van stuk i (mm); 2D: lengte × breedte"],
+            ["k", "zaagsnede (mm), instelbaar"],
+            ["L", "lengte van de staaf of plaatmaat (mm)"],
+            ["o", "overlap per verbinding bij splitsen (mm)"],
+          ]}
+        />
+        <p className="text-sm leading-relaxed text-on-surface-secondary">
+          1D: per materiaal worden best-fit-decreasing en een minimum-bin-slack-zoektocht (MBS', Fleszar &amp; Hindi 2002) gedraaid
+          over vaste voorraadvolgordes en een beste-vulling-strategie, gevolgd door krimpen naar kortere maten en het leegmaken
+          van slecht gevulde staven; daarna herstarts met een licht verstoorde volgorde uit een vaste reeks, zodat de uitkomst
+          herhaalbaar blijft. Doel: eerst alles plaatsen, dan zo min mogelijk ingekochte lengte, dan zo min mogelijk staven. 2D:
+          MaxRects (best short side, best area, bottom-left) over vijf sorteervolgordes; de beste op plaatoppervlak wint. Beide
+          kernen zijn heuristieken: een kleiner aantal staven kan bestaan, behalve als de ondergrens is gehaald.
+        </p>
+      </Card>
     </div>
   );
 }

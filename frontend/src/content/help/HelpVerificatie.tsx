@@ -44,6 +44,7 @@ import {
 } from "./verificationData";
 import { HelpVerificatie2d } from "./HelpVerificatie2d";
 import { HelpVerificatieDynamisch } from "./HelpVerificatieDynamisch";
+import { HelpVerificatieZaagplan } from "./HelpVerificatieZaagplan";
 
 // ---------------------------------------------------------------------------
 // Weergave-helpers
@@ -544,6 +545,7 @@ export function HelpVerificatie() {
 
       <HelpVerificatieDynamisch />
       <HelpVerificatie2d />
+      <HelpVerificatieZaagplan />
 
       <p className="text-xs leading-relaxed text-on-surface-muted">
         Bron-data: <code className="font-mono">tests/verification/</code> in de

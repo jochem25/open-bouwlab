@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "titel": "Kozijnstaat hardhout 67x114: stijlen, dorpels, tussenstijlen",
+  "soort": "referentie",
+  "toelichting": "Lengtes inclusief zaagtoeslag; een realistische kozijnstaat van vijf kozijnen.",
+  "bron": {
+    "beschrijving": "Oude zaagplan-backend optimizer_1d.py, repo jochem25/zaagplan main 22c20be (alleen gelezen)",
+    "bestand": "D:\\dev\\calc\\zaagplan\\backend\\optimizer_1d.py",
+    "sha256": "d0f7784689f85bf59bdc9b6184fcd29751e3900f236f5215995734bedb205737",
+    "ortools": "9.15.6755",
+    "python": "3.14.0",
+    "gedraaid": "2026-12-27",
+    "opdracht": "O-2026-12-27-02",
+    "opmerking": "De oude optimizer kent geen materiaal; per materiaal apart gedraaid en opgeteld. afval_incl_kerf_mm = voorraad - netto, vergelijkbaar met Open Bouwlab; total_waste_oud telt zaagsneden niet als afval."
+  },
+  "referentie": {
+    "ortools_optimal": {
+      "staven": 14,
+      "voorraad_mm": 84000,
+      "netto_mm": 80820,
+      "total_waste_oud": 3072.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 5.56,
+      "per_materiaal": {
+        "hardhout 67x114": {
+          "staven": 14,
+          "voorraad_mm": 84000,
+          "netto_mm": 80820,
+          "niet_geplaatst": 0,
+          "tijd_ms": 5.56
+        }
+      },
+      "afval_incl_kerf_mm": 3180,
+      "afval_pct": 3.79
+    },
+    "hybrid": {
+      "staven": 14,
+      "voorraad_mm": 84000,
+      "netto_mm": 80820,
+      "total_waste_oud": 3072.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.13,
+      "per_materiaal": {
+        "hardhout 67x114": {
+          "staven": 14,
+          "voorraad_mm": 84000,
+          "netto_mm": 80820,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.13
+        }
+      },
+      "afval_incl_kerf_mm": 3180,
+      "afval_pct": 3.79
+    },
+    "ffd": {
+      "staven": 14,
+      "voorraad_mm": 84000,
+      "netto_mm": 80820,
+      "total_waste_oud": 3072.0,
+      "niet_geplaatst": 0,
+      "tijd_ms": 0.09,
+      "per_materiaal": {
+        "hardhout 67x114": {
+          "staven": 14,
+          "voorraad_mm": 84000,
+          "netto_mm": 80820,
+          "niet_geplaatst": 0,
+          "tijd_ms": 0.09
+        }
+      },
+      "afval_incl_kerf_mm": 3180,
+      "afval_pct": 3.79
+    }
+  },
+  "toets": {
+    "criterium": "staven_en_afval",
+    "max_staven": 14,
+    "max_afval_incl_kerf_mm": 3180,
+    "max_niet_geplaatst": 0,
+    "niet_geplaatst_gecorrigeerd": false,
+    "uitleg": "Open Bouwlab mag niet meer afval geven dan de OR-Tools-referentie; bij een enkele onbeperkte voorraadmaat ook niet meer staven. Bij splitsen (andere splitsconventie) alleen het aantal staven. Niet geplaatst: gelijk aan de verwachting (te weinig voorraad of te lang)."
+  }
+}

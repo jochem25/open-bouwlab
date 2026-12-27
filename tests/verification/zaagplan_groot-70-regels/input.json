@@ -1,0 +1,650 @@
+{
+  "modus": "1d",
+  "voorraad": [
+    {
+      "id": "v-KVH_45x95-5100",
+      "naam": "KVH 45x95",
+      "lengte": 5100,
+      "breedte": null,
+      "aantal": null
+    }
+  ],
+  "onderdelen": [
+    {
+      "id": "o-P001",
+      "naam": "P001",
+      "lengte": 2790,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P002",
+      "naam": "P002",
+      "lengte": 2570,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P003",
+      "naam": "P003",
+      "lengte": 470,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P004",
+      "naam": "P004",
+      "lengte": 1240,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P005",
+      "naam": "P005",
+      "lengte": 2460,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P006",
+      "naam": "P006",
+      "lengte": 2300,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P007",
+      "naam": "P007",
+      "lengte": 1350,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P008",
+      "naam": "P008",
+      "lengte": 2580,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P009",
+      "naam": "P009",
+      "lengte": 1990,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P010",
+      "naam": "P010",
+      "lengte": 1970,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P011",
+      "naam": "P011",
+      "lengte": 1320,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P012",
+      "naam": "P012",
+      "lengte": 1870,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P013",
+      "naam": "P013",
+      "lengte": 1280,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P014",
+      "naam": "P014",
+      "lengte": 960,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P015",
+      "naam": "P015",
+      "lengte": 800,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P016",
+      "naam": "P016",
+      "lengte": 1150,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P017",
+      "naam": "P017",
+      "lengte": 1470,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P018",
+      "naam": "P018",
+      "lengte": 460,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P019",
+      "naam": "P019",
+      "lengte": 1600,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P020",
+      "naam": "P020",
+      "lengte": 1530,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P021",
+      "naam": "P021",
+      "lengte": 1640,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P022",
+      "naam": "P022",
+      "lengte": 2110,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P023",
+      "naam": "P023",
+      "lengte": 2490,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P024",
+      "naam": "P024",
+      "lengte": 1730,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P025",
+      "naam": "P025",
+      "lengte": 2410,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P026",
+      "naam": "P026",
+      "lengte": 640,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P027",
+      "naam": "P027",
+      "lengte": 2660,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P028",
+      "naam": "P028",
+      "lengte": 1160,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P029",
+      "naam": "P029",
+      "lengte": 2220,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P030",
+      "naam": "P030",
+      "lengte": 1640,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P031",
+      "naam": "P031",
+      "lengte": 1510,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P032",
+      "naam": "P032",
+      "lengte": 2640,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P033",
+      "naam": "P033",
+      "lengte": 530,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P034",
+      "naam": "P034",
+      "lengte": 820,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P035",
+      "naam": "P035",
+      "lengte": 1570,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P036",
+      "naam": "P036",
+      "lengte": 770,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P037",
+      "naam": "P037",
+      "lengte": 2690,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P038",
+      "naam": "P038",
+      "lengte": 2360,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P039",
+      "naam": "P039",
+      "lengte": 1320,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P040",
+      "naam": "P040",
+      "lengte": 2700,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P041",
+      "naam": "P041",
+      "lengte": 2800,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P042",
+      "naam": "P042",
+      "lengte": 1480,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P043",
+      "naam": "P043",
+      "lengte": 1940,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P044",
+      "naam": "P044",
+      "lengte": 730,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P045",
+      "naam": "P045",
+      "lengte": 1270,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P046",
+      "naam": "P046",
+      "lengte": 690,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P047",
+      "naam": "P047",
+      "lengte": 820,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P048",
+      "naam": "P048",
+      "lengte": 1750,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P049",
+      "naam": "P049",
+      "lengte": 2300,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P050",
+      "naam": "P050",
+      "lengte": 2780,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P051",
+      "naam": "P051",
+      "lengte": 2360,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P052",
+      "naam": "P052",
+      "lengte": 2010,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P053",
+      "naam": "P053",
+      "lengte": 1290,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P054",
+      "naam": "P054",
+      "lengte": 630,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P055",
+      "naam": "P055",
+      "lengte": 1950,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P056",
+      "naam": "P056",
+      "lengte": 1080,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P057",
+      "naam": "P057",
+      "lengte": 630,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P058",
+      "naam": "P058",
+      "lengte": 2520,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P059",
+      "naam": "P059",
+      "lengte": 650,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P060",
+      "naam": "P060",
+      "lengte": 2220,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P061",
+      "naam": "P061",
+      "lengte": 560,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P062",
+      "naam": "P062",
+      "lengte": 2310,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P063",
+      "naam": "P063",
+      "lengte": 2740,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P064",
+      "naam": "P064",
+      "lengte": 540,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P065",
+      "naam": "P065",
+      "lengte": 2260,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P066",
+      "naam": "P066",
+      "lengte": 510,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P067",
+      "naam": "P067",
+      "lengte": 690,
+      "breedte": null,
+      "aantal": 1,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P068",
+      "naam": "P068",
+      "lengte": 2480,
+      "breedte": null,
+      "aantal": 2,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P069",
+      "naam": "P069",
+      "lengte": 1230,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    },
+    {
+      "id": "o-P070",
+      "naam": "P070",
+      "lengte": 430,
+      "breedte": null,
+      "aantal": 3,
+      "materiaal": "KVH 45x95",
+      "nerf": false
+    }
+  ],
+  "instellingen": {
+    "kerf": 3,
+    "maxDelen": 2,
+    "overlap": 0,
+    "nerfAan": true
+  }
+}
