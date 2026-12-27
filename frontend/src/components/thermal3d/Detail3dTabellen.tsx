@@ -12,8 +12,11 @@ import {
   type Detail3d,
   type Omgeving3d,
   type Rand3d,
+  bevestigDelen,
   blokNaam,
+  delenVerouderd,
   losVanVoorbeeld,
+  markeerDelenVerouderd,
   nieuwId,
   randNormaal,
   rekenLambda3d,
@@ -165,7 +168,7 @@ export function BlokkenTabel({ detail, wijzig, gekozen, onKies }: TabelProps & {
   const { t } = useTranslation();
   const [kiezer, setKiezer] = useState<{ id: string; rect: DOMRect } | null>(null);
   const zet = (id: string, deel: Partial<Blok3d>) =>
-    wijzig((d) => losVanVoorbeeld({ ...d, blokken: d.blokken.map((b) => (b.id === id ? { ...b, ...deel } : b)) }));
+    wijzig((d) => markeerDelenVerouderd(losVanVoorbeeld({ ...d, blokken: d.blokken.map((b) => (b.id === id ? { ...b, ...deel } : b)) })));
 
   return (
     <>
@@ -210,7 +213,7 @@ export function BlokkenTabel({ detail, wijzig, gekozen, onKies }: TabelProps & {
                 />
               </td>
               <td className="px-1 py-1">
-                <Verwijder label={t("detail3d.verwijder")} onClick={() => wijzig((d) => losVanVoorbeeld({ ...d, blokken: d.blokken.filter((x) => x.id !== b.id) }))} />
+                <Verwijder label={t("detail3d.verwijder")} onClick={() => wijzig((d) => markeerDelenVerouderd(losVanVoorbeeld({ ...d, blokken: d.blokken.filter((x) => x.id !== b.id) })))} />
               </td>
             </tr>
           );
@@ -224,10 +227,10 @@ export function BlokkenTabel({ detail, wijzig, gekozen, onKies }: TabelProps & {
             const id = nieuwId();
             wijzig((d) => {
               const basis = d.blokken.find((b) => b.id === gekozen) ?? d.blokken[d.blokken.length - 1];
-              return losVanVoorbeeld({
+              return markeerDelenVerouderd(losVanVoorbeeld({
                 ...d,
                 blokken: [...d.blokken, { id, materiaalId: basis?.materiaalId ?? "metselwerk-kalkzandsteen", lambdaEigen: null, x: basis ? basis.x + basis.dx : 0, y: basis?.y ?? 0, z: basis?.z ?? 0, dx: 100, dy: basis?.dy ?? 500, dz: basis?.dz ?? 500 }],
-              });
+              }));
             });
             onKies(id);
           }}
@@ -255,7 +258,7 @@ export function BlokkenTabel({ detail, wijzig, gekozen, onKies }: TabelProps & {
 export function RandenTabel({ detail, wijzig }: TabelProps) {
   const { t } = useTranslation();
   const zet = (id: string, deel: Partial<Rand3d>) =>
-    wijzig((d) => losVanVoorbeeld({ ...d, randen: d.randen.map((r) => (r.id === id ? { ...r, ...deel } : r)) }));
+    wijzig((d) => markeerDelenVerouderd(losVanVoorbeeld({ ...d, randen: d.randen.map((r) => (r.id === id ? { ...r, ...deel } : r)) })));
   const velden = ["x1", "y1", "z1", "x2", "y2", "z2"] as const;
   return (
     <>
@@ -286,7 +289,7 @@ export function RandenTabel({ detail, wijzig }: TabelProps) {
               </td>
               <td className={`px-1 py-1 text-xs ${n ? "text-on-surface-muted" : "text-red-500"}`}>{n ? t("detail3d.vlakLoodrecht", { as: n }) : t("detail3d.geenVlak")}</td>
               <td className="px-1 py-1">
-                <Verwijder label={t("detail3d.verwijder")} onClick={() => wijzig((d) => losVanVoorbeeld({ ...d, randen: d.randen.filter((x) => x.id !== r.id) }))} />
+                <Verwijder label={t("detail3d.verwijder")} onClick={() => wijzig((d) => markeerDelenVerouderd(losVanVoorbeeld({ ...d, randen: d.randen.filter((x) => x.id !== r.id) })))} />
               </td>
             </tr>
           );
@@ -298,10 +301,12 @@ export function RandenTabel({ detail, wijzig }: TabelProps) {
         size="sm"
         onClick={() =>
           wijzig((d) =>
-            losVanVoorbeeld({
-              ...d,
-              randen: [...d.randen, { id: nieuwId(), omgevingId: d.buitenId, x1: 0, y1: 0, z1: 0, x2: 0, y2: 500, z2: 500, rs: 0.04 }],
-            }),
+            markeerDelenVerouderd(
+              losVanVoorbeeld({
+                ...d,
+                randen: [...d.randen, { id: nieuwId(), omgevingId: d.buitenId, x1: 0, y1: 0, z1: 0, x2: 0, y2: 500, z2: 500, rs: 0.04 }],
+              }),
+            ),
           )
         }
       >
@@ -314,15 +319,28 @@ export function RandenTabel({ detail, wijzig }: TabelProps) {
 
 // ---------------------------------------------------------------- delen voor chi
 
+function VerouderdMelding({ wijzig }: { wijzig: TabelProps["wijzig"] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-2 rounded border border-amber-400 px-2 py-1 text-xs text-amber-700" role="status" data-testid="delen-verouderd">
+      <span>{t("detail3d.delenVerouderd")}</span>
+      <Button variant="secondary" size="sm" onClick={() => wijzig(bevestigDelen)}>
+        {t("detail3d.delenBevestigen")}
+      </Button>
+    </div>
+  );
+}
+
 export function DelenVlakTabel({ detail, wijzig }: TabelProps) {
   const { t } = useTranslation();
   const zet = (id: string, deel: Partial<DeelVlak3d>) =>
-    wijzig((d) => ({ ...d, delenVlak: d.delenVlak.map((x) => (x.id === id ? { ...x, ...deel } : x)) }));
+    wijzig((d) => ({ ...d, delenVlak: d.delenVlak.map((x) => (x.id === id ? { ...x, ...deel, verouderd: undefined } : x)) }));
   return (
     <>
+      {delenVerouderd(detail) && <VerouderdMelding wijzig={wijzig} />}
       <Tabel koppen={[t("detail3d.naam"), "U [W/(m²·K)]", "A [m²]", "U·A [W/K]", t("detail3d.bron"), ""]}>
         {detail.delenVlak.map((x) => (
-          <tr key={x.id}>
+          <tr key={x.id} className={x.verouderd ? "text-amber-600" : undefined}>
             <td className="px-1 py-1">
               <input className={tekstKlasse} value={x.naam} aria-label={t("detail3d.naam")} onChange={(e) => zet(x.id, { naam: e.target.value })} />
             </td>
@@ -360,22 +378,23 @@ export function DelenLijnTabel({
 }: TabelProps & { psiUitSnede: (deel: DeelLijn3d) => void; bezigMet: string | null }) {
   const { t } = useTranslation();
   const zet = (id: string, deel: Partial<DeelLijn3d>) =>
-    wijzig((d) => ({ ...d, delenLijn: d.delenLijn.map((x) => (x.id === id ? { ...x, ...deel } : x)) }));
+    wijzig((d) => ({ ...d, delenLijn: d.delenLijn.map((x) => (x.id === id ? { ...x, ...deel, verouderd: undefined } : x)) }));
   return (
     <>
+      {delenVerouderd(detail) && <VerouderdMelding wijzig={wijzig} />}
       <Tabel koppen={[t("detail3d.naam"), "ψ [W/(m·K)]", "l [mm]", "ψ·l [W/K]", t("detail3d.snede"), t("detail3d.bron"), ""]}>
         {detail.delenLijn.map((x) => (
-          <tr key={x.id}>
+          <tr key={x.id} className={x.verouderd ? "text-amber-600" : undefined}>
             <td className="px-1 py-1">
               <input className={tekstKlasse} value={x.naam} aria-label={t("detail3d.naam")} onChange={(e) => zet(x.id, { naam: e.target.value })} />
             </td>
             <td className="px-1 py-1">
-              <Getal waarde={x.psi} label="ψ" onWijzig={(v) => zet(x.id, { psi: v ?? x.psi, bron: t("detail3d.handmatig") })} />
+              <Getal waarde={x.psi} label="ψ" leegMag placeholder="?" onWijzig={(v) => zet(x.id, { psi: v, bron: v === null ? t("detail3d.psiOnbepaald") : t("detail3d.handmatig") })} />
             </td>
             <td className="px-1 py-1">
               <Getal waarde={x.lengte} label="l" min={0} onWijzig={(v) => zet(x.id, { lengte: v ?? x.lengte })} />
             </td>
-            <td className="px-1 py-1 tabular-nums">{((x.psi * x.lengte) / 1000).toFixed(4)}</td>
+            <td className="px-1 py-1 tabular-nums">{x.psi === null ? "?" : ((x.psi * x.lengte) / 1000).toFixed(4)}</td>
             <td className="px-1 py-1">
               <div className="flex items-center gap-1">
                 <select
@@ -410,7 +429,7 @@ export function DelenLijnTabel({
         className="mt-2"
         variant="secondary"
         size="sm"
-        onClick={() => wijzig((d) => ({ ...d, delenLijn: [...d.delenLijn, { id: nieuwId(), naam: `${t("detail3d.lijn")} ${d.delenLijn.length + 1}`, psi: 0, lengte: 1000, bron: t("detail3d.handmatig"), snede: null }] }))}
+        onClick={() => wijzig((d) => ({ ...d, delenLijn: [...d.delenLijn, { id: nieuwId(), naam: `${t("detail3d.lijn")} ${d.delenLijn.length + 1}`, psi: null, lengte: 1000, bron: t("detail3d.psiOnbepaald"), snede: null }] }))}
       >
         {t("detail3d.lijnToevoegen")}
       </Button>

@@ -206,6 +206,39 @@ fn wand_1d_is_exact() {
     }
 }
 
+/// Rs = 0: de oppervlaktetemperatuur is de opgelegde temperatuur, ook in de
+/// hoekpunten (geen doorschietende extrapolatie), en fRsi = 1 (review 27-12).
+#[test]
+fn rs_nul_geeft_opgelegde_oppervlaktetemperatuur() {
+    let mut inv = wand();
+    for r in &mut inv.randen {
+        r.rs = Some(0.0);
+    }
+    let uit = bereken(&inv).unwrap().uitvoer;
+    assert!((uit.tsi_min.as_ref().unwrap().t - 20.0).abs() < 1e-9);
+    assert!((uit.f_rsi.unwrap() - 1.0).abs() < 1e-9);
+    for o in &uit.omgevingen {
+        let t = o.t_opp_min.as_ref().unwrap().t;
+        assert!((t - o.t).abs() < 1e-9, "{}: {t} tegen {}", o.naam, o.t);
+        assert!((o.t_opp_max.as_ref().unwrap().t - o.t).abs() < 1e-9);
+    }
+    // Zonder oppervlakteweerstanden is L3D = 1 / (0,1 + 4,0).
+    assert!((uit.l3d.unwrap() - 1.0 / 4.1).abs() < 1e-8);
+}
+
+/// Een derde omgeving zonder rand telt niet mee: L3D blijft bepaald (review 27-12).
+#[test]
+fn omgeving_zonder_rand_telt_niet_mee() {
+    let mut inv = wand();
+    inv.omgevingen.push(Omgeving {
+        naam: "kruipruimte".into(),
+        t: 10.0,
+    });
+    let uit = bereken(&inv).unwrap().uitvoer;
+    assert!(uit.l3d.is_some());
+    assert!(uit.waarschuwingen.is_empty());
+}
+
 /// Zelfde wand via een aangeleverd rooster geeft hetzelfde als via blokken.
 #[test]
 fn aangeleverd_rooster_geeft_zelfde_uitkomst() {
@@ -507,7 +540,8 @@ fn anker_regressie_balans_en_verfijning() {
     let uit = &res.uitvoer;
     // De ankerkop aan de koude kant is warmer dan het omliggende metselwerk.
     assert!(uit.chi.unwrap() > 0.0);
-    assert!(uit.meetpunten[1].t > uit.meetpunten[0].t - 20.0);
+    // Meetpunt 0 is de ankerkop binnen, meetpunt 1 de ankerkop buiten.
+    assert!(uit.meetpunten[0].t > uit.meetpunten[1].t);
     // Energiebalans: wat er bij binnen in gaat, komt er bij buiten uit.
     let binnen = uit.omgevingen.iter().find(|o| o.naam == "binnen").unwrap();
     let buiten = uit.omgevingen.iter().find(|o| o.naam == "buiten").unwrap();
@@ -528,11 +562,7 @@ fn hoek_met_dak_convergeert() {
     for (i, (d, lambda)) in lagen.iter().enumerate() {
         // Drie platen die elkaar in de hoek overlappen; de buitenste laag eerst.
         let n = format!("laag {}", i + 1);
-        blokken.push(blok(
-            &n,
-            [o, o, o, d - 0.0 + 0.0 * i as f64, tot - o, tot - o],
-            *lambda,
-        ));
+        blokken.push(blok(&n, [o, o, o, *d, tot - o, tot - o], *lambda));
         blokken.push(blok(&n, [o, o, o, tot - o, *d, tot - o], *lambda));
         blokken.push(blok(&n, [o, o, o, tot - o, tot - o, *d], *lambda));
         o += d;

@@ -12,7 +12,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { getMaterialById, MATERIAL_CATEGORY_VISUALS } from "../../lib/materialsDatabase";
 import { type KleurschaalNaam, kleurCssVan, kleurVan } from "../../lib/thermal2dWeergave";
 import { bemonsterSnede, bereik, isothermNiveaus, isothermOpSnede, snedeAssen3d } from "../../lib/thermal3dBeeld";
-import { ASSEN, type As, type Detail3d, omhullende, rekenLambda3d } from "../../lib/thermal3dModel";
+import { ASSEN, type As, type Detail3d, omhullende, randNormaal, randOppervlak, rekenLambda3d } from "../../lib/thermal3dModel";
 import { type T3dUitvoer, type T3dVeld, VLAK_STRIDE } from "../../types/thermal3d";
 import { Button } from "../ui/Button";
 
@@ -158,6 +158,34 @@ function bouwSnede(veld: T3dVeld, as: As, plaats: number, schaal: KleurschaalNaa
   return mesh;
 }
 
+/**
+ * Kijkrichting (vanaf het midden) voor "van buiten" of "van binnen": de som van
+ * de buitennormalen van de randen met die rol, met een lichte kanteling; zonder
+ * bruikbare randen de vaste standaard (+x, −y, boven).
+ */
+function kijkrichting(detail: Detail3d, omhul: NonNullable<ReturnType<typeof omhullende>>, kant: "buiten" | "binnen"): THREE.Vector3 {
+  const rol = kant === "buiten" ? detail.buitenId : detail.binnenId;
+  const som = new THREE.Vector3();
+  for (const r of detail.randen) {
+    if (r.omgevingId !== rol) continue;
+    const as = randNormaal(r);
+    if (!as) continue;
+    const i = ASSEN.indexOf(as);
+    const plaats = r[`${as}1`];
+    const midden = (omhul.min[i]! + omhul.max[i]!) / 2;
+    const n = new THREE.Vector3();
+    // Een vlak aan de lage kant van het detail kijkt naar −as, aan de hoge kant naar +as.
+    n.setComponent(i, plaats < midden ? -1 : 1);
+    som.add(n.multiplyScalar(randOppervlak(r)));
+  }
+  if (som.lengthSq() < 1e-12) return kant === "buiten" ? new THREE.Vector3(1, -1.3, 0.9) : new THREE.Vector3(1, 1.3, -0.6);
+  som.normalize();
+  // Lichte kanteling zodat ook de aangrenzende vlakken zichtbaar zijn.
+  const schuin = new THREE.Vector3(0.35, -0.45, 0.3);
+  if (Math.abs(som.dot(schuin.clone().normalize())) > 0.95) schuin.set(0.45, 0.35, -0.3);
+  return som.add(schuin).normalize();
+}
+
 export function Viewer3d({ detail, veld, uitvoer, kleurschaal = "koudwarm", beeldRef }: Viewer3dProps) {
   const { t } = useTranslation();
   const container = useRef<HTMLDivElement | null>(null);
@@ -238,7 +266,7 @@ export function Viewer3d({ detail, veld, uitvoer, kleurschaal = "koudwarm", beel
       if (!s || !omhul) return;
       const midden = new THREE.Vector3(...omhul.min.map((v, i) => ((v + omhul.max[i]!) / 2) * MM));
       const diag = Math.hypot(...omhul.max.map((v, i) => (v - omhul.min[i]!) * MM));
-      const richting = kant === "buiten" ? new THREE.Vector3(1, -1.3, 0.9) : new THREE.Vector3(1, 1.3, -0.6);
+      const richting = kijkrichting(detail, omhul, kant);
       s.controls.target.copy(midden);
       s.camera.position.copy(midden.clone().add(richting.normalize().multiplyScalar(diag * 1.6)));
       s.camera.near = diag / 200;
@@ -247,7 +275,7 @@ export function Viewer3d({ detail, veld, uitvoer, kleurschaal = "koudwarm", beel
       s.controls.update();
       s.render();
     },
-    [omhul],
+    [omhul, detail],
   );
   useEffect(() => richtCamera("buiten"), [omhulSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -260,8 +288,10 @@ export function Viewer3d({ detail, veld, uitvoer, kleurschaal = "koudwarm", beel
       const m = o as THREE.Mesh;
       if (m.geometry) m.geometry.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-      else mat?.dispose();
+      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+        (x as THREE.MeshBasicMaterial).map?.dispose();
+        x.dispose();
+      }
     });
     oud.clear();
     const [tMin, tMax] = tBereik;

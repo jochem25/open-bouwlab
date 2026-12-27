@@ -56,6 +56,8 @@ export interface DeelVlak3d {
   oppervlak: number;
   /** Waar U en A vandaan komen (zichtbaar in de aftrekking). */
   bron: string;
+  /** Blokken of randen zijn gewijzigd nadat dit deel is bepaald; χ wordt dan achtergehouden tot bevestiging. */
+  verouderd?: boolean;
 }
 
 /** Doorsnede voor ψ uit de 2D-kern: het vlak `as` = `plaats`. */
@@ -67,12 +69,14 @@ export interface Snede {
 export interface DeelLijn3d {
   id: string;
   naam: string;
-  psi: number;
+  /** ψ [W/(m·K)]; null = nog niet bepaald (χ wordt dan niet getoond). */
+  psi: number | null;
   /** [mm] */
   lengte: number;
   bron: string;
   /** Doorsnede waarop ψ met de 2D-kern bepaald kan worden. */
   snede: Snede | null;
+  verouderd?: boolean;
 }
 
 /** Gebruiksfuncties van Bbl tabel 4.117 (geldend 2026-09-24). */
@@ -164,7 +168,7 @@ export const CELLEN_WAARSCHUWING = 1_000_000;
 export const CELLEN_MAX = 4_000_000;
 /** Verfijningscontrole (×8 cellen) alleen tot hier, anders loopt hij tegen de grens. */
 export const CELLEN_VERFIJNING_MAX = 500_000;
-/** Gemeten 27-12-2026 in een Chrome-worker: ~2,4 s en ~100 B per miljoen cellen. */
+/** Gemeten 27-12-2026 in een Chrome-worker: ~2,4 s en ~100 MB per miljoen cellen (100 B per cel). */
 export const SECONDEN_PER_MILJOEN = 2.4;
 export const BYTES_PER_CEL = 100;
 
@@ -172,6 +176,7 @@ const EPS = 1e-6;
 const WAND = surfaceResistances("wall");
 /** Rsi bij warmtestroom omhoog (plafond), NTA 8800:2025+C1:2026 tabel C.2. */
 const RSI_OMHOOG = 0.1;
+const RSI_OMLAAG = 0.17;
 
 export const BINNEN_ID = "binnen";
 export const BUITEN_ID = "buiten";
@@ -245,9 +250,13 @@ export function rasterLijnen(detail: Detail3d): Record<As, number[]> {
   const { minCel, maxCel, groei, minAantal } = detail.raster;
   const uit = {} as Record<As, number[]>;
   for (const as of ASSEN) {
+    // Zelfde regel als Rooster::uit_blokken: blokgrenzen altijd, randcoördinaten alleen strikt binnen het detail.
+    const blokGrenzen = detail.blokken.flatMap((b) => [b[as], b[as] + b[`d${as}`]]);
+    const lo = Math.min(...blokGrenzen);
+    const hi = Math.max(...blokGrenzen);
     const grenzen = [...new Set([
-      ...detail.blokken.flatMap((b) => [b[as], b[as] + b[`d${as}`]]),
-      ...detail.randen.flatMap((r) => [r[`${as}1`], r[`${as}2`]]),
+      ...blokGrenzen,
+      ...detail.randen.flatMap((r) => [r[`${as}1`], r[`${as}2`]]).filter((v) => v > lo && v < hi),
     ])]
       .sort((a, b) => a - b)
       .filter((v, i, a) => i === 0 || v - a[i - 1]! > EPS);
@@ -316,8 +325,9 @@ export function naarInvoer3d(detail: Detail3d): T3dInvoer {
       if (!o) throw new Error(`Rand ${i + 1} verwijst naar een omgeving die niet bestaat.`);
       return { naam: r.naam ?? `${o.naam} ${i + 1}`, omgeving: o.naam, x1: r.x1, y1: r.y1, z1: r.z1, x2: r.x2, y2: r.y2, z2: r.z2, rs: r.rs };
     }),
-    delen_vlak: detail.delenVlak.map((d) => ({ naam: d.naam, u: d.u, oppervlak: d.oppervlak })),
-    delen_lijn: detail.delenLijn.map((d) => ({ naam: d.naam, psi: d.psi, lengte: d.lengte })),
+    // Zolang een ψ onbepaald is gaan er geen delen mee: de kern zou anders een "χ" geven waar lijnkoudebruggen nog in zitten.
+    delen_vlak: delenCompleet(detail) ? detail.delenVlak.map((d) => ({ naam: d.naam, u: d.u, oppervlak: d.oppervlak })) : [],
+    delen_lijn: delenCompleet(detail) ? detail.delenLijn.map((d) => ({ naam: d.naam, psi: d.psi as number, lengte: d.lengte })) : [],
     raster: { min_cel: detail.raster.minCel, max_cel: detail.raster.maxCel, groei: detail.raster.groei, min_aantal: detail.raster.minAantal, verfijning: 1 },
     controle_verfijning: detail.controleVerfijning && cellen <= CELLEN_VERFIJNING_MAX,
   };
@@ -327,14 +337,50 @@ export function naarInvoer3d(detail: Detail3d): T3dInvoer {
 export interface ChiTerm {
   label: string;
   bron: string;
-  /** [W/K] */
-  waarde: number;
+  /** [W/K]; null als ψ nog niet bepaald is. */
+  waarde: number | null;
+  verouderd: boolean;
 }
 
-export function chiTermen(detail: Detail3d, uit: T3dUitvoer): { l3d: number | null; vlak: ChiTerm[]; lijn: ChiTerm[]; chi: number | null } {
-  const vlak = detail.delenVlak.map((d) => ({ label: `${d.naam}: U ${d.u.toFixed(3)} × A ${d.oppervlak.toFixed(3)} m²`, bron: d.bron, waarde: d.u * d.oppervlak }));
-  const lijn = detail.delenLijn.map((d) => ({ label: `${d.naam}: ψ ${d.psi.toFixed(3)} × l ${(d.lengte / 1000).toFixed(3)} m`, bron: d.bron, waarde: (d.psi * d.lengte) / 1000 }));
-  return { l3d: uit.l3d, vlak, lijn, chi: uit.chi };
+/** Alle ψ bekend? */
+export const delenCompleet = (detail: Detail3d): boolean => detail.delenLijn.every((d) => d.psi !== null);
+/** Is er een deel bepaald vóór een latere wijziging van blokken of randen? */
+export const delenVerouderd = (detail: Detail3d): boolean => [...detail.delenVlak, ...detail.delenLijn].some((d) => d.verouderd === true);
+
+/**
+ * Termen van de aftrekking. `chi` is alleen gevuld als er delen zijn, alle ψ
+ * bekend zijn en geen deel verouderd is; anders staat in `l3dMinUa` het
+ * tussenresultaat L3D − Σ U·A (met de lijnkoudebruggen er nog in).
+ * χ wordt hier uit L3D en de huidige delen gerekend, zodat een handmatig
+ * aangepaste U of ψ direct doorwerkt zonder nieuwe 3D-berekening.
+ */
+export function chiTermen(detail: Detail3d, uit: T3dUitvoer): { l3d: number | null; vlak: ChiTerm[]; lijn: ChiTerm[]; chi: number | null; l3dMinUa: number | null; compleet: boolean; verouderd: boolean } {
+  const vlak = detail.delenVlak.map((d) => ({ label: `${d.naam}: U ${d.u.toFixed(3)} × A ${d.oppervlak.toFixed(3)} m²`, bron: d.bron, waarde: d.u * d.oppervlak, verouderd: d.verouderd === true }));
+  const lijn = detail.delenLijn.map((d) => ({
+    label: d.psi === null ? `${d.naam}: ψ ? × l ${(d.lengte / 1000).toFixed(3)} m` : `${d.naam}: ψ ${d.psi.toFixed(3)} × l ${(d.lengte / 1000).toFixed(3)} m`,
+    bron: d.bron,
+    waarde: d.psi === null ? null : (d.psi * d.lengte) / 1000,
+    verouderd: d.verouderd === true,
+  }));
+  const compleet = delenCompleet(detail);
+  const verouderd = delenVerouderd(detail);
+  const somUa = vlak.reduce((s, x) => s + x.waarde, 0);
+  const somPsil = lijn.reduce((s, x) => s + (x.waarde ?? 0), 0);
+  const heeftDelen = vlak.length + lijn.length > 0;
+  const l3dMinUa = uit.l3d === null ? null : uit.l3d - somUa;
+  const chi = uit.l3d !== null && heeftDelen && compleet && !verouderd ? uit.l3d - somUa - somPsil : null;
+  return { l3d: uit.l3d, vlak, lijn, chi, l3dMinUa, compleet, verouderd };
+}
+
+/** Markeert alle delen als verouderd (na een wijziging van blokken of randen). */
+export function markeerDelenVerouderd(detail: Detail3d): Detail3d {
+  if (detail.delenVlak.length + detail.delenLijn.length === 0) return detail;
+  return { ...detail, delenVlak: detail.delenVlak.map((d) => ({ ...d, verouderd: true })), delenLijn: detail.delenLijn.map((d) => ({ ...d, verouderd: true })) };
+}
+
+/** Gebruiker bevestigt dat de delen nog kloppen. */
+export function bevestigDelen(detail: Detail3d): Detail3d {
+  return { ...detail, delenVlak: detail.delenVlak.map(({ verouderd: _v, ...d }) => d), delenLijn: detail.delenLijn.map(({ verouderd: _v, ...d }) => d) };
 }
 
 // ---------------------------------------------------------------- doorsnede voor ψ (2D-kern)
@@ -389,7 +435,8 @@ export function snede2d(detail: Detail3d, snede: Snede): Detail {
       // Snede loodrecht op de rand, op 1 mm van het verste uiteinde (ongestoord).
       const plaats = horizontaal ? Math.max(r.x1, r.x2) - 1 : Math.max(r.y1, r.y2) - 1;
       const u = uVanSnede(d, horizontaal ? "verticaal" : "horizontaal", plaats);
-      return u === null ? [] : [{ id: nieuwId(), naam: `binnenrand ${i + 1}`, u, lengte }];
+      if (u === null) throw new Error(`Binnenrand ${i + 1} van de snede krijgt geen U uit de opbouw (geen doorgaande snede naar buiten op ${plaats} mm); kies een ander snijvlak.`);
+      return [{ id: nieuwId(), naam: `binnenrand ${i + 1}`, u, lengte }];
     });
   return d;
 }
@@ -517,9 +564,9 @@ export function voorbeeldHoekMetDak(eigen?: Record<string, number>): Detail3d {
   ];
   const nog = "nog niet bepaald: kies 'ψ uit 2D-snede'";
   d.delenLijn = [
-    { id: nieuwId(), naam: "hoek gevel A – gevel B", psi: 0, lengte: p.hoogte!, bron: nog, snede: { as: "z", plaats: p.hoogte! / 2 } },
-    { id: nieuwId(), naam: "gevel A – dak", psi: 0, lengte: p.been!, bron: nog, snede: { as: "y", plaats: dw + p.been! / 2 } },
-    { id: nieuwId(), naam: "gevel B – dak", psi: 0, lengte: p.been!, bron: nog, snede: { as: "x", plaats: dw + p.been! / 2 } },
+    { id: nieuwId(), naam: "hoek gevel A – gevel B", psi: null, lengte: p.hoogte!, bron: nog, snede: { as: "z", plaats: p.hoogte! / 2 } },
+    { id: nieuwId(), naam: "gevel A – dak", psi: null, lengte: p.been!, bron: nog, snede: { as: "y", plaats: dw + p.been! / 2 } },
+    { id: nieuwId(), naam: "gevel B – dak", psi: null, lengte: p.been!, bron: nog, snede: { as: "x", plaats: dw + p.been! / 2 } },
   ];
   d.voorbeeld = { soort: "hoekMetDak", parameters: p };
   return d;
@@ -567,8 +614,9 @@ export function voorbeeldBalkDoorGevel(eigen?: Record<string, number>): Detail3d
     );
   }
   d.randen.push(
-    rand(BINNEN_ID, [dw, y0, z0 + hb], [x1, y0 + bb, z0 + hb], RSI_OMHOOG, "binnen balk boven"),
-    rand(BINNEN_ID, [dw, y0, z0], [x1, y0 + bb, z0], 0.17, "binnen balk onder"),
+    // Warmte gaat van de kamer de balk in: door het bovenvlak omlaag (0,17), door het ondervlak omhoog (0,10).
+    rand(BINNEN_ID, [dw, y0, z0 + hb], [x1, y0 + bb, z0 + hb], RSI_OMLAAG, "binnen balk boven"),
+    rand(BINNEN_ID, [dw, y0, z0], [x1, y0 + bb, z0], RSI_OMHOOG, "binnen balk onder"),
     rand(BINNEN_ID, [dw, y0, z0], [x1, y0, z0 + hb], WAND.rSi, "binnen balk zijkant 1"),
     rand(BINNEN_ID, [dw, y0 + bb, z0], [x1, y0 + bb, z0 + hb], WAND.rSi, "binnen balk zijkant 2"),
   );
@@ -626,7 +674,7 @@ export function maakVoorbeeld(soort: VoorbeeldSoort, parameters?: Record<string,
 export function metParameters(detail: Detail3d, parameters: Record<string, number>): Detail3d {
   if (!detail.voorbeeld) return detail;
   const nieuw = maakVoorbeeld(detail.voorbeeld.soort, parameters);
-  return { ...nieuw, omgevingen: detail.omgevingen, binnenId: detail.binnenId, buitenId: detail.buitenId, raster: detail.raster, controleVerfijning: detail.controleVerfijning, gebruiksfunctie: detail.gebruiksfunctie };
+  return { ...nieuw, titel: detail.titel || nieuw.titel, omgevingen: detail.omgevingen, binnenId: detail.binnenId, buitenId: detail.buitenId, raster: detail.raster, controleVerfijning: detail.controleVerfijning, gebruiksfunctie: detail.gebruiksfunctie };
 }
 
 /** Handmatige wijziging: het detail is geen voorbeeld meer. */
@@ -668,13 +716,13 @@ export function herstelDetail3d(ruw: unknown): Detail3d | null {
     ? d.delenVlak.filter((v): v is DeelVlak3d => {
         const x = v as DeelVlak3d;
         return !!x && isTekst(x.id) && isTekst(x.naam) && isGetal(x.u) && isGetal(x.oppervlak);
-      }).map((v) => ({ ...v, bron: isTekst(v.bron) ? v.bron : "" }))
+      }).map((v) => ({ ...v, bron: isTekst(v.bron) ? v.bron : "", ...(v.verouderd === true ? { verouderd: true } : {}) }))
     : [];
   const delenLijn = Array.isArray(d.delenLijn)
     ? d.delenLijn.filter((v): v is DeelLijn3d => {
         const x = v as DeelLijn3d;
-        return !!x && isTekst(x.id) && isTekst(x.naam) && isGetal(x.psi) && isGetal(x.lengte);
-      }).map((v) => ({ ...v, bron: isTekst(v.bron) ? v.bron : "", snede: v.snede && ASSEN.includes(v.snede.as) && isGetal(v.snede.plaats) ? v.snede : null }))
+        return !!x && isTekst(x.id) && isTekst(x.naam) && (x.psi === null || isGetal(x.psi)) && isGetal(x.lengte);
+      }).map((v) => ({ ...v, bron: isTekst(v.bron) ? v.bron : "", snede: v.snede && ASSEN.includes(v.snede.as) && isGetal(v.snede.plaats) ? v.snede : null, ...(v.verouderd === true ? { verouderd: true } : {}) }))
     : [];
   const r = (d.raster ?? {}) as Partial<Raster3d>;
   const raster: Raster3d = {

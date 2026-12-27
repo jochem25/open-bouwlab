@@ -51,7 +51,7 @@ export function Detail3d() {
   const { detail, wijzig, bezig, zetBezig, verzoek, vraagBerekening } = useDetail3dStore();
   const addToast = useToastStore((s) => s.addToast);
   const [gekozen, setGekozen] = useState<string | null>(null);
-  const [stand, setStand] = useState<{ detail: Detail3d; uitvoer?: T3dUitvoer; veld?: T3dVeld | null; duurMs?: number; fout?: string } | null>(null);
+  const [stand, setStand] = useState<{ sleutel: string; uitvoer?: T3dUitvoer; veld?: T3dVeld | null; duurMs?: number; fout?: string } | null>(null);
   const [snedeBezig, setSnedeBezig] = useState<string | null>(null);
   const [rapportBezig, setRapportBezig] = useState(false);
   const lopend = useRef<AbortController | null>(null);
@@ -60,8 +60,22 @@ export function Detail3d() {
 
   useEffect(() => () => lopend.current?.abort(), []);
 
-  const actueel = stand?.detail === detail ? stand : null;
+  // Het resultaat blijft gelden zolang de rekeninvoer (zonder de delen voor χ) niet verandert:
+  // titel, gebruiksfunctie en een handmatig aangepaste U of ψ wissen het niet.
+  const sleutel = (d: Detail3d): string => {
+    try {
+      const { delen_vlak: _v, delen_lijn: _l, ...rest } = naarInvoer3d(d);
+      return JSON.stringify(rest);
+    } catch {
+      return "";
+    }
+  };
+  const actueel = stand && stand.sleutel === sleutel(detail) ? stand : null;
   const cellen = schatCellen(detail);
+  const metControle = detail.controleVerfijning && cellen <= CELLEN_VERFIJNING_MAX;
+  // Met verfijningscontrole rekent de kern het rooster nog eens met 8× zoveel cellen.
+  const cellenTijd = metControle ? cellen * 9 : cellen;
+  const cellenGeheugen = metControle ? cellen * 8 : cellen;
   const seconden = (n: number) => Math.max(0.1, (n / 1e6) * SECONDEN_PER_MILJOEN).toFixed(1);
   const mb = (n: number) => Math.round((n * BYTES_PER_CEL) / 1048576);
 
@@ -69,13 +83,19 @@ export function Detail3d() {
     lopend.current?.abort();
     const controller = new AbortController();
     lopend.current = controller;
+    const huidig = sleutel(detail);
+    if (schatCellen(detail) > CELLEN_MAX) {
+      // Ook via de lintknop: niet aan de kern aanbieden.
+      setStand({ sleutel: huidig, fout: t("detail3d.cellenTeVeel", { grens: CELLEN_MAX.toLocaleString("nl-NL") }) });
+      return;
+    }
     zetBezig(true);
     try {
       const antwoord = await berekenThermal3d(naarInvoer3d(detail), controller.signal, true);
-      setStand({ detail, uitvoer: antwoord.ok, veld: antwoord.veld, duurMs: antwoord.duurMs });
+      setStand({ sleutel: huidig, uitvoer: antwoord.ok, veld: antwoord.veld, duurMs: antwoord.duurMs });
     } catch (err) {
       if (controller.signal.aborted) return;
-      setStand({ detail, fout: err instanceof Error ? err.message : String(err) });
+      setStand({ sleutel: huidig, fout: err instanceof Error ? err.message : String(err) });
     } finally {
       if (lopend.current === controller) zetBezig(false);
     }
@@ -107,7 +127,7 @@ export function Detail3d() {
         delen: (invoer.delen_1d ?? []).map((d) => `U ${d.u.toFixed(3)} × ${(d.lengte / 1000).toFixed(3)} m`).join(" + "),
         psi: psi.toFixed(4),
       });
-      wijzig((d) => ({ ...d, delenLijn: d.delenLijn.map((x) => (x.id === deel.id ? { ...x, psi, bron } : x)) }));
+      wijzig((d) => ({ ...d, delenLijn: d.delenLijn.map((x) => (x.id === deel.id ? { ...x, psi, bron, verouderd: undefined } : x)) }));
     } catch (err) {
       addToast(err instanceof Error ? err.message : String(err), "error");
     } finally {
@@ -236,12 +256,13 @@ export function Detail3d() {
                 <input type="checkbox" checked={detail.controleVerfijning} onChange={(e) => wijzig((d) => ({ ...d, controleVerfijning: e.target.checked }))} />
                 {t("detail3d.controleVerfijningAan")}
               </label>
-              <p className={`mt-2 text-xs ${cellen > CELLEN_MAX ? "font-medium text-red-500" : cellen > CELLEN_WAARSCHUWING ? "font-medium text-amber-600" : "text-on-surface-muted"}`} data-testid="cellen-schatting">
+              <p className={`mt-2 text-xs ${cellen > CELLEN_MAX ? "font-medium text-red-500" : cellenTijd > CELLEN_WAARSCHUWING ? "font-medium text-amber-600" : "text-on-surface-muted"}`} data-testid="cellen-schatting">
                 {cellen > CELLEN_MAX
                   ? t("detail3d.cellenTeVeel", { grens: CELLEN_MAX.toLocaleString("nl-NL") })
-                  : cellen > CELLEN_WAARSCHUWING
-                    ? t("detail3d.cellenWaarschuwing", { grens: CELLEN_WAARSCHUWING.toLocaleString("nl-NL"), seconden: seconden(cellen), mb: mb(cellen) })
-                    : t("detail3d.cellenSchatting", { cellen: cellen.toLocaleString("nl-NL"), seconden: seconden(cellen), mb: mb(cellen) })}
+                  : cellenTijd > CELLEN_WAARSCHUWING
+                    ? t("detail3d.cellenWaarschuwing", { grens: CELLEN_WAARSCHUWING.toLocaleString("nl-NL"), seconden: seconden(cellenTijd), mb: mb(cellenGeheugen) })
+                    : t("detail3d.cellenSchatting", { cellen: cellen.toLocaleString("nl-NL"), seconden: seconden(cellenTijd), mb: mb(cellenGeheugen) })}
+                {metControle && ` ${t("detail3d.cellenMetControle")}`}
                 {detail.controleVerfijning && cellen > CELLEN_VERFIJNING_MAX && ` ${t("detail3d.verfijningUit", { grens: CELLEN_VERFIJNING_MAX.toLocaleString("nl-NL") })}`}
               </p>
             </Card>

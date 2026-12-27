@@ -5,7 +5,7 @@ use crate::model::{
     RoosterInfo, Uitvoer, Veld, Verfijning, Vlak,
 };
 use crate::oplosser::Stelsel;
-use crate::raster::{interval, MAAT_TOLERANTIE};
+use crate::raster::MAAT_TOLERANTIE;
 use crate::rooster::Rooster;
 use crate::{Fout, DISCLAIMER};
 
@@ -659,6 +659,16 @@ impl<'a> Veld3<'a> {
 fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
     let (i_binnen, i_buiten) = binnen_buiten(invoer)?;
     let (t_binnen, t_buiten) = (invoer.omgevingen[i_binnen].t, invoer.omgevingen[i_buiten].t);
+    let t_laagste = invoer
+        .omgevingen
+        .iter()
+        .map(|o| o.t)
+        .fold(f64::INFINITY, f64::min);
+    let t_hoogste = invoer
+        .omgevingen
+        .iter()
+        .map(|o| o.t)
+        .fold(f64::NEG_INFINITY, f64::max);
     let naam_binnen = invoer.omgevingen[i_binnen].naam.clone();
     let naam_buiten = invoer.omgevingen[i_buiten].naam.clone();
 
@@ -719,8 +729,17 @@ fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
         omgevingen[oi].oppervlak += opp;
         omgevingen[oi].warmtestroom += stroom;
         // Ook de hoekpunten: het koudste punt ligt vaak precies in een hoek.
+        // Bij Rs = 0 is de oppervlaktetemperatuur per definitie de opgelegde
+        // temperatuur (de rib naar een andere omgeving is dan singulier). Anders
+        // kan de lineaire extrapolatie op zo'n rib doorschieten; de oplossing
+        // zelf ligt altijd tussen de omgevingstemperaturen.
+        let opgelegd = invoer.randen[r].rs.unwrap_or(0.0) <= 0.0;
         for p in veld.zijdepunten(o.cel, o.zijde) {
-            let t = veld.t_in_cel(o.cel, p);
+            let t = if opgelegd {
+                invoer.omgevingen[oi].t
+            } else {
+                veld.t_in_cel(o.cel, p).clamp(t_laagste, t_hoogste)
+            };
             let uit = &mut randen[r];
             uit.t_min = uit.t_min.min(t);
             uit.t_max = uit.t_max.max(t);
@@ -783,11 +802,16 @@ fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
 
     let delta = t_binnen - t_buiten;
     let warmtestroom = omgevingen[i_binnen].warmtestroom;
-    let l3d = if invoer.omgevingen.len() == 2 {
+    // Een omgeving zonder rand doet niet mee (bijv. een vergeten derde omgeving).
+    let met_rand = omgevingen.iter().filter(|o| o.oppervlak > 0.0).count();
+    let l3d = if met_rand == 2
+        && omgevingen[i_binnen].oppervlak > 0.0
+        && omgevingen[i_buiten].oppervlak > 0.0
+    {
         Some(warmtestroom / delta)
     } else {
         waarschuwingen.push(format!(
-            "L3D en chi zijn alleen bepaald bij precies twee omgevingen ({} opgegeven); zie de warmtestroom per omgeving",
+            "L3D en chi zijn alleen bepaald bij precies twee omgevingen met een rand ({met_rand} met rand, {} opgegeven); zie de warmtestroom per omgeving",
             invoer.omgevingen.len()
         ));
         None
@@ -864,13 +888,4 @@ fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
         uitvoer,
         veld: uit_veld,
     })
-}
-
-/// Hulp voor tests en schil: cel-index van een punt in het rooster.
-#[allow(dead_code)]
-pub(crate) fn cel_van(rooster: &Rooster, p: [f64; 3]) -> Option<usize> {
-    let i = interval(&rooster.x, p[0])?;
-    let j = interval(&rooster.y, p[1])?;
-    let k = interval(&rooster.z, p[2])?;
-    Some((k * rooster.ny() + j) * rooster.nx() + i)
 }

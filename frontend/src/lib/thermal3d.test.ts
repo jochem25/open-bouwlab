@@ -16,8 +16,11 @@ import {
   BESTAND_SCHEMA,
   CELLEN_VERFIJNING_MAX,
   type Detail3d,
+  bevestigDelen,
   chiTermen,
+  delenCompleet,
   fEisBbl,
+  markeerDelenVerouderd,
   herstelDetail3d,
   leegDetail3d,
   losVanVoorbeeld,
@@ -116,6 +119,46 @@ describe("voorbeelden", () => {
     expect(schatCellen(d)).toBe(uitvoer.rooster.cellen_totaal);
   }, 60_000);
 
+  it("hoek met dak: zonder bepaalde ψ geen χ, met ψ uit de 2D-snede wel (review 27-12)", () => {
+    const d = voorbeeldHoekMetDak();
+    expect(delenCompleet(d)).toBe(false);
+    expect(d.delenLijn.every((x) => x.psi === null)).toBe(true);
+    const inv = naarInvoer3d({ ...d, controleVerfijning: false });
+    expect(inv.delen_vlak).toEqual([]);
+    expect(inv.delen_lijn).toEqual([]);
+    const { uitvoer } = kern.bereken(inv, false);
+    expect(uitvoer.chi).toBeNull();
+    const termen = chiTermen(d, uitvoer);
+    expect(termen.chi).toBeNull();
+    expect(termen.compleet).toBe(false);
+    expect(termen.l3dMinUa).toBeCloseTo(uitvoer.l3d! - d.delenVlak.reduce((s, x) => s + x.u * x.oppervlak, 0), 9);
+    // ψ per lijn uit de 2D-kern, daarna is χ bepaald en gelijk aan de kern met alle delen.
+    const metPsi: Detail3d = { ...d, delenLijn: d.delenLijn.map((x) => ({ ...x, psi: kern2d(snedeInvoer2d(d, x.snede!)!).psi! })) };
+    expect(delenCompleet(metPsi)).toBe(true);
+    const uit2 = kern.bereken(naarInvoer3d({ ...metPsi, controleVerfijning: false }), false).uitvoer;
+    const t2 = chiTermen(metPsi, uit2);
+    expect(t2.chi).not.toBeNull();
+    expect(t2.chi!).toBeCloseTo(uit2.chi!, 9);
+    expect(t2.chi!).toBeGreaterThan(-0.05);
+    expect(t2.chi!).toBeLessThan(0.05);
+    // Blok wijzigen markeert de delen als verouderd: χ achtergehouden tot bevestiging.
+    const verouderd = markeerDelenVerouderd(metPsi);
+    expect(chiTermen(verouderd, uit2).chi).toBeNull();
+    expect(chiTermen(verouderd, uit2).verouderd).toBe(true);
+    expect(chiTermen(bevestigDelen(verouderd), uit2).chi).toBeCloseTo(uit2.chi!, 9);
+    // Negatieve ψ telt op (teken in de term).
+    const neg: Detail3d = { ...metPsi, delenLijn: [{ ...metPsi.delenLijn[0]!, psi: -0.05 }, ...metPsi.delenLijn.slice(1)] };
+    expect(chiTermen(neg, uit2).lijn[0]!.waarde).toBeCloseTo(-0.05, 9);
+  }, 120_000);
+
+  it("balk door gevel: Rs binnen boven de balk 0,17 (warmte omlaag) en onder 0,10 (omhoog)", () => {
+    const d = voorbeeldBalkDoorGevel();
+    const rs = (naam: string) => d.randen.find((r) => r.naam === naam)!.rs;
+    expect(rs("binnen balk boven")).toBe(0.17);
+    expect(rs("binnen balk onder")).toBe(0.1);
+    expect(d.randen.find((r) => r.naam === "binnen gevel")!.rs).toBe(0.13);
+  });
+
   it("balk en anker geven een positieve chi als puntkoudebrug (geen lijnvormige delen)", () => {
     for (const maak of [voorbeeldBalkDoorGevel, voorbeeldAnkerDoorIsolatie]) {
       const d = maak();
@@ -184,6 +227,12 @@ describe("model", () => {
     expect(fEisBbl("sport")).toBe(0.5);
     expect(fEisBbl("overig")).toBeNull();
     expect(fEisBbl("bouwwerkGeenGebouw")).toBeNull();
+  });
+
+  it("rasterschatting negeert randcoördinaten buiten de blokken, zoals de kern (review 27-12)", () => {
+    const d = voorbeeldAnkerDoorIsolatie();
+    const groter: Detail3d = { ...d, randen: [...d.randen, { id: "extra", omgevingId: d.buitenId, x1: 0, y1: -100, z1: 0, x2: 0, y2: 700, z2: 600, rs: 0.04 }] };
+    expect(schatCellen(groter)).toBe(schatCellen(d));
   });
 
   it("naarInvoer3d weigert een blok zonder lambda en zet de verfijning uit boven de grens", () => {

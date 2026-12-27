@@ -35,8 +35,12 @@ impl Rooster {
     pub fn nz(&self) -> usize {
         self.z.len() - 1
     }
+    /// Aantal cellen; verzadigt bij overloop (wasm32) zodat de grens blijft werken.
     pub fn cellen(&self) -> usize {
-        self.nx() * self.ny() * self.nz()
+        self.nx()
+            .checked_mul(self.ny())
+            .and_then(|n| n.checked_mul(self.nz()))
+            .unwrap_or(usize::MAX)
     }
 
     /// Controle van een aangeleverd rooster.

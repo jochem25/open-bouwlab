@@ -6,9 +6,10 @@
  */
 import { organisatieNaam } from "../store/organisatieStore";
 import type { T3dUitvoer } from "../types/thermal3d";
-import { type Detail3d, blokNaam, chiTermen, fEisBbl, randOppervlak, rekenLambda3d } from "./thermal3dModel";
+import { CELLEN_VERFIJNING_MAX, type Detail3d, blokNaam, chiTermen, fEisBbl, randOppervlak, rekenLambda3d, schatCellen } from "./thermal3dModel";
 
 const vast = (v: number, n: number) => (Number(v.toFixed(n)) + 0).toFixed(n);
+const aftrek = (v: number | null, n = 4) => (v === null ? "− ? (ψ niet bepaald)" : v < 0 ? `+ ${vast(-v, n)}` : `− ${vast(v, n)}`);
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 export interface Thermal3dReportInput {
@@ -94,10 +95,15 @@ function buildResultaat(arg: Thermal3dReportInput): Record<string, unknown> {
   const content: Record<string, unknown>[] = [];
   if (uitvoer.l3d !== null) {
     const rows: string[][] = [["L3D (warmtestroom per K van binnen naar buiten)", `${vast(uitvoer.l3d, 4)} W/K`, `kern, ${uitvoer.binnen} → ${uitvoer.buiten}`]];
-    for (const x of termen.vlak) rows.push([`− ${x.label}`, `− ${vast(x.waarde, 4)} W/K`, x.bron]);
-    for (const x of termen.lijn) rows.push([`− ${x.label}`, `− ${vast(x.waarde, 4)} W/K`, x.bron]);
-    if (uitvoer.chi !== null) rows.push(["χ = L3D − Σ U·A − Σ ψ·l", `${vast(uitvoer.chi, 4)} W/K`, "NTA 8800:2025+C1:2026 formule 8.29"]);
+    const herkomst = (x: { bron: string; verouderd: boolean }) => (x.verouderd ? `${x.bron} — bepaald vóór een latere wijziging van blokken of randen, niet bevestigd` : x.bron);
+    for (const x of termen.vlak) rows.push([`− ${x.label}`, `${aftrek(x.waarde)} W/K`, herkomst(x)]);
+    for (const x of termen.lijn) rows.push([`− ${x.label}`, `${aftrek(x.waarde)} W/K`, herkomst(x)]);
+    if (termen.chi !== null) rows.push(["χ = L3D − Σ U·A − Σ ψ·l", `${vast(termen.chi, 4)} W/K`, "NTA 8800:2025+C1:2026 formule 8.29"]);
+    else if (termen.l3dMinUa !== null && termen.vlak.length + termen.lijn.length > 0) rows.push(["L3D − Σ U·A (lijnkoudebruggen zitten hier nog in)", `${vast(termen.l3dMinUa, 4)} W/K`, "geen χ: niet alle ψ bepaald of delen niet bevestigd"]);
     content.push({ type: "table", title: "Puntwarmtedoorgangscoëfficiënt χ", headers: ["Term", "Waarde", "Herkomst"], rows });
+    if (termen.chi === null && termen.vlak.length + termen.lijn.length > 0) {
+      content.push({ type: "paragraph", text: termen.verouderd ? "χ is niet bepaald: blokken of randen zijn gewijzigd nadat de delen U·A en ψ·l zijn bepaald en de delen zijn niet opnieuw bevestigd." : "χ is niet bepaald: van minstens een lijnvormig deel is ψ nog niet bekend. L3D − Σ U·A bevat dan nog de lijnkoudebruggen en is geen χ." });
+    }
   } else {
     content.push({ type: "paragraph", text: "L3D en χ zijn alleen bepaald bij precies twee omgevingen; zie de warmtestroom per omgeving." });
   }
@@ -116,7 +122,7 @@ function buildResultaat(arg: Thermal3dReportInput): Record<string, unknown> {
       { type: "table", title: "Binnenoppervlaktetemperatuurfactor", headers: ["Grootheid", "Waarde"], rows },
       {
         type: "paragraph",
-        text: "Bbl artikel 4.119 eist een factor bepaald volgens NEN 2778; die bepalingsmethode (randvoorwaarden, Rsi, klimaat) is hier niet getoetst. De waarde geldt bij de ingevulde Rsi en temperaturen.",
+        text: `Bbl artikel 4.119 geldt voor scheidingsconstructies waarvoor een warmteweerstandseis geldt (artikel 4.152), aan de zijde van een verblijfsgebied, en eist een factor bepaald volgens NEN 2778; die bepalingsmethode (randvoorwaarden, Rsi, klimaat) is hier niet getoetst. De waarde geldt bij de ingevulde Rsi (${rsi} m²·K/W) en temperaturen; voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit.`,
       },
     );
   }
@@ -137,11 +143,14 @@ function buildControle(arg: Thermal3dReportInput): Record<string, unknown> {
     ["Rooster", `${uitvoer.oplosser.cellen} cellen met materiaal (${uitvoer.rooster.cellen_totaal} totaal), kleinste cel ${detail.raster.minCel} mm, grootste ${detail.raster.maxCel} mm`],
     ["Oplosser", `${uitvoer.oplosser.iteraties} iteraties, residu ${uitvoer.oplosser.residu.toExponential(1)}, fout in warmtebalans ${uitvoer.oplosser.balansfout.toExponential(1)}`],
   ];
+  const grof = (v?.verschil_l3d ?? 0) >= 0.01 || (v?.verschil_chi ?? 0) >= 0.002;
   if (v) {
     rows.push([
       "Verfijnd rooster (×8 cellen)",
-      `${v.cellen} cellen: L3D ${v.l3d === null ? "–" : vast(v.l3d, 4)} W/K (${v.verschil_l3d === null ? "–" : `${(100 * v.verschil_l3d).toFixed(2)} %`}), χ ${v.chi === null ? "–" : vast(v.chi, 4)} W/K, Tsi,min ${v.tsi_min === null ? "–" : vast(v.tsi_min, 2)} °C`,
+      `${v.cellen} cellen: L3D ${v.l3d === null ? "–" : vast(v.l3d, 4)} W/K (${v.verschil_l3d === null ? "–" : `${(100 * v.verschil_l3d).toFixed(2)} %`}), χ ${v.chi === null ? "–" : vast(v.chi, 4)} W/K, Tsi,min ${v.tsi_min === null ? "–" : vast(v.tsi_min, 2)} °C${grof ? " — het resultaat verandert merkbaar met een fijner rooster; niet gebruiken zonder nadere controle" : ""}`,
     ]);
+  } else {
+    rows.push(["Verfijnd rooster", detail.controleVerfijning && schatCellen(detail) > CELLEN_VERFIJNING_MAX ? `geen verfijningscontrole uitgevoerd (rooster groter dan ${CELLEN_VERFIJNING_MAX} cellen)` : "geen verfijningscontrole uitgevoerd (uitgeschakeld)"]);
   }
   const content: Record<string, unknown>[] = [
     { type: "table", title: "Rekencontrole", headers: ["Onderdeel", "Waarde"], rows },

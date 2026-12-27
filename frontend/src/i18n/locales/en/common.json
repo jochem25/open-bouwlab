@@ -1419,7 +1419,7 @@
     "fVoldoet": "fRsi {{f}} ≥ {{eis}}: meets the value of Bbl article 4.119 / table 4.117.",
     "fVoldoetNiet": "fRsi {{f}} < {{eis}}: does not meet the value of Bbl article 4.119 / table 4.117.",
     "fGeenEis": "Bbl table 4.117 sets no requirement for the inner surface temperature factor for this use function.",
-    "fNen2778": "Bbl article 4.119 requires an f-factor determined according to NEN 2778; that method (boundary conditions, Rsi, climate) is not checked here. The value applies to the entered Rsi and temperatures.",
+    "fNen2778": "Bbl article 4.119 applies to separating constructions subject to a thermal resistance requirement (article 4.152), on the side of a habitable area, and requires an f-factor determined according to NEN 2778; that method (boundary conditions, Rsi, climate) is not checked here. The value applies to the entered Rs and temperatures.",
     "warmtestroomVan": "Heat flow from",
     "oppervlak": "surface temperature",
     "controle": "Grid {{cellen}} cells with material ({{totaal}} total), {{iteraties}} iterations, heat balance error {{balans}}.",
@@ -1451,6 +1451,15 @@
       "vanBinnen": "View from inside"
     },
     "verwijder": "Remove",
-    "bestandFout": "File not opened: {{fout}}"
+    "bestandFout": "File not opened: {{fout}}",
+    "psiOnbepaald": "not yet determined: enter ψ or choose 'ψ from 2D section'",
+    "delenVerouderd": "Blocks or boundaries changed after these parts were determined. Check U·A and ψ·l (or redo ψ from the 2D section) and confirm; until then χ is not shown.",
+    "delenBevestigen": "Parts are still valid",
+    "deelVerouderd": "determined before a later change, not confirmed",
+    "l3dMinUa": "L3D − Σ U·A (linear thermal bridges still included)",
+    "chiOnbepaald": "χ is only determined once ψ is known for every linear part.",
+    "chiVerouderd": "χ is not shown: blocks or boundaries changed after the parts were determined. Confirm the parts at the tables.",
+    "fHint": "Determined with the Rs of the inside boundaries ({{rsi}} m²·K/W). A mould or condensation check usually uses a higher Rsi (for example 0.25), giving a lower fRsi: set it on the inside boundaries and calculate separately.",
+    "cellenMetControle": "Including the refined-grid check (8× as many cells)."
   }
 }

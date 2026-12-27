@@ -234,14 +234,18 @@ export function HelpFormules() {
             De voorbeelden gebruiken die waarden; voor een schimmeltoets geldt meestal een andere Rsi.
           </li>
           <li>
-            Regelmatig voorkomende puntkoudebruggen tellen in NTA 8800 par. 8.2.4.1 pas mee bij Rc ≥ 3,5 m²·K/W en
-            een doorsnede boven tabel 8.5 (beton 0,040 m², rvs 0,006 m², staal 0,002 m², aluminium 0,0006 m²); daaronder
-            χ = 0. Deze module rekent elke opgegeven doorbreking door; de keuze of hij meetelt is aan de gebruiker.
+            Puntkoudebruggen tellen in NTA 8800 par. 8.2.4.1 alleen mee als ze regelmatig voorkomen (ten minste eenmaal
+            per 20 m²) bij een constructie met Rc ≥ 3,5 m²·K/W en een doorsnede boven tabel 8.5 (beton 0,040 m², rvs
+            0,006 m², staal 0,002 m², aluminium 0,0006 m²); incidentele en kleinere doorbrekingen krijgen χ = 0. Het
+            voorbeeld "anker door isolatie" (staal 20 × 20 mm = 0,0004 m²) valt daar met de standaardmaten onder; deze
+            module rekent elke opgegeven doorbreking door en laat de keuze of hij meetelt aan de gebruiker.
           </li>
           <li>
             De f-toets vergelijkt fRsi met de waarde van Bbl artikel 4.119 / tabel 4.117 (woonfunctie 0,65; de meeste
-            andere functies 0,5; overige gebruiksfunctie geen eis). Het Bbl eist bepaling volgens NEN 2778; die
-            bepalingsmethode is hier niet getoetst.
+            andere functies 0,5; overige gebruiksfunctie en bouwwerk geen gebouw zijnde geen eis). Dat artikel geldt
+            voor scheidingsconstructies waarvoor een warmteweerstandseis geldt (artikel 4.152), aan de zijde van een
+            verblijfsgebied, en eist bepaling volgens NEN 2778; die bepalingsmethode is hier niet getoetst. Voor een
+            schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit.
           </li>
           <li>
             Rekentijd en geheugen groeien met het aantal cellen: gemeten ca. 2,4 s en 100 MB per miljoen cellen in de

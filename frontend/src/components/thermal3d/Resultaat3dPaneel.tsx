@@ -7,6 +7,8 @@ import { Card } from "../ui/Card";
 
 /** Vast aantal decimalen (geen -0). */
 export const vast = (v: number, n: number) => (Number(v.toFixed(n)) + 0).toFixed(n);
+/** Aftrekterm met het teken in de waarde: "− 0.0500" of, bij een negatieve ψ, "+ 0.0500". */
+export const aftrek = (v: number | null, n = 4) => (v === null ? "− ?" : v < 0 ? `+ ${vast(-v, n)}` : `− ${vast(v, n)}`);
 
 function Regel({ label, waarde, hoofd = false, sub }: { label: string; waarde: string; hoofd?: boolean; sub?: string }) {
   return (
@@ -44,17 +46,22 @@ export function Resultaat3dPaneel({
           <div className="space-y-1" data-testid="chi-aftrekking">
             <Regel hoofd label="L3D" waarde={`${vast(uitvoer.l3d, 4)} W/K`} sub={t("detail3d.l3dUitleg", { binnen: uitvoer.binnen, buiten: uitvoer.buiten })} />
             {termen.vlak.map((x, i) => (
-              <Regel key={`v${i}`} label={`− ${x.label}`} waarde={`− ${vast(x.waarde, 4)} W/K`} sub={x.bron} />
+              <Regel key={`v${i}`} label={`− ${x.label}`} waarde={`${aftrek(x.waarde)} W/K`} sub={x.verouderd ? `${x.bron} — ${t("detail3d.deelVerouderd")}` : x.bron} />
             ))}
             {termen.lijn.map((x, i) => (
-              <Regel key={`l${i}`} label={`− ${x.label}`} waarde={`− ${vast(x.waarde, 4)} W/K`} sub={x.bron} />
+              <Regel key={`l${i}`} label={`− ${x.label}`} waarde={`${aftrek(x.waarde)} W/K`} sub={x.verouderd ? `${x.bron} — ${t("detail3d.deelVerouderd")}` : x.bron} />
             ))}
-            {uitvoer.chi !== null ? (
+            {termen.chi !== null ? (
               <div className="border-t border-[var(--oaec-border)] pt-1">
-                <Regel hoofd label="χ = L3D − Σ U·A − Σ ψ·l" waarde={`${vast(uitvoer.chi, 4)} W/K`} />
+                <Regel hoofd label="χ = L3D − Σ U·A − Σ ψ·l" waarde={`${vast(termen.chi, 4)} W/K`} />
               </div>
-            ) : (
+            ) : termen.vlak.length + termen.lijn.length === 0 ? (
               <p className="text-xs text-on-surface-muted">{t("detail3d.geenChi")}</p>
+            ) : (
+              <div className="border-t border-[var(--oaec-border)] pt-1" data-testid="chi-onbepaald">
+                {termen.l3dMinUa !== null && <Regel label={t("detail3d.l3dMinUa")} waarde={`${vast(termen.l3dMinUa, 4)} W/K`} />}
+                <p className="text-xs font-medium text-amber-600">{t(termen.verouderd ? "detail3d.chiVerouderd" : "detail3d.chiOnbepaald")}</p>
+              </div>
             )}
           </div>
         )}
@@ -90,6 +97,7 @@ export function Resultaat3dPaneel({
               </p>
             )}
             <p className="text-[11px] text-on-surface-muted">{t("detail3d.fNen2778")}</p>
+            <p className="text-[11px] text-on-surface-muted">{t("detail3d.fHint", { rsi: rsiBinnen.map((r) => vast(r, 2)).join(" / ") })}</p>
           </div>
         )}
 

@@ -1419,7 +1419,7 @@
     "fVoldoet": "fRsi {{f}} ≥ {{eis}}: voldoet aan de waarde van Bbl artikel 4.119 / tabel 4.117.",
     "fVoldoetNiet": "fRsi {{f}} < {{eis}}: voldoet niet aan de waarde van Bbl artikel 4.119 / tabel 4.117.",
     "fGeenEis": "Bbl tabel 4.117 stelt voor deze gebruiksfunctie geen eis aan de binnenoppervlaktetemperatuurfactor.",
-    "fNen2778": "Bbl artikel 4.119 eist een f-factor bepaald volgens NEN 2778; die bepalingsmethode (randvoorwaarden, Rsi, klimaat) is hier niet getoetst. De waarde geldt bij de ingevulde Rsi en temperaturen.",
+    "fNen2778": "Bbl artikel 4.119 geldt voor scheidingsconstructies waarvoor een warmteweerstandseis geldt (artikel 4.152), aan de zijde van een verblijfsgebied, en eist een f-factor bepaald volgens NEN 2778; die bepalingsmethode (randvoorwaarden, Rsi, klimaat) is hier niet getoetst. De waarde geldt bij de ingevulde Rs en temperaturen.",
     "warmtestroomVan": "Warmtestroom van",
     "oppervlak": "oppervlaktetemperatuur",
     "controle": "Rooster {{cellen}} cellen met materiaal ({{totaal}} totaal), {{iteraties}} iteraties, fout in warmtebalans {{balans}}.",
@@ -1451,6 +1451,15 @@
       "vanBinnen": "Beeld van binnen"
     },
     "verwijder": "Verwijderen",
-    "bestandFout": "Bestand niet geopend: {{fout}}"
+    "bestandFout": "Bestand niet geopend: {{fout}}",
+    "psiOnbepaald": "nog niet bepaald: vul ψ in of kies 'ψ uit 2D-snede'",
+    "delenVerouderd": "Blokken of randen zijn gewijzigd nadat deze delen zijn bepaald. Controleer U·A en ψ·l (of bepaal ψ opnieuw uit de 2D-snede) en bevestig; tot die tijd wordt χ niet getoond.",
+    "delenBevestigen": "Delen kloppen nog",
+    "deelVerouderd": "bepaald vóór een latere wijziging, niet bevestigd",
+    "l3dMinUa": "L3D − Σ U·A (lijnkoudebruggen zitten hier nog in)",
+    "chiOnbepaald": "χ wordt pas bepaald als van elk lijnvormig deel ψ bekend is.",
+    "chiVerouderd": "χ wordt niet getoond: blokken of randen zijn gewijzigd nadat de delen zijn bepaald. Bevestig de delen bij de tabellen.",
+    "fHint": "Bepaald met de Rs van de binnenranden ({{rsi}} m²·K/W). Voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit: zet die op de binnenranden en reken apart.",
+    "cellenMetControle": "Inclusief de controle met verfijnd rooster (8× zoveel cellen)."
   }
 }

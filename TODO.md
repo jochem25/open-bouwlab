@@ -1,5 +1,19 @@
 # TODO
 
+## 3D-detail, puntkoudebruggen (2026-12-27, branch `agent/open-bouwlab-3d/O-2026-12-27-03`, O-2026-12-27-03)
+- [x] Rekenkern `thermal3d-core` + WASM, toetsing met vooraf vastgelegde toleranties (wand 1D, 2D doorgetrokken, analytische balk, symmetrie, balans, verfijning, twee externe 3D-gevallen buiten de repo), rekentijd en geheugen gemeten (zie CHANGELOG)
+- [x] Scherm `/detail-3d` met drie voorbeelden, χ-aftrekking, f-toets Bbl, 3D-beeld met snijvlak, bestand, rapportblad, Help, vitest
+- [ ] Review tweede model (Opus) en Ollama verwerken (loopt 27-12; zie LEVERING.md in `%KBA_SHARED%/uitvoer/open-bouwlab/O-2026-12-27-03-3d/`)
+- [ ] Merge en livegang alleen na apart go van Jochem (geen push gedaan)
+- [ ] Rechten Physibel-materiaal navragen voordat iets daarvan (ook afgeleide geometrie) in repo of Help komt
+- [ ] PDF-knop end-to-end zodra rapport.openbouwlab.nl vanuit de app bereikbaar is; beeld in het rapport op papier beoordelen
+- [ ] Analytisch geval: tolerantie 0,02 K wordt op 10 mm niet gehaald (0,034 K, singuliere rand); overwegen de toets op een punt verder van de rand te leggen of de vergelijking op 5 mm vast te houden (nu 5 mm)
+- [ ] Randen met gaten (balk door gevel): een gevelrand die door een balk doorbroken wordt geeft nu de waarschuwing "ligt voor X van Y m² op de omtrek"; netter is de rand automatisch te beperken tot de omtrek
+- [ ] 2D-snede: een uitsparing (λ = 0) die materiaal in de snede wegneemt wordt geweigerd (2D-kern kent geen uitsparingen)
+- [ ] Stap 3 (vorm uit IFC): `bereken_rooster` neemt een gevuld rooster aan; voxelisatie van IFC-geometrie nog te bouwen
+- [ ] Desktopapp: WASM en three.js in de Tauri-webview niet getest; grote roosters (> 1 M) op zwakke machines
+- [ ] Schimmeltoets: fRsi met Rsi 0,25 als keuze; nu de Rs van de randen zoals ingevuld
+
 ## Zaagplan (2026-12-27, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, O-2026-12-27-02)
 - [x] Module 1D en 2D met kern in de browser, handmatig schuiven, CSV/JSON, PDF-opbouw, Help en twaalf verificatiegevallen tegen OR-Tools plus drie 2D-gevallen met handberekening (zie CHANGELOG)
 - [x] Review tweede model (Opus 13 bevindingen, Ollama 12) verwerkt: 13 hersteld met tegenproeven (`review.test.ts`), rest onjuist of bewust niet (zie LEVERING.md §6)
