@@ -181,7 +181,7 @@ def run_thermal_export(doc):
             output.print_md("**Opgeslagen:** `{0}`".format(file_path))
             output.print_md(
                 "\nImporteer dit bestand in "
-                "[warmteverlies.open-aec.com](https://warmteverlies.open-aec.com) "
+                "[openbouwlab.nl](https://openbouwlab.nl) "
                 "via **Bestand > Importeer thermische schil**."
             )
         except Exception as ex:

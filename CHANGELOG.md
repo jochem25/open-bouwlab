@@ -4,6 +4,13 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Eigen adres openbouwlab.nl (O-2026-12-27-01, nog niet live)
+
+- Rapporten gaan standaard naar https://rapport.openbouwlab.nl: de dev-proxy in `vite.config.ts`, `frontend/.env.development`, `frontend/.env.production` en `crates/isso51-api/.env.example`. Op de server bepaalt `REPORTS_API_URL` het adres; die waarde moet bij de livegang mee
+- Bearer-tokens van machineclients worden standaard getoetst bij https://auth.kolthofbouwadvies.nl (`DEFAULT_AUTHENTIK_URL` in `auth.rs`); `AUTHENTIK_API_URL` blijft de override
+- Over-paneel: de websitelink wijst naar https://openbouwlab.nl. De Revit-exportknoppen (ThermalExport, WarmteverliesExport) noemen openbouwlab.nl in plaats van warmteverlies.open-aec.com
+- Niet gewijzigd: de schema-id's (`$id` op warmteverlies.open-aec.com in isso51-core, isso53-core en `schemas/v1`) zijn een kenmerk, geen link. `VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`, `OIDC_ISSUER` en `OIDC_AUDIENCE` worden door geen code gelezen en staan er nog (zie TODO)
+
 ### ISSO 53: gebouwhoogte en z per ruimte (O-2026-12-25-05, live 26-12-2026 08:13 UTC, 0.2.0-build.38)
 
 - Nieuw veld **Gebouwhoogte** bij de gebouwgegevens: de bovenste verdiepingsvloer boven het maaiveld, die de infiltratie bepaalt (tabel 4.5). Tot nu toe rekende elk ISSO 53-project met h ≤ 3 m. Is het veld leeg, dan blijft dat zo en staat er een waarschuwing bij het veld, bij de resultaten en in het rapport; de berekening gaat door

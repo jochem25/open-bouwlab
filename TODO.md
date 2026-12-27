@@ -1,5 +1,11 @@
 # TODO
 
+## Eigen adres openbouwlab.nl (2026-12-27, branch `agent/open-bouwlab-adres/O-2026-12-27-01`, O-2026-12-27-01)
+- [x] Adressen die de code gebruikt naar openbouwlab.nl, rapport.openbouwlab.nl en auth.kolthofbouwadvies.nl (zie CHANGELOG)
+- [ ] Livegang (planner, apart go): in `/opt/openaec` `REPORTS_API_URL=https://rapport.openbouwlab.nl` en `AUTHENTIK_API_URL=https://auth.kolthofbouwadvies.nl` zetten, `cors_origins` in `organisaties.json` nalopen, container herstarten (beide waarden worden bij de start gelezen). Verslag: `%KBA_SHARED%/uitvoer/open-bouwlab/O-2026-12-27-01-adres/LEVERING.md`
+- [ ] Dode instellingen opruimen na besluit: `VITE_OIDC_ISSUER` en `VITE_OIDC_CLIENT_ID` (Dockerfile, deploy.yml, docker-compose.yml, frontend/.env.*, vite-env.d.ts) en `OIDC_ISSUER`/`OIDC_AUDIENCE` (.env.example) worden door geen code gelezen; inloggen loopt via Caddy forward auth
+- [ ] Documentatie met oude adressen: README.md (Productie deployment wijst naar Foundation-host), api/README.md (Base path), commentaar in App.tsx, live.yml (uitgeschakeld sinds 2026-07-21)
+
 ## 2D-detail, stationaire warmte (2026-12-23, branch `feat/thermal2d`, O-2026-12-23-14)
 - [x] Rekenkern `thermal2d-core` + WASM, tests a (Rc-calculator), b (roosterconvergentie), c (gevallen 1 en 2 uit openbare validatieverslagen)
 - [x] Scherm `/detail-2d`, Help (Formules en Verificatie), rooktest `frontend/scripts/detail2d-rooktest.mjs`

@@ -55,7 +55,7 @@ export default defineConfig(({ mode }) => {
         // In dev: Vite proxy stuurt direct naar Reports API.
         // In prod: Rust backend proxied met X-API-Key.
         "/api/v1/report": {
-          target: env.REPORTS_API_URL || "https://report.open-aec.com",
+          target: env.REPORTS_API_URL || "https://rapport.openbouwlab.nl",
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api\/v1\/report\/generate\/?/, "/api/generate/v2"),
           configure: (proxy) => {

@@ -2,7 +2,7 @@
 """Warmteverlies ISSO 51 Export — pyRevit pushbutton script.
 
 Exporteert verwarmde ruimten en grensvlakken naar ISSO 51 JSON,
-bruikbaar door de isso51-core engine en warmteverlies.open-aec.com.
+bruikbaar door de isso51-core engine en openbouwlab.nl.
 
 IronPython 2.7 — geen f-strings, geen type hints.
 """
@@ -588,7 +588,7 @@ def run_export(doc):
         )
         output.print_md(
             "\nOpen dit bestand op "
-            "[warmteverlies.open-aec.com](https://warmteverlies.open-aec.com) "
+            "[openbouwlab.nl](https://openbouwlab.nl) "
             "om de berekening uit te voeren."
         )
     else:

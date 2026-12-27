@@ -812,7 +812,7 @@ function AboutPanel() {
         </p>
       </div>
       <div className="bs-about-links">
-        <a href="https://open-aec.com" className="bs-about-link" target="_blank" rel="noreferrer">
+        <a href="https://openbouwlab.nl" className="bs-about-link" target="_blank" rel="noreferrer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="12" cy="12" r="10" />
             <path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10A15.3 15.3 0 0112 2z" />

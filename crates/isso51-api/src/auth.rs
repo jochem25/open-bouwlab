@@ -244,7 +244,7 @@ const TOKEN_CACHE_TTL: Duration = Duration::from_secs(300);
 const AUTHENTIK_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Default Authentik instance — overridable via `AUTHENTIK_API_URL`.
-const DEFAULT_AUTHENTIK_URL: &str = "https://auth.open-aec.com";
+const DEFAULT_AUTHENTIK_URL: &str = "https://auth.kolthofbouwadvies.nl";
 
 /// Cached user-info payload extracted from `/api/v3/core/users/me/`.
 #[derive(Debug, Clone)]
