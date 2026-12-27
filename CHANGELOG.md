@@ -4,6 +4,13 @@ Belangrijke wijzigingen in Open Heatloss Studio. Volgt [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Zaagplan: PDF voor de werkplaats (O-2026-12-27-02 vervolg, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02-pdf`, niet gemerged)
+
+- De PDF is een werkplaatsuitdraai geworden (`zaagplanPdf.ts` nieuw, `zaagplanReportBuilder.ts` herschreven). 1D: alle staven onder elkaar op één vaste schaal (langste staaf = volle breedte, de schaal staat in de kop), gelijke staven samengevoegd met aantal en staafnummers ("6 × · staven 2–7"), stuknummer, naam en maat in de tekening (tekst minstens 13 eenheden ≈ 2,2 mm; smalle stukken alleen het nummer, onder de balk als het niet past), zoveel staven per pagina als de renderer zonder verkleinen toelaat (16 op de eerste, 17 op een vervolgpagina). Het voorbeeld van 19 staven staat op één pagina (was 16 pagina's incl. inhoudsopgave en achterblad; nu 8)
+- 2D: elke plaat op dezelfde schaal en paginavullend; de tekening wordt 90° gedraaid als de plaat daarmee groter op A4 komt (lengte van boven naar beneden, staat in de kop en het bijschrift). Een plaat die eerder kleiner werd getekend kwam door de renderer, die een afbeelding verkleint tot de resterende paginahoogte; nu één plaat per pagina met `page_break` ertussen en nooit erna, zodat de lege pagina vóór de stuklijst weg is
+- De tabel per staaf of plaat vervalt; de stuklijst blijft (per onderdeel met nummers) en geeft in 2D ook positie x, y en draaiing per stuk. Inhoudsopgave en achterblad uit (`toc.enabled`, `backcover.enabled`; het schema en de renderer laten dat toe, de huisstijl blijft). `svgToPngBase64` is vervangbaar gemaakt voor tests
+- Tests: `lib/zaagplan/zaagplanPdf.test.ts` (groepering, pagina's ≤ 5 voor het voorbeeld, vaste schaal, lettergrootte, gelijke 2D-schaal, draaien zonder spiegelen, rapport-JSON zonder trailing page_break). Lokaal met de v2-renderer en de KBA-huisstijl gerenderd en per pagina bekeken; de rapportserver zelf is vanuit de dev-omgeving niet te bereiken (login), de download is op de live site te toetsen
+
 ### Zaagplan (O-2026-12-27-02, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, niet gemerged)
 
 - Nieuwe module **Zaagplan** in de zijbalk: `/zaagplan/1d` (latten, balken, profielen uit handelslengtes) en `/zaagplan/2d` (platen met nerfrichting). Vervangt de losse tool cutlist.open-aec.com (repo jochem25/zaagplan, uit); er is geen Python-server en geen OR-Tools meer nodig, de kern draait in de browser (`frontend/src/lib/zaagplan/`, TypeScript)
