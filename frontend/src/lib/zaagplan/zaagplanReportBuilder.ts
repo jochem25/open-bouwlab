@@ -1,16 +1,20 @@
 /**
  * Bouwt BM Reports JSON voor het zaagplan (werkplaatsuitdraai).
  *
- * Zelfde opzet als `uwReportBuilder.ts`: template `standaard_rapport`, colofon
- * en inhoudsopgave, secties met tabellen en afbeeldingen (PNG uit de SVG's
- * van `zaagplanSvg.ts`, via `svgToPngBase64`). Geen klantdata buiten wat de
- * gebruiker zelf als projectnaam invult.
+ * Zelfde opzet als `uwReportBuilder.ts`: template `standaard_rapport` met
+ * colofon; geen inhoudsopgave en geen achterblad (werkplaatsuitdraai, het
+ * schema laat dat toe). De tekeningen komen uit `zaagplanPdf.ts` (SVG → PNG
+ * via `svgToPngBase64`): 1D compact, alle staven op één schaal, gelijke staven
+ * samengevoegd, zoveel per pagina als passen; 2D elke plaat op dezelfde schaal
+ * en paginavullend. Geen tabel per staaf of plaat; de stuklijst blijft en
+ * geeft in 2D ook de positie per stuk. Geen klantdata buiten wat de gebruiker
+ * zelf als projectnaam invult.
  */
 import { organisatieNaam } from "../../store/organisatieStore";
 import type { ZaagResultaat, ZaagVoorraad } from "../../types/zaagplan";
 import { svgToPngBase64 } from "../glaserSvg";
-import { effectieveMaat, gebruikteLengte1d } from "./model";
-import { kleurIndexen, svgPlaat2d, svgStaaf1d } from "./zaagplanSvg";
+import { effectieveMaat } from "./model";
+import { type Pagina1d, type Pagina2d, groepeerStaven, nummerBereik, paginas1d, paginas2d, schaal2d } from "./zaagplanPdf";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -32,7 +36,13 @@ export interface ZaagReportInput {
   voorraad: ZaagVoorraad[];
 }
 
-export async function buildZaagplanReportData(arg: ZaagReportInput): Promise<Record<string, unknown>> {
+/** PNG-resolutie: 2 × 1000 eenheden op 166 mm ≈ 306 dpi. */
+const PNG_SCHAAL = 2;
+
+/** Omzetter SVG → PNG; standaard de browser-canvas, in tests vervangbaar. */
+export type SvgNaarPng = (svg: string, schaal: number) => Promise<string>;
+
+export async function buildZaagplanReportData(arg: ZaagReportInput, naarPng: SvgNaarPng = svgToPngBase64): Promise<Record<string, unknown>> {
   const today = todayIso();
   const d2 = arg.resultaat.modus === "2d";
   const title = arg.naam || (d2 ? "Zaagplan platen" : "Zaagplan latten en balken");
@@ -40,7 +50,7 @@ export async function buildZaagplanReportData(arg: ZaagReportInput): Promise<Rec
   const sections: Record<string, unknown>[] = [
     buildUitgangspunten(arg),
     buildSamenvatting(arg),
-    await buildZaagplan(arg),
+    await buildZaagplan(arg, naarPng),
     buildStuklijst(arg),
   ];
   if (arg.resultaat.nietGeplaatst.length > 0) sections.push(buildNietGeplaatst(arg));
@@ -63,9 +73,10 @@ export async function buildZaagplanReportData(arg: ZaagReportInput): Promise<Rec
       status_colofon: "CONCEPT",
       revision_history: [{ version: "1.0", date: today, author: "", description: "Eerste uitdraai" }],
     },
-    toc: { enabled: true, title: "Inhoudsopgave", max_depth: 2 },
+    // Werkplaatsuitdraai: geen inhoudsopgave en geen achterblad (schema: toc.enabled, backcover.enabled).
+    toc: { enabled: false },
     sections,
-    backcover: { enabled: true },
+    backcover: { enabled: false },
     metadata: { engine: "zaagplan", generated_at: new Date().toISOString(), strategie: arg.resultaat.strategie },
   };
 }
@@ -125,6 +136,10 @@ function buildSamenvatting(arg: ZaagReportInput): Record<string, unknown> {
     ["Niet geplaatst", String(s.nietGeplaatst)],
   ];
   if (s.ondergrens !== null) rows.push(["Ondergrens aantal staven", `${s.ondergrens}${s.optimaalBewezen ? " (gehaald: bewezen minimaal)" : ""}`]);
+  const groepen = d2 ? [] : groepeerStaven(r.staven);
+  if (!d2 && groepen.length < r.staven.length) {
+    rows.push(["Verschillende zaagpatronen", `${groepen.length} (gelijke staven zijn in het zaagplan samengevoegd met aantal)`]);
+  }
   const content: Record<string, unknown>[] = [{ type: "table", title: "Totalen", headers: ["Grootheid", "Waarde"], rows }];
   if (r.meldingen.length > 0) {
     content.push({ type: "spacer", height_mm: 3 });
@@ -133,48 +148,51 @@ function buildSamenvatting(arg: ZaagReportInput): Record<string, unknown> {
   return { title: "Samenvatting", level: 1, content };
 }
 
-async function buildZaagplan(arg: ZaagReportInput): Promise<Record<string, unknown>> {
+async function afbeelding(svg: string, naarPng: SvgNaarPng, bestandsnaam: string, caption: string): Promise<Record<string, unknown> | null> {
+  try {
+    const png = await naarPng(svg, PNG_SCHAAL);
+    return {
+      type: "image",
+      src: { data: png, media_type: "image/png", filename: bestandsnaam },
+      caption,
+      width_mm: 170,
+      alignment: "center",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Zaagplan: per pagina één afbeelding, `page_break` ertussen (nooit erna,
+ * anders volgt een lege pagina vóór de stuklijst). De eerste afbeelding staat
+ * direct onder de hoofdstuktitel; de hoogtes uit `zaagplanPdf.ts` passen daar.
+ */
+async function buildZaagplan(arg: ZaagReportInput, naarPng: SvgNaarPng): Promise<Record<string, unknown>> {
   const r = arg.resultaat;
   const d2 = r.modus === "2d";
-  const kleuren = kleurIndexen(r.staven);
   const content: Record<string, unknown>[] = [];
-  for (let i = 0; i < r.staven.length; i++) {
-    const st = r.staven[i];
-    if (!st) continue;
-    const svg = d2 ? svgPlaat2d(st, r.instellingen.kerf, kleuren) : svgStaaf1d(st, r.instellingen.kerf, kleuren);
-    let afbeelding: Record<string, unknown> | null = null;
-    try {
-      const png = await svgToPngBase64(svg, 2);
-      afbeelding = {
-        type: "image",
-        src: { data: png, media_type: "image/png", filename: `${d2 ? "plaat" : "staaf"}-${i + 1}.png` },
-        caption: `${d2 ? "Plaat" : "Staaf"} ${i + 1}: ${st.naam}, ${d2 ? `${fmt(st.lengte)} × ${fmt(st.breedte)}` : fmt(st.lengte)} mm`,
-        width_mm: 170,
-        alignment: "center",
-      };
-    } catch {
-      afbeelding = null;
-    }
-    const rows = st.stukken.map((p) => {
-      const m = effectieveMaat(p);
-      return d2
-        ? [String(p.nummer), p.naam, `${fmt(m.l)} × ${fmt(m.b)}`, `${fmt(p.x)}, ${fmt(p.y)}`, p.gedraaid ? "ja" : "nee"]
-        : [String(p.nummer), p.naam, fmt(p.lengte), fmt(p.x)];
-    });
-    const rest = d2
-      ? `rest ${mm2NaarM2(st.lengte * st.breedte - st.stukken.reduce((a, p) => a + p.lengte * p.breedte, 0))} m²`
-      : `rest ${fmt(st.lengte - gebruikteLengte1d(st.stukken, r.instellingen.kerf))} mm`;
-    content.push({ type: "heading_2", title: `${d2 ? "Plaat" : "Staaf"} ${i + 1} — ${st.naam} (${rest})` });
-    if (afbeelding) content.push(afbeelding);
-    content.push({
-      type: "table",
-      headers: d2 ? ["Nr", "Onderdeel", "Maat (mm)", "Positie x, y (mm)", "Gedraaid"] : ["Nr", "Onderdeel", "Lengte (mm)", "Positie x (mm)"],
-      rows,
-    });
-    content.push({ type: "spacer", height_mm: 4 });
+  const paginas: { svg: string; naam: string; caption: string }[] = d2
+    ? paginas2d(r.staven).map((p: Pagina2d) => ({
+        svg: p.svg,
+        naam: `plaat-${p.index}.png`,
+        caption: `Plaat ${p.index} van ${r.staven.length}: ${p.plaat.naam}, ${fmt(p.plaat.lengte)} × ${fmt(p.plaat.breedte)} mm, ${p.plaat.stukken.length} stukken, benutting ${p.benuttingPct.toFixed(1)} %`,
+      }))
+    : paginas1d(r.staven, r.instellingen.kerf).map((p: Pagina1d, i, alle) => ({
+        svg: p.svg,
+        naam: `zaagplan-${i + 1}.png`,
+        caption: `Zaagplan pagina ${i + 1} van ${alle.length}: staven ${nummerBereik(p.nummers)}${p.groepen.length < p.nummers.length ? " (gelijke staven samengevoegd)" : ""}`,
+      }));
+  for (let i = 0; i < paginas.length; i++) {
+    const p = paginas[i];
+    if (!p) continue;
+    if (i > 0) content.push({ type: "page_break" });
+    const img = await afbeelding(p.svg, naarPng, p.naam, p.caption);
+    if (img) content.push(img);
+    else content.push({ type: "paragraph", text: `[tekening ${p.naam} kon niet worden gemaakt] ${p.caption}` });
   }
   if (content.length === 0) content.push({ type: "paragraph", text: "Geen staven of platen in het resultaat." });
-  return { title: d2 ? "Zaagplan per plaat" : "Zaagplan per staaf", level: 1, content };
+  return { title: d2 ? "Zaagplan per plaat" : "Zaagplan", level: 1, content };
 }
 
 function buildStuklijst(arg: ZaagReportInput): Record<string, unknown> {
@@ -196,12 +214,38 @@ function buildStuklijst(arg: ZaagReportInput): Record<string, unknown> {
       perOnderdeel.set(sleutel, e);
     }
   }
-  const rows = [...perOnderdeel.values()].map((e) => [e.naam, e.materiaal, e.maat, String(e.aantal), e.nummers.sort((a, b) => a - b).join(", ")]);
-  return {
-    title: "Stuklijst",
-    level: 1,
-    content: [{ type: "table", headers: ["Onderdeel", "Materiaal", d2 ? "Maat (mm)" : "Lengte (mm)", "Aantal", "Nummers in het zaagplan"], rows }],
-  };
+  const rows = [...perOnderdeel.values()].map((e) => [e.naam, e.materiaal, e.maat, String(e.aantal), nummerBereik(e.nummers)]);
+  const content: Record<string, unknown>[] = [
+    { type: "table", headers: ["Onderdeel", "Materiaal", d2 ? "Maat (mm)" : "Lengte (mm)", "Aantal", "Nummers in het zaagplan"], rows },
+  ];
+  if (!d2 && groepeerStaven(r.staven).length < r.staven.length) {
+    content.push({
+      type: "paragraph",
+      text: "Gelijke staven staan in het zaagplan één keer getekend met hun aantal; de nummers in de tekening zijn die van de eerste staaf van de groep.",
+    });
+  }
+  if (d2) {
+    const perStuk: string[][] = [];
+    r.staven.forEach((st, i) => {
+      for (const p of st.stukken) {
+        const m = effectieveMaat(p);
+        perStuk.push([String(p.nummer), String(i + 1), p.naam, `${fmt(m.l)} × ${fmt(m.b)}`, `${fmt(p.x)}, ${fmt(p.y)}`, p.gedraaid ? "ja" : "nee"]);
+      }
+    });
+    content.push({ type: "spacer", height_mm: 4 });
+    const gedraaid = schaal2d(r.staven).gedraaid;
+    content.push({
+      type: "paragraph",
+      text: `Positie per stuk in mm: x langs de plaatlengte, y langs de plaatbreedte, gemeten vanaf de hoek 0,0 van de plaat. In de tekening ligt die hoek ${gedraaid ? "rechtsboven; x loopt naar beneden en y naar links" : "linksboven; x loopt naar rechts en y naar beneden"} (zie de markering 0,0 op elke plaat).`,
+    });
+    content.push({
+      type: "table",
+      title: "Positie per stuk",
+      headers: ["Nr", "Plaat", "Onderdeel", "Maat (mm)", "Positie x, y (mm)", "Gedraaid"],
+      rows: perStuk,
+    });
+  }
+  return { title: "Stuklijst", level: 1, content };
 }
 
 function buildNietGeplaatst(arg: ZaagReportInput): Record<string, unknown> {

@@ -19,7 +19,9 @@
 ## Zaagplan (2026-12-27, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02`, O-2026-12-27-02)
 - [x] Module 1D en 2D met kern in de browser, handmatig schuiven, CSV/JSON, PDF-opbouw, Help en twaalf verificatiegevallen tegen OR-Tools plus drie 2D-gevallen met handberekening (zie CHANGELOG)
 - [x] Review tweede model (Opus 13 bevindingen, Ollama 12) verwerkt: 13 hersteld met tegenproeven (`review.test.ts`), rest onjuist of bewust niet (zie LEVERING.md §6)
-- [ ] PDF-knop end-to-end testen zodra rapport.openbouwlab.nl vanuit de app bereikbaar is (27-12: forward-auth-redirect vanuit de dev-proxy, alle modules); daarna de tekeningen op papier beoordelen (leesbaarheid labels bij veel kleine stukken)
+- [x] PDF voor de werkplaats (vervolg 27-12, branch `agent/open-bouwlab-zaagplan/O-2026-12-27-02-pdf`): compact 1D op vaste schaal met samengevoegde staven, 2D per plaat op gelijke schaal paginavullend, geen lege pagina, geen inhoudsopgave/achterblad (zie CHANGELOG)
+- [ ] PDF op de live site downloaden en op papier beoordelen (dev-proxy stuurt naar login); bij veel verschillende korte stukken op één staaf staan alleen nummers, naam en maat dan uit de stuklijst halen
+- [ ] 1D-PDF met heel veel staven (> 33 patronen) loopt over meer pagina's; bij een lange voorraadlijst met erg korte en erg lange maten wordt de korte staaf klein (vaste schaal is bewust)
 - [ ] Merge en livegang alleen na apart go van Jochem (geen push gedaan)
 - [ ] 2D-kern: naast de drie handberekende gevallen en de fuzz op geldigheid nog toetsen tegen de oude maxrects-packer op een grotere plaatstaat (optimaliteit)
 - [ ] Handmatig: slepen op een echt touchscherm testen (pointer events, `touch-action: none`); kern `herbereken` muteert posities in de doorgegeven staven (callers klonen eerst; defensief klonen is netter)
