@@ -1468,7 +1468,8 @@
       "buitenBereik": "Temperatures outside this range get the end colour.",
       "eigenMin": "Lower limit of the colour scale [°C]",
       "eigenMax": "Upper limit of the colour scale [°C]",
-      "adiabatisch": "adiabatic"
+      "adiabatisch": "adiabatic",
+      "hoekpunt": "lower bound = coldest corner point; colours are face centres"
     },
     "verwijder": "Remove",
     "bestandFout": "File not opened: {{fout}}",
@@ -1620,6 +1621,14 @@
       "verfijningUitleg": "Each cell of the slab is split into this many parts per direction; 2 gave ψ within 0.5 % of a finely drawn 2D section on the test corner, 1 computes on the 3D grid itself.",
       "randenOntbreken": "This slab has {{binnen}} interior and {{buiten}} exterior boundary faces; without both there is no 2D calculation. Move the section plane so it passes through the room and the outside air.",
       "naarBinnenpunt": "Section plane through the centre of the room ({{plaats}} mm)"
+    },
+    "weggelatenVerband": "Possibly caused by omitting: {{namen}} (its space has become air); restore it to compare.",
+    "voorbehoud": {
+      "geenOordeel": "fRsi {{f}} against the requirement ≥ {{eis}} (Bbl article 4.119 / table 4.117): no verdict, because:",
+      "weggelaten": "elements were omitted ({{namen}}), so the geometry is not the model;",
+      "kozijnen": "{{aantal}} window/door frame(s) in the cube are not included (reveal adiabatic, version 1);",
+      "snijvlak": "the cut planes are {{afstand}} mm from the point, closer than 1 m;",
+      "waarschuwingen": "{{aantal}} warning(s) remain open in the findings."
     }
   }
 }

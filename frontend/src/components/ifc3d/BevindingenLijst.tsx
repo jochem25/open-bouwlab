@@ -27,7 +27,7 @@ export function sorteerBevindingen<T extends Bevinding>(lijst: T[]): T[] {
   return [...lijst].sort((a, b) => ERNST_VOLGORDE[a.ernst] - ERNST_VOLGORDE[b.ernst]);
 }
 
-const WEGLATEN_CODES = new Set(["schuin_vlak", "mesh_open", "volume_wijkt_af", "overlap", "element_weggelaten", "celvolume_wijkt_af", "geen_controle"]);
+const WEGLATEN_CODES = new Set(["schuin_vlak", "mesh_open", "volume_wijkt_af", "overlap", "element_weggelaten", "celvolume_wijkt_af", "geen_controle", "element_zonder_mesh", "element_zonder_representation", "ifc_geometriefout"]);
 const OMDRAAIEN_CODES = new Set(["laagrichting_afgeleid", "lagen_dikte_wijkt_af"]);
 
 export function BevindingenLijst({

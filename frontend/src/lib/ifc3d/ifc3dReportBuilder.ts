@@ -29,6 +29,8 @@ export interface Ifc3dReportInput {
   lagen: { element: string; volgorde: string; afgeleid: boolean }[];
   weggelaten: string[];
   kozijnen: string[];
+  /** Redenen waarom er geen Bbl-oordeel over fRsi is (leeg = oordeel mag). */
+  voorbehoud: string[];
   beeld?: BeeldVoorRapport | null;
   gebruiksfunctieLabel: string;
   /** 2D-snede uit hetzelfde rooster, als die berekend is. */
@@ -158,7 +160,10 @@ function buildResultaat(arg: Ifc3dReportInput): Record<string, unknown> {
     const frows: string[][] = [["fRsi", `${vast(uitvoer.f_rsi, 3)} (Rsi ${rsi})`]];
     if (uitvoer.tsi_min) frows.push(["Laagste binnenoppervlaktetemperatuur", `${vast(uitvoer.tsi_min.t, 2)} °C op (${Math.round(uitvoer.tsi_min.x)}, ${Math.round(uitvoer.tsi_min.y)}, ${Math.round(uitvoer.tsi_min.z)}) mm`]);
     frows.push(["Gebruiksfunctie", arg.gebruiksfunctieLabel]);
-    frows.push(["Eis Bbl art. 4.119 / tabel 4.117", eis === null ? "geen eis" : `fRsi ≥ ${vast(eis, 2)}: ${uitvoer.f_rsi >= eis ? "voldoet" : "voldoet niet"}`]);
+    if (eis === null) frows.push(["Eis Bbl art. 4.119 / tabel 4.117", "geen eis"]);
+    else if (arg.voorbehoud.length > 0) frows.push(["Eis Bbl art. 4.119 / tabel 4.117", `fRsi ≥ ${vast(eis, 2)}: geen oordeel. ${arg.voorbehoud.join(" ")}`]);
+    else frows.push(["Eis Bbl art. 4.119 / tabel 4.117", `fRsi ≥ ${vast(eis, 2)}: ${uitvoer.f_rsi >= eis ? "voldoet" : "voldoet niet"}`]);
+    if (arg.weggelaten.length > 0) frows.push(["Weggelaten elementen", arg.weggelaten.join(", ")]);
     content.push({ type: "spacer", height_mm: 3 }, { type: "table", title: "Binnenoppervlaktetemperatuurfactor", headers: ["Grootheid", "Waarde"], rows: frows });
     content.push({ type: "paragraph", text: "Bbl tabel 4.117 eist bepaling volgens NEN 2778; die bepalingsmethode is hier niet getoetst. Voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit." });
   }

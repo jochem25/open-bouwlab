@@ -65,6 +65,9 @@ interface SnedeStandResultaat {
   sleutel: string;
 }
 
+/** Kernmeldingen over lucht die door een weggelaten element kunnen ontstaan. */
+const LUCHT_CODES = new Set(["luchtpad", "binnenlucht_raakt_rand", "buitenlucht_gebied", "geen_binnenlucht", "geen_buitenlucht", "holte_lambda_eq", "luchtruimte_te_groot"]);
+
 const randSleutel = (s: Ifc3dStand) => JSON.stringify([s.randklassen, s.tBinnen, s.tBuiten]);
 const snedeSleutel = (s: Ifc3dStand) => JSON.stringify([s.snede.as, snedePlaats(s), s.snede.delen, randSleutel(s)]);
 
@@ -222,6 +225,8 @@ export function Detail3dIfc() {
           lambdaVoor: (naam) => materiaalHerkomst(naam, materiaalKeuzes).lambda,
           uitgesloten,
           omgedraaid,
+          zonderMesh: model.zonderMesh,
+          geometrieFouten: model.geometrieFouten,
         });
         const uitsnedeMs = performance.now() - t0;
         const invoer = metSchermInstellingen(uitsnede.invoer, stand);
@@ -307,6 +312,8 @@ export function Detail3dIfc() {
     },
     [rooster, model],
   );
+  /** Namen van de weggelaten elementen; voor de koppeling met luchtmeldingen en het Bbl-voorbehoud. */
+  const weggelatenNamen = useMemo(() => [...uitgesloten].map((id) => model?.meshes.get(id)?.naam ?? String(id)), [uitgesloten, model]);
   const bevindingen = useMemo<BevindingRegel[]>(() => {
     if (!rooster) return [];
     // Stabiele sleutel (ook voor "gezien" in de store); twee gelijke meldingen krijgen een volgnummer.
@@ -318,8 +325,11 @@ export function Detail3dIfc() {
       const n = (gezien.get(basis) ?? 0) + 1;
       gezien.set(basis, n);
       const sleutel = n === 1 ? basis : `${basis}#${n}`;
+      // Een luchtmelding kan het gevolg zijn van een weggelaten element: de ruimte ervan is lucht geworden.
+      const tekst = LUCHT_CODES.has(b.code) && weggelatenNamen.length > 0 ? `${b.tekst} ${t("detail3dIfc.weggelatenVerband", { namen: weggelatenNamen.join(", ") })}` : b.tekst;
       return {
         ...b,
+        tekst,
         sleutel,
         elementNaam: el?.naam || el?.id,
         springPlaats: b.plaats ?? (bb ? ([(bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2] as Vec3) : null),
@@ -327,10 +337,45 @@ export function Detail3dIfc() {
         erkend: erkend.includes(sleutel),
       };
     });
+    for (const u of rooster.uitsnede.bevindingen) {
+      const sleutel = `${u.code}|${u.expressId ?? ""}`;
+      const mesh = u.expressId != null ? model?.meshes.get(u.expressId) : undefined;
+      const bb = mesh ? omhullendeMm(mesh) : null;
+      lijst.push({
+        ernst: u.ernst,
+        code: u.code,
+        tekst: u.tekst,
+        plaats: null,
+        element: null,
+        materiaal: null,
+        waarde: null,
+        sleutel,
+        elementNaam: u.naam,
+        springPlaats: bb ? ([(bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2] as Vec3) : null,
+        expressId: u.expressId,
+        erkend: erkend.includes(sleutel),
+      });
+    }
     rooster.uitsnede.meldingen.forEach((m, i) => lijst.push({ ernst: "info", code: "ifc_lezen", tekst: m, sleutel: `ifc_lezen|${i}`, erkend: false }));
     for (const o of rooster.uitsnede.overgeslagen) lijst.push({ ernst: "info", code: "type_overgeslagen", tekst: t("detail3dIfc.typeOvergeslagen", { type: o.typeNaam, aantal: o.aantal }), sleutel: `type|${o.typeNaam}`, erkend: false });
     return sorteerBevindingen(lijst);
-  }, [rooster, erkend, elementBbox, t]);
+  }, [rooster, erkend, elementBbox, t, weggelatenNamen, model]);
+
+  /**
+   * Redenen waarom er geen Bbl-oordeel over fRsi wordt gegeven: weggelaten
+   * elementen, overgeslagen kozijnen, een snijvlak binnen 1 m of een open
+   * waarschuwing. De waarde blijft zichtbaar; het oordeel niet.
+   */
+  const voorbehoud = useMemo<string[]>(() => {
+    if (!rooster) return [];
+    const uit: string[] = [];
+    if (weggelatenNamen.length > 0) uit.push(t("detail3dIfc.voorbehoud.weggelaten", { namen: weggelatenNamen.join(", ") }));
+    if (rooster.uitsnede.kozijnen.length > 0) uit.push(t("detail3dIfc.voorbehoud.kozijnen", { aantal: rooster.uitsnede.kozijnen.length }));
+    if (snijvlakTeDichtbij(stand)) uit.push(t("detail3dIfc.voorbehoud.snijvlak", { afstand: stand.kubusMaat / 2 }));
+    const open = bevindingen.filter((b) => b.ernst === "waarschuwing" && !b.erkend).length;
+    if (open > 0) uit.push(t("detail3dIfc.voorbehoud.waarschuwingen", { aantal: open }));
+    return uit;
+  }, [rooster, weggelatenNamen, stand, bevindingen, t]);
 
   const spring = (b: BevindingRegel) => {
     setGekozenBevinding(b.sleutel);
@@ -414,7 +459,8 @@ export function Detail3dIfc() {
         lagen: rooster.verslag.elementen
           .filter((e) => e.lagen.length > 1)
           .map((e) => ({ element: e.naam || e.id, volgorde: lagenBuitenNaarBinnen(e, buitenEerst(e)).join(" | "), afgeleid: rooster.uitsnede.invoer.elementen[e.index]?.lagenset?.lage_kant_eerst == null })),
-        weggelaten: [...uitgesloten].map((id) => model.meshes.get(id)?.naam ?? String(id)),
+        weggelaten: weggelatenNamen,
+        voorbehoud,
         kozijnen: rooster.uitsnede.kozijnen.map((k) => k.naam),
         beeld: beeld.current?.() ?? null,
         gebruiksfunctieLabel: t(`detail3d.functies.${stand.gebruiksfunctie}`),
@@ -455,7 +501,7 @@ export function Detail3dIfc() {
   });
 
   const cellen = rooster?.verslag.cellen_totaal ?? 0;
-  const blokkerend = rooster?.verslag.blokkerend ?? true;
+  const blokkerend = rooster ? rooster.verslag.blokkerend || rooster.uitsnede.bevindingen.some((b) => b.ernst === "blokkerend") : true;
   const materiaalNaam = (i: number | null) => (i === null || !rooster ? "" : (rooster.verslag.materialen[i]?.naam ?? ""));
 
   return (
@@ -636,7 +682,7 @@ export function Detail3dIfc() {
               </div>
             )}
             {resultaat && resultaatVerouderd && <p className="text-xs font-medium text-amber-700">{t("detail3dIfc.resultaatVerouderd")}</p>}
-            {resultaat && <ResultaatIfcPaneel stand={stand} uitvoer={resultaat.uitvoer} wijzig={wijzig} />}
+            {resultaat && <ResultaatIfcPaneel stand={stand} uitvoer={resultaat.uitvoer} wijzig={wijzig} voorbehoud={voorbehoud} />}
             {resultaat && <p className="text-xs text-on-surface-muted">{`${(resultaat.duurMs / 1000).toFixed(2)} s`}</p>}
           </div>
         </div>

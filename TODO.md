@@ -6,11 +6,13 @@
 - [x] Deel 3: 2D-snede uit hetzelfde rooster naar `thermal2d-core::bereken_rooster`, ψ van de wand-vloeraansluiting op 0,07 % van een handgetekende 2D-snede (eis 2 %)
 - [ ] Buitenlucht per gebied kiezen: lucht buiten een IfcSpace die de kubusrand raakt is nu altijd buitenlucht (gemeld, waarschuwing bij spouwverdenking of meer gebieden); een keuze per gebied (buiten, binnen, spouw F.1/C.3, adiabatisch, grond) ontbreekt nog. Kruipruimte en grond onder een begane-grondvloer rekenen dus met Rse 0,04 (reviewbevinding 1)
 - [ ] Overgeslagen bouwkundige IFC-typen zijn info, geen waarschuwing; relaties (materialen, Qto, openingen) worden bij elke roosterbouw opnieuw gelezen op de schermthread (niet gemeten; bewaren per model)
-- [ ] Laagrichting via ObjectPlacement is op het referentiemodel niet te meten (alle vloeren in de kubus hebben een laag); de reviewer mat het met een zelfgemaakt IFC. Een synthetisch IFC met gekantelde extrusie als vitest toevoegen
+- [x] Laagrichting via ObjectPlacement: vitest `ifcUitsnede.synthetisch.test.ts` met een handgeschreven IFC4 (extrusie 180° om x gekanteld; eerste laag aan de lage kant)
+- [ ] Geometriefouten van web-ifc worden herkend aan de consoletekst `[WEB-IFC]` die de module zelf schrijft; een web-ifc-versie die anders logt, meldt stil niets meer (dan alleen nog de volumecontrole). Bij een upgrade van web-ifc de test `geometriefouten van web-ifc` en een model met een bekende fout nalopen
+- [ ] Een element dat web-ifc wel tesselleert maar zonder console-melding onvolledig laat, valt alleen op via de volumecontrole (Qto of laagdikten); zonder Qto en zonder lagen is er geen vangnet
 - [ ] Roosterlijnen op haakse vlakken: grens van zestien vlakken per as in de kubus is een keuze, geen meting; een fijn gefacetteerde mesh (stalen randbalk met 61 duizend driehoeken) krijgt alleen zijn omhullende. Meld dat per element als de binnengrenzen ertoe doen
 - [ ] Kozijnen (versie 2): raam en deur als materiaal met kozijnprofiel; nu adiabatisch aan de dagkant, altijd gemeld
 - [ ] Schuine vlakken (versie 2): nu blokkerend met de hoek; trapvormige benadering of lokale verfijning overwegen
-- [ ] Luchtclassificatie bij een weggelaten vloer of wand: de binnenlucht kan dan met de buitenlucht samenvloeien; het gebied wordt buiten of onbepaald, maar het scherm legt dat niet uit
+- [x] Luchtclassificatie bij een weggelaten vloer of wand: de luchtmeldingen noemen nu de weggelaten elementen; het rapport noemt ze en het Bbl-oordeel vervalt met reden
 - [ ] Materiaalkeuze via toetsenbord in de keuzelijst niet in de browser nagelopen (muis en wijziging via de lijst wel)
 - [ ] Rapport (PDF) tegen de rapportserver vanuit dev niet getest (zelfde beperking als 3D-detail en Zaagplan); rapport-JSON via vitest getoetst
 - [ ] Merge en livegang alleen na apart go van Jochem (geen push gedaan)

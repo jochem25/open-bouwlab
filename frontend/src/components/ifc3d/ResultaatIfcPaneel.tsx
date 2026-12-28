@@ -19,7 +19,7 @@ function Regel({ label, waarde, hoofd = false, sub }: { label: string; waarde: s
   );
 }
 
-export function ResultaatIfcPaneel({ stand, uitvoer, wijzig }: { stand: Ifc3dStand; uitvoer: T3dUitvoer; wijzig: (maak: (s: Ifc3dStand) => Ifc3dStand) => void }) {
+export function ResultaatIfcPaneel({ stand, uitvoer, wijzig, voorbehoud }: { stand: Ifc3dStand; uitvoer: T3dUitvoer; wijzig: (maak: (s: Ifc3dStand) => Ifc3dStand) => void; voorbehoud: string[] }) {
   const { t } = useTranslation();
   const eis = fEisBbl(stand.gebruiksfunctie);
   const f = uitvoer.f_rsi;
@@ -55,9 +55,18 @@ export function ResultaatIfcPaneel({ stand, uitvoer, wijzig }: { stand: Ifc3dSta
             </label>
             {eis === null ? (
               <p className="text-xs text-on-surface-muted">{t("detail3d.fGeenEis")}</p>
+            ) : voorbehoud.length > 0 ? (
+              <div className="rounded-md border border-amber-400 px-2 py-1 text-xs text-amber-800" data-testid="f-oordeel" data-oordeel="geen">
+                <p className="font-medium">{t("detail3dIfc.voorbehoud.geenOordeel", { f: vast(f, 3), eis: vast(eis, 2) })}</p>
+                <ul className="list-disc pl-4">
+                  {voorbehoud.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </div>
             ) : (
-              <p className={`text-xs font-medium ${f >= eis ? "text-green-600" : "text-red-500"}`} data-testid="f-oordeel">
-                {t(f >= eis ? "detail3d.fVoldoet" : "detail3d.fVoldoetNiet", { eis: vast(eis, 2) })}
+              <p className={`text-xs font-medium ${f >= eis ? "text-green-600" : "text-red-500"}`} data-testid="f-oordeel" data-oordeel={f >= eis ? "voldoet" : "voldoet-niet"}>
+                {t(f >= eis ? "detail3d.fVoldoet" : "detail3d.fVoldoetNiet", { f: vast(f, 3), eis: vast(eis, 2) })}
               </p>
             )}
             <p className="text-[11px] text-on-surface-muted">{t("detail3d.fNen2778")}</p>

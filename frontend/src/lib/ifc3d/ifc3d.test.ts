@@ -225,6 +225,7 @@ describe("kern via WASM op een zelfgemaakte vloer", () => {
       materialen: v.materialen.map((m) => ({ ...m, herkomst: "eigen λ" })),
       lagen: [],
       weggelaten: [],
+      voorbehoud: [],
       kozijnen: [],
       gebruiksfunctieLabel: "woonfunctie",
     });
@@ -245,6 +246,7 @@ describe("kern via WASM op een zelfgemaakte vloer", () => {
       materialen: [],
       lagen: [],
       weggelaten: [],
+      voorbehoud: [],
       kozijnen: [],
       gebruiksfunctieLabel: "woonfunctie",
       snede: { as: "y", plaats: sn.snede.plaats, hAs: "x", vAs: "z", uitvoer: sn.uitvoer, delen: [{ naam: "vloer", u: 3.2, lengte: 1000 }] },

@@ -1468,7 +1468,8 @@
       "buitenBereik": "Temperaturen buiten dit bereik krijgen de eindkleur.",
       "eigenMin": "Ondergrens kleurschaal [°C]",
       "eigenMax": "Bovengrens kleurschaal [°C]",
-      "adiabatisch": "adiabatisch"
+      "adiabatisch": "adiabatisch",
+      "hoekpunt": "ondergrens = koudste hoekpunt; kleuren zijn vlakmiddens"
     },
     "verwijder": "Verwijderen",
     "bestandFout": "Bestand niet geopend: {{fout}}",
@@ -1620,6 +1621,14 @@
       "verfijningUitleg": "Elke cel van de plak wordt in dit aantal delen per richting gesplitst; 2 geeft op de proefhoek ψ binnen 0,5 % van een fijn getekende 2D-snede, 1 rekent op het 3D-rooster zelf.",
       "randenOntbreken": "In deze plak liggen {{binnen}} binnenranden en {{buiten}} buitenranden; zonder beide is er geen 2D-berekening. Verschuif het snijvlak zodat het door de ruimte en de buitenlucht gaat.",
       "naarBinnenpunt": "Snijvlak door het midden van de ruimte ({{plaats}} mm)"
+    },
+    "weggelatenVerband": "Mogelijk een gevolg van het weglaten van: {{namen}} (de ruimte ervan is lucht geworden); zet terug om te vergelijken.",
+    "voorbehoud": {
+      "geenOordeel": "fRsi {{f}} bij eis ≥ {{eis}} (Bbl artikel 4.119 / tabel 4.117): geen oordeel, omdat:",
+      "weggelaten": "er elementen zijn weggelaten ({{namen}}), zodat de geometrie niet het model is;",
+      "kozijnen": "{{aantal}} kozijn(en) in de kubus niet meerekenen (sponning adiabatisch, versie 1);",
+      "snijvlak": "de snijvlakken {{afstand}} mm van het punt liggen, dichter dan 1 m;",
+      "waarschuwingen": "er {{aantal}} waarschuwing(en) openstaan in de bevindingen."
     }
   }
 }

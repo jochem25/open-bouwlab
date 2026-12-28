@@ -483,10 +483,15 @@ export function Viewer3d({ detail, bron: bronProp, veld, uitvoer, beeldRef, hoog
   /** Indexen van de randen met de rol binnen (zelfde volgorde als de invoer en het veld). */
   const binnenRanden = bron.binnenRanden;
   const veldBereik = useMemo<[number, number] | null>(() => (veld ? bereik(veld) : null), [veld]);
-  const grenzen = useMemo<SchaalGrenzen | null>(
-    () => (veld ? schaalGrenzen(veld, binnenRanden, weergave.schaalModus, { min: weergave.eigenMin, max: weergave.eigenMax }) : null),
-    [veld, binnenRanden, weergave.schaalModus, weergave.eigenMin, weergave.eigenMax],
-  );
+  const grenzen = useMemo<SchaalGrenzen | null>(() => {
+    if (!veld) return null;
+    const g = schaalGrenzen(veld, binnenRanden, weergave.schaalModus, { min: weergave.eigenMin, max: weergave.eigenMax });
+    // De kleurenkaart toont vlakmiddens; het koudste punt is een hoekpunt van een vlak (lineair
+    // binnen de cel) en ligt lager. De schaal begint daar, zodat legenda en koudste punt kloppen.
+    const koudste = uitvoer?.tsi_min?.t;
+    if (g.bron === "binnen" && koudste !== undefined && Number.isFinite(koudste) && koudste < g.min) return { ...g, min: koudste };
+    return g;
+  }, [veld, binnenRanden, weergave.schaalModus, weergave.eigenMin, weergave.eigenMax, uitvoer]);
 
   /** Snijvlak: as, plaats [mm] en de richting van de clipnormaal (verbergt de kant waar de camera staat). */
   const snede = useMemo(() => {
@@ -829,7 +834,7 @@ export function Viewer3d({ detail, bron: bronProp, veld, uitvoer, beeldRef, hoog
     // Stand voor label en rapport.
     const modusLabel = grenzen ? t(`detail3d.beeld.schaalModus.${grenzen.bron}`) : "";
     const koudsteLabel = punt ? `${t("detail3d.beeld.koudstePunt")} ${graden(punt.t)}${punt.verborgen ? ` (${t("detail3d.beeld.koudsteVerborgen")})` : ""}` : "";
-    const legendaKop = grenzen ? `${t("detail3d.beeld.legenda")} — ${modusLabel}: ${graden(grenzen.min)} … ${graden(grenzen.max)}` : "";
+    const legendaKop = grenzen ? `${t("detail3d.beeld.legenda")} — ${modusLabel}: ${graden(grenzen.min)} … ${graden(grenzen.max)}${punt && grenzen.bron === "binnen" ? ` (${t("detail3d.beeld.hoekpunt")})` : ""}` : "";
     stand.current = {
       grenzen: legendaZichtbaar ? grenzen : null,
       schaalNaam,
