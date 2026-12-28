@@ -1330,8 +1330,10 @@
       "balkDoorGevel": "Example: beam through facade",
       "ankerDoorIsolatie": "Example: tie through insulation"
     },
+    "voorbeeldKies": "Load example…",
     "voorbeeldKop": "Example — dimensions adjustable",
     "voorbeeldUitleg": "This detail comes from an example generator and is not a design. Adjust the dimensions; after a manual change in the tables it becomes your own detail.",
+    "voorbeeldAanpassen": "click to adjust the dimensions",
     "parameter": {
       "been": "Leg length inside [mm]",
       "hoogte": "Height inside [mm]",
@@ -1448,7 +1450,23 @@
       "legenda": "Temperature [°C]",
       "verborgen": "Hide blocks in front of the section",
       "vanBuiten": "View from outside",
-      "vanBinnen": "View from inside"
+      "vanBinnen": "View from inside",
+      "koudsteVerborgen": "behind the cutting plane, shown dimmed",
+      "schaalKeuze": "Range of the colour scale",
+      "schaalNaam": "Colour scale",
+      "schaalModus": {
+        "detail": "Whole detail",
+        "binnen": "Interior surface",
+        "eigen": "Custom limits"
+      },
+      "schaalTerugval": {
+        "detail": "",
+        "binnen": "No interior boundary with a spread; the whole detail is used.",
+        "eigen": "Custom limits invalid (lower limit must be below the upper limit); the whole detail is used."
+      },
+      "buitenBereik": "Temperatures outside this range get the end colour.",
+      "eigenMin": "Lower limit of the colour scale [°C]",
+      "eigenMax": "Upper limit of the colour scale [°C]"
     },
     "verwijder": "Remove",
     "bestandFout": "File not opened: {{fout}}",

@@ -43,6 +43,7 @@ import { downloadBlob, downloadTekst, kiesTekstBestand, veiligeBestandsnaam } fr
 import { useDetail3dStore } from "../store/detail3dStore";
 import { useToastStore } from "../store/toastStore";
 import type { T3dUitvoer, T3dVeld } from "../types/thermal3d";
+import type { BeeldVoorRapport } from "../lib/thermal3dBeeld";
 
 const VOORBEELDEN: VoorbeeldSoort[] = ["hoekMetDak", "balkDoorGevel", "ankerDoorIsolatie"];
 
@@ -56,7 +57,7 @@ export function Detail3d() {
   const [rapportBezig, setRapportBezig] = useState(false);
   const lopend = useRef<AbortController | null>(null);
   const afgehandeld = useRef(verzoek);
-  const beeld = useRef<(() => string | null) | null>(null);
+  const beeld = useRef<(() => BeeldVoorRapport | null) | null>(null);
 
   useEffect(() => () => lopend.current?.abort(), []);
 
@@ -154,7 +155,7 @@ export function Detail3d() {
       const data = await buildThermal3dReportData({
         detail,
         uitvoer: actueel.uitvoer,
-        beeldDataUrl: beeld.current?.() ?? null,
+        beeld: beeld.current?.() ?? null,
         gebruiksfunctieLabel: t(`detail3d.functies.${detail.gebruiksfunctie}`),
       });
       const blob = await generateReportDirect(data);
@@ -186,11 +187,24 @@ export function Detail3d() {
         subtitle={t("detail3d.ondertitel")}
         actions={
           <>
-            {VOORBEELDEN.map((v) => (
-              <Button key={v} variant="secondary" size="sm" onClick={() => vervang(maakVoorbeeld(v))}>
-                {t(`detail3d.voorbeeld.${v}`)}
-              </Button>
-            ))}
+            {/* Een keuzelijst in plaats van drie knoppen: op 1366 px breed liepen de kopknoppen over drie regels (gemeten 28-12-2026). */}
+            <select
+              className="h-8 rounded border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-2 text-sm text-on-surface"
+              value=""
+              aria-label={t("detail3d.voorbeeldKies")}
+              data-testid="voorbeeld-kies"
+              onChange={(e) => {
+                const v = e.target.value as VoorbeeldSoort | "";
+                if (v) vervang(maakVoorbeeld(v));
+              }}
+            >
+              <option value="">{t("detail3d.voorbeeldKies")}</option>
+              {VOORBEELDEN.map((v) => (
+                <option key={v} value={v}>
+                  {t(`detail3d.voorbeeld.${v}`)}
+                </option>
+              ))}
+            </select>
             <Button variant="secondary" size="sm" onClick={() => vervang(leegDetail3d())}>
               {t("detail3d.nieuw")}
             </Button>
@@ -216,26 +230,39 @@ export function Detail3d() {
         </div>
 
         {detail.voorbeeld && (
-          <Card title={t("detail3d.voorbeeldKop")} data-testid="voorbeeld-parameters">
-            <p className="mb-3 text-xs text-on-surface-muted">{t("detail3d.voorbeeldUitleg")}</p>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-              {VOORBEELD_PARAMETERS[detail.voorbeeld.soort].map((p) => (
-                <Input
-                  key={p.sleutel}
-                  id={`vb-${p.sleutel}`}
-                  label={t(`detail3d.parameter.${p.sleutel}`)}
-                  type="number"
-                  value={detail.voorbeeld!.parameters[p.sleutel] ?? p.standaard}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (e.target.value !== "" && Number.isFinite(v) && v >= p.min) {
-                      wijzig((d) => metParameters(d, { ...d.voorbeeld!.parameters, [p.sleutel]: v }));
-                    }
-                  }}
-                />
-              ))}
+          // Ingeklapt (standaard) een regel met de maten, zodat het 3D-beeld zonder scrollen in beeld staat.
+          <details className="rounded-lg border border-[var(--oaec-border-subtle)] bg-[var(--oaec-bg-lighter)] shadow-sm" data-testid="voorbeeld-parameters">
+            <summary className="cursor-pointer select-none px-5 py-2 text-sm">
+              <span className="font-heading font-medium text-on-surface">{t("detail3d.voorbeeldKop")}</span>
+              <span className="ml-3 text-xs text-on-surface-muted tabular-nums" data-testid="voorbeeld-samenvatting">
+                {VOORBEELD_PARAMETERS[detail.voorbeeld.soort]
+                  .map((p) => `${t(`detail3d.parameter.${p.sleutel}`).replace(/\s*\[mm\]$/, "")} ${detail.voorbeeld!.parameters[p.sleutel] ?? p.standaard}`)
+                  .join(" · ")}{" "}
+                mm
+              </span>
+              <span className="ml-3 text-xs text-on-surface-muted">{t("detail3d.voorbeeldAanpassen")}</span>
+            </summary>
+            <div className="border-t border-[var(--oaec-border-subtle)] px-5 py-3">
+              <p className="mb-3 text-xs text-on-surface-muted">{t("detail3d.voorbeeldUitleg")}</p>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+                {VOORBEELD_PARAMETERS[detail.voorbeeld.soort].map((p) => (
+                  <Input
+                    key={p.sleutel}
+                    id={`vb-${p.sleutel}`}
+                    label={t(`detail3d.parameter.${p.sleutel}`)}
+                    type="number"
+                    value={detail.voorbeeld!.parameters[p.sleutel] ?? p.standaard}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (e.target.value !== "" && Number.isFinite(v) && v >= p.min) {
+                        wijzig((d) => metParameters(d, { ...d.voorbeeld!.parameters, [p.sleutel]: v }));
+                      }
+                    }}
+                  />
+                ))}
+              </div>
             </div>
-          </Card>
+          </details>
         )}
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">

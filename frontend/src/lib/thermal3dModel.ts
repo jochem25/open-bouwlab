@@ -229,6 +229,42 @@ export function randOppervlak(r: Rand3d): number {
   );
 }
 
+/**
+ * Aan welke kant van een rand de omgeving (lucht) ligt: +1 als de kant met
+ * hogere coördinaat vrij is, −1 als de lagere kant vrij is, 0 als het niet te
+ * bepalen is (geen asvlak, of evenveel stemmen). Gemeten op een 3×3-raster van
+ * punten op de rand (een doorbreking in het midden, zoals een balk, beslist dus
+ * niet). Een later gelegd blok ligt bovenop; λ = 0 is een uitsparing en telt
+ * als lucht.
+ */
+export function randLuchtzijde(detail: Pick<Detail3d, "blokken">, r: Rand3d): 1 | -1 | 0 {
+  const as = randNormaal(r);
+  if (!as) return 0;
+  const plaats = r[`${as}1`];
+  const [h, v] = snedeAssen(as);
+  const eps = 0.25;
+  const materiaalOp = (p: Record<As, number>): boolean => {
+    let bovenste: Blok3d | null = null;
+    for (const b of detail.blokken) {
+      if (p.x >= b.x && p.x <= b.x + b.dx && p.y >= b.y && p.y <= b.y + b.dy && p.z >= b.z && p.z <= b.z + b.dz) bovenste = b;
+    }
+    return bovenste !== null && (rekenLambda3d(bovenste) ?? 1) > 0;
+  };
+  let stemmen = 0;
+  for (const fh of [0.25, 0.5, 0.75]) {
+    for (const fv of [0.25, 0.5, 0.75]) {
+      const p: Record<As, number> = { x: 0, y: 0, z: 0 };
+      p[h] = r[`${h}1`] + fh * (r[`${h}2`] - r[`${h}1`]);
+      p[v] = r[`${v}1`] + fv * (r[`${v}2`] - r[`${v}1`]);
+      const hoog = materiaalOp({ ...p, [as]: plaats + eps });
+      const laag = materiaalOp({ ...p, [as]: plaats - eps });
+      if (laag && !hoog) stemmen += 1;
+      else if (hoog && !laag) stemmen -= 1;
+    }
+  }
+  return stemmen > 0 ? 1 : stemmen < 0 ? -1 : 0;
+}
+
 /** Omhullende van alle blokken [mm]. */
 export function omhullende(blokken: Blok3d[]): { min: [number, number, number]; max: [number, number, number] } | null {
   if (blokken.length === 0) return null;

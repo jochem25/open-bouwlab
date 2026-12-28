@@ -1330,8 +1330,10 @@
       "balkDoorGevel": "Voorbeeld: balk door gevel",
       "ankerDoorIsolatie": "Voorbeeld: anker door isolatie"
     },
+    "voorbeeldKies": "Voorbeeld laden…",
     "voorbeeldKop": "Voorbeeld — maten aanpasbaar",
     "voorbeeldUitleg": "Dit detail komt uit een voorbeeldgenerator en is geen ontwerp. Pas de maten aan; na een handmatige wijziging in de tabellen is het een eigen detail.",
+    "voorbeeldAanpassen": "klik om de maten aan te passen",
     "parameter": {
       "been": "Beenlengte binnen [mm]",
       "hoogte": "Hoogte binnen [mm]",
@@ -1448,7 +1450,23 @@
       "legenda": "Temperatuur [°C]",
       "verborgen": "Verberg blokken voor de snede",
       "vanBuiten": "Beeld van buiten",
-      "vanBinnen": "Beeld van binnen"
+      "vanBinnen": "Beeld van binnen",
+      "koudsteVerborgen": "achter het snijvlak, gedempt getoond",
+      "schaalKeuze": "Bereik van de kleurschaal",
+      "schaalNaam": "Kleurenschaal",
+      "schaalModus": {
+        "detail": "Hele detail",
+        "binnen": "Binnenoppervlak",
+        "eigen": "Eigen grenzen"
+      },
+      "schaalTerugval": {
+        "detail": "",
+        "binnen": "Geen binnenrand met spreiding; het hele detail is gebruikt.",
+        "eigen": "Eigen grenzen ongeldig (ondergrens moet kleiner zijn dan de bovengrens); het hele detail is gebruikt."
+      },
+      "buitenBereik": "Temperaturen buiten dit bereik krijgen de eindkleur.",
+      "eigenMin": "Ondergrens kleurschaal [°C]",
+      "eigenMax": "Bovengrens kleurschaal [°C]"
     },
     "verwijder": "Verwijderen",
     "bestandFout": "Bestand niet geopend: {{fout}}",

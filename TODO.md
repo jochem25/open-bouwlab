@@ -3,6 +3,8 @@
 ## 3D-detail, puntkoudebruggen (2026-12-27, branch `agent/open-bouwlab-3d/O-2026-12-27-03`, O-2026-12-27-03)
 - [x] Rekenkern `thermal3d-core` + WASM, toetsing met vooraf vastgelegde toleranties (wand 1D, 2D doorgetrokken, analytische balk, symmetrie, balans, verfijning, twee externe 3D-gevallen buiten de repo), rekentijd en geheugen gemeten (zie CHANGELOG)
 - [x] Scherm `/detail-3d` met drie voorbeelden, χ-aftrekking, f-toets Bbl, 3D-beeld met snijvlak, bestand, rapportblad, Help, vitest
+- [x] Vervolg O-2026-12-28-01 (branch `agent/open-bouwlab-vervolg/O-2026-12-28-01`): beeld vult venster en volgt schermhoogte, kijkrichting uit de blokken, kleurschaal hele detail / binnenoppervlak / eigen grenzen met legenda, koudste punt gedempt achter het snijvlak, rapportbeeld gelijk aan scherm, laptop 1366 breed
+- [ ] Open na O-2026-12-28-01: plan IFC-snede naar 3D-rooster (`PLAN-IFC-3D.md` in de verslagmap); PDF-knop tegen de rapportserver blijft ongetest vanuit dev
 - [x] Review tweede model (Opus 21 bevindingen + normaanvullingen, Ollama 19 + 1 eigen) verwerkt 27-12: 24 hersteld met tegenproeven, 15 onjuist, 2 bewust niet (zie LEVERING.md §7 in `%KBA_SHARED%/uitvoer/open-bouwlab/O-2026-12-27-03-3d/`)
 - [ ] ψ uit 2D-snede neemt aan dat het verste uiteinde van de snede ongestoord is (U op 1 mm van dat uiteinde); bij een eigen detail met de storing aan die kant klopt de 1D-U niet. Netter: U uit de laagopbouw op een door de gebruiker gekozen plaats
 - [ ] Randen beperken tot de omtrek en een deel met gaten (zie onder); nu alleen een waarschuwing

@@ -252,6 +252,16 @@ export function HelpFormules() {
             browser. Het scherm schat het aantal cellen vooraf; boven 4 miljoen weigert de kern. Elke berekening kan
             worden herhaald met een in drie richtingen verdubbeld rooster; het verschil staat bij het resultaat.
           </li>
+          <li>
+            3D-beeld: de kleurschaal loopt standaard over het hele detail (laagste tot hoogste temperatuur van cellen en
+            oppervlak); na een berekening en bij "Beeld van binnen" over alleen het binnenoppervlak (van de laagste tot
+            de hoogste binnenoppervlaktetemperatuur), zodat de verschillen daar zichtbaar worden; of over eigen grenzen,
+            bijvoorbeeld om twee varianten op dezelfde schaal te vergelijken. De legenda noemt altijd de modus en de
+            werkelijke grenzen; temperaturen buiten de grenzen krijgen de eindkleur. Standaardschaal is viridis
+            (oplopende helderheid: leesbaar bij kleurenblindheid en in een zwart-witafdruk). Het koudste punt binnen
+            staat met zijn temperatuur in het beeld; ligt het achter het snijvlak, dan wordt het gedempt getoond met die
+            melding. Het rapport krijgt hetzelfde beeld met label en legenda.
+          </li>
           <li>Niet mogelijk: grond, schuine of ronde vormen, luchtstroming, vocht, dynamisch gedrag.</li>
         </ul>
       </Card>

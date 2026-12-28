@@ -6,6 +6,7 @@
  */
 import { organisatieNaam } from "../store/organisatieStore";
 import type { T3dUitvoer } from "../types/thermal3d";
+import type { BeeldVoorRapport } from "./thermal3dBeeld";
 import { CELLEN_VERFIJNING_MAX, type Detail3d, blokNaam, chiTermen, fEisBbl, randOppervlak, rekenLambda3d, schatCellen } from "./thermal3dModel";
 
 const vast = (v: number, n: number) => (Number(v.toFixed(n)) + 0).toFixed(n);
@@ -15,8 +16,8 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 export interface Thermal3dReportInput {
   detail: Detail3d;
   uitvoer: T3dUitvoer;
-  /** PNG van het 3D-beeld als data-URL (optioneel). */
-  beeldDataUrl?: string | null;
+  /** Het 3D-beeld (met label en legenda) en zijn bijschrift (optioneel). */
+  beeld?: BeeldVoorRapport | null;
   /** Vertaalde labels van de gebruiksfunctie. */
   gebruiksfunctieLabel: string;
 }
@@ -82,9 +83,12 @@ function buildInvoer(arg: Thermal3dReportInput): Record<string, unknown> {
         .join(", ")} (mm). Het is een rekenvoorbeeld, geen ontwerp.`,
     });
   }
-  if (arg.beeldDataUrl) {
-    const data = arg.beeldDataUrl.replace(/^data:image\/png;base64,/, "");
-    content.push({ type: "spacer", height_mm: 3 }, { type: "image", src: { data, media_type: "image/png", filename: "detail-3d.png" }, caption: "3D-beeld zoals getoond in het scherm", width_mm: 150 });
+  if (arg.beeld) {
+    const data = arg.beeld.dataUrl.replace(/^data:image\/png;base64,/, "");
+    content.push(
+      { type: "spacer", height_mm: 3 },
+      { type: "image", src: { data, media_type: "image/png", filename: "detail-3d.png" }, caption: `3D-beeld zoals getoond in het scherm. ${arg.beeld.bijschrift}`.trim(), width_mm: 150 },
+    );
   }
   return { title: "Invoer", level: 1, content };
 }

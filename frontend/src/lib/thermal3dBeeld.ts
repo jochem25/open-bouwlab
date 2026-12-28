@@ -3,7 +3,7 @@
  * bemonstering van een snijvlak en isothermen daarop (marching squares, eenvoudig).
  * Pure functies, los van three.js.
  */
-import type { T3dVeld } from "../types/thermal3d";
+import { type T3dVeld, VLAK_STRIDE } from "../types/thermal3d";
 import type { As } from "./thermal3dModel";
 
 export { isothermNiveaus } from "./thermal2dBeeld";
@@ -105,4 +105,77 @@ export function bereik(veld: T3dVeld): [number, number] {
     if (v > max) max = v;
   }
   return Number.isFinite(min) ? [min, max] : [0, 1];
+}
+
+/**
+ * Laagste en hoogste oppervlaktetemperatuur van de omtrekvlakjes; met `randen`
+ * alleen de vlakjes op die randen (indexen in de invoer). null zonder vlakjes.
+ */
+export function bereikVlakken(veld: T3dVeld, randen: ReadonlySet<number> | null): [number, number] | null {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let o = 0; o < veld.vlakken.length; o += VLAK_STRIDE) {
+    const rand = veld.vlakken[o]!;
+    if (rand < 0 || (randen && !randen.has(rand))) continue;
+    const t = veld.vlakken[o + 7]!;
+    if (Number.isNaN(t)) continue;
+    if (t < min) min = t;
+    if (t > max) max = t;
+  }
+  return Number.isFinite(min) ? [min, max] : null;
+}
+
+/** Kleurschaalmodus: hele detail, alleen het binnenoppervlak, of eigen grenzen. */
+export type SchaalModus = "detail" | "binnen" | "eigen";
+export const SCHAAL_MODI: SchaalModus[] = ["detail", "binnen", "eigen"];
+
+export interface SchaalGrenzen {
+  min: number;
+  max: number;
+  /** De gevraagde modus. */
+  modus: SchaalModus;
+  /** Waar de grenzen vandaan komen; wijkt af van `modus` als die niet kon (geen binnenrand, ongeldige eigen grenzen). */
+  bron: SchaalModus;
+}
+
+/**
+ * Grenzen van de kleurschaal. `detail`: laagste en hoogste temperatuur van
+ * cellen en omtrekvlakjes samen. `binnen`: alleen de vlakjes op de randen in
+ * `binnenRanden`; zonder zulke vlakjes terugval op `detail`. `eigen`: de
+ * opgegeven grenzen als die eindig zijn en min < max; anders terugval.
+ */
+export function schaalGrenzen(veld: T3dVeld, binnenRanden: ReadonlySet<number>, modus: SchaalModus, eigen: { min: number; max: number }): SchaalGrenzen {
+  if (modus === "eigen" && Number.isFinite(eigen.min) && Number.isFinite(eigen.max) && eigen.min < eigen.max) {
+    return { min: eigen.min, max: eigen.max, modus, bron: "eigen" };
+  }
+  if (modus === "binnen") {
+    const b = bereikVlakken(veld, binnenRanden);
+    if (b && b[1] > b[0]) return { min: b[0], max: b[1], modus, bron: "binnen" };
+  }
+  const [cMin, cMax] = bereik(veld);
+  const v = bereikVlakken(veld, null) ?? [cMin, cMax];
+  return { min: Math.min(cMin, v[0]), max: Math.max(cMax, v[1]), modus, bron: "detail" };
+}
+
+/**
+ * Ligt het punt aan de weggesneden kant van het snijvlak `as` = `plaats`?
+ * `teken` is de richting van de clipnormaal (+1: alles onder `plaats` wordt
+ * verborgen, −1: alles erboven), zoals het beeld hem gebruikt.
+ */
+export function achterSnede(p: { x: number; y: number; z: number }, as: As, plaats: number, teken: 1 | -1): boolean {
+  return teken * (p[as] - plaats) < -1e-6;
+}
+
+/** Het 3D-beeld zoals het rapport het krijgt: afbeelding plus bijschrift met schaalmodus en grenzen. */
+export interface BeeldVoorRapport {
+  /** PNG als data-URL: het beeld met het temperatuurlabel en de legenda eronder. */
+  dataUrl: string;
+  /** Modus en grenzen van de kleurschaal, kleurenschaal, koudste punt. */
+  bijschrift: string;
+}
+
+/** Gelijkmatige streepjes voor de legenda, van min tot en met max. */
+export function legendaStreepjes(min: number, max: number, n = 5): number[] {
+  if (!(n > 1) || !(max > min)) return [min];
+  return Array.from({ length: n }, (_, i) => min + ((max - min) * i) / (n - 1));
 }
