@@ -69,7 +69,7 @@ interface SnedeStandResultaat {
 const LUCHT_CODES = new Set(["luchtpad", "binnenlucht_raakt_rand", "buitenlucht_gebied", "geen_binnenlucht", "geen_buitenlucht", "holte_lambda_eq", "luchtruimte_te_groot"]);
 
 const randSleutel = (s: Ifc3dStand) => JSON.stringify([s.randklassen, s.tBinnen, s.tBuiten]);
-const snedeSleutel = (s: Ifc3dStand) => JSON.stringify([s.snede.as, snedePlaats(s), s.snede.delen, randSleutel(s)]);
+const snedeSleutel = (s: Ifc3dStand) => JSON.stringify([s.snede.as, snedePlaats(s), s.snede.delen, s.snede.verfijning, randSleutel(s)]);
 
 /** Doorzichtig vlak op de plaats van de 2D-snede, in scene-eenheden (m, z omhoog → three y). */
 function snijvlakMesh(omhul: { min: Vec3; max: Vec3 }, as: 0 | 1 | 2, plaats: number): () => THREE.Object3D {
@@ -277,7 +277,10 @@ export function Detail3dIfc() {
     const timer = window.setTimeout(async () => {
       try {
         const r = await getRekenaar().snede(stand.snede.as, plaatsSnede);
-        if (mijn === snedeVolgnr.current) setSnedeVoorbeeld(r.snede);
+        if (mijn === snedeVolgnr.current) {
+          setSnedeVoorbeeld(r.snede);
+          setSnedeFout(null);
+        }
       } catch (err) {
         if (mijn === snedeVolgnr.current) {
           setSnedeVoorbeeld(null);
@@ -372,6 +375,8 @@ export function Detail3dIfc() {
     if (weggelatenNamen.length > 0) uit.push(t("detail3dIfc.voorbehoud.weggelaten", { namen: weggelatenNamen.join(", ") }));
     if (rooster.uitsnede.kozijnen.length > 0) uit.push(t("detail3dIfc.voorbehoud.kozijnen", { aantal: rooster.uitsnede.kozijnen.length }));
     if (snijvlakTeDichtbij(stand)) uit.push(t("detail3dIfc.voorbehoud.snijvlak", { afstand: stand.kubusMaat / 2 }));
+    const overgeslagenAantal = rooster.uitsnede.overgeslagen.reduce((som, o) => som + o.aantal, 0);
+    if (overgeslagenAantal > 0) uit.push(t("detail3dIfc.voorbehoud.overgeslagen", { aantal: overgeslagenAantal, typen: rooster.uitsnede.overgeslagen.map((o) => o.typeNaam).join(", ") }));
     const open = bevindingen.filter((b) => b.ernst === "waarschuwing" && !b.erkend).length;
     if (open > 0) uit.push(t("detail3dIfc.voorbehoud.waarschuwingen", { aantal: open }));
     return uit;
@@ -449,12 +454,14 @@ export function Detail3dIfc() {
     setRapportBezig(true);
     try {
       const data = await buildIfc3dReportData({
-        stand: resultaat.stand,
+        // Rooster- en rekeninstellingen van het moment van rekenen; naam en gebruiksfunctie (eis en label) uit de huidige stand, zoals het scherm.
+        stand: { ...resultaat.stand, titel: stand.titel, gebruiksfunctie: stand.gebruiksfunctie },
         modelNaam: model.bestandNaam,
         projectNaam: model.projectNaam,
         verslag: rooster.verslag,
         uitvoer: resultaat.uitvoer,
-        bevindingen: bevindingen.map((b) => ({ ernst: b.ernst, code: b.code, element: b.elementNaam ?? "–", tekst: b.tekst, plaats: b.plaats ? b.plaats.map((v) => Math.round(v)).join(", ") : "–" })),
+        bevindingen: bevindingen.map((b) => ({ ernst: b.ernst, code: b.code, element: b.elementNaam ?? "–", tekst: b.tekst, plaats: b.plaats ? b.plaats.map((v) => Math.round(v)).join(", ") : "–", gezien: b.erkend ? "ja" : "" })),
+        erkendAantal: bevindingen.filter((b) => b.ernst === "waarschuwing" && b.erkend).length,
         materialen: rooster.verslag.materialen.map((m) => ({ ...m, herkomst: materiaalHerkomst(m.naam, materiaalKeuzes).omschrijving })),
         lagen: rooster.verslag.elementen
           .filter((e) => e.lagen.length > 1)
@@ -466,7 +473,16 @@ export function Detail3dIfc() {
         gebruiksfunctieLabel: t(`detail3d.functies.${stand.gebruiksfunctie}`),
         snede:
           snedeResultaat && !snedeVerouderd
-            ? { as: AS_NAMEN[stand.snede.as], plaats: snedeResultaat.resultaat.snede.plaats, hAs: AS_NAMEN[snedeResultaat.resultaat.snede.h_as], vAs: AS_NAMEN[snedeResultaat.resultaat.snede.v_as], uitvoer: snedeResultaat.resultaat.uitvoer, delen: stand.snede.delen }
+            ? {
+                as: AS_NAMEN[stand.snede.as],
+                plaats: snedeResultaat.resultaat.snede.plaats,
+                hAs: AS_NAMEN[snedeResultaat.resultaat.snede.h_as],
+                vAs: AS_NAMEN[snedeResultaat.resultaat.snede.v_as],
+                uitvoer: snedeResultaat.resultaat.uitvoer,
+                delen: stand.snede.delen,
+                verfijning: stand.snede.verfijning,
+                randenLoodrecht: snedeResultaat.resultaat.snede.randen_loodrecht,
+              }
             : null,
       });
       const blob = await generateReportDirect(data);

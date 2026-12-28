@@ -17,7 +17,10 @@ import {
   IFCCOLUMN,
   IFCCOVERING,
   IFCCURTAINWALL,
+  IFCCHIMNEY,
   IFCDOOR,
+  IFCDOORSTANDARDCASE,
+  IFCELEMENT,
   IFCELEMENTQUANTITY,
   IFCFOOTING,
   IFCMATERIAL,
@@ -30,7 +33,12 @@ import {
   IFCMEMBER,
   IFCMEMBERSTANDARDCASE,
   IFCOPENINGELEMENT,
+  IFCOPENINGSTANDARDCASE,
+  IFCPILE,
   IFCPLATE,
+  IFCPROJECTIONELEMENT,
+  IFCRAMP,
+  IFCRAMPFLIGHT,
   IFCPLATESTANDARDCASE,
   IFCQUANTITYVOLUME,
   IFCRELASSOCIATESMATERIAL,
@@ -40,16 +48,23 @@ import {
   IFCRELAGGREGATES,
   IFCRELVOIDSELEMENT,
   IFCROOF,
+  IFCSHADINGDEVICE,
   IFCSIUNIT,
   IFCSLAB,
   IFCSLABELEMENTEDCASE,
   IFCSLABSTANDARDCASE,
   IFCUNITASSIGNMENT,
   IFCSPACE,
+  IFCSTAIR,
+  IFCSTAIRFLIGHT,
+  IFCSURFACEFEATURE,
+  IFCVIRTUALELEMENT,
+  IFCVOIDINGFEATURE,
   IFCWALL,
   IFCWALLELEMENTEDCASE,
   IFCWALLSTANDARDCASE,
   IFCWINDOW,
+  IFCWINDOWSTANDARDCASE,
   type FlatMesh,
   type IfcAPI,
 } from "web-ifc";
@@ -94,12 +109,17 @@ export interface ZonderMesh {
   typeNaam: string;
   /** Het element heeft een Representation maar web-ifc gaf geen of een lege mesh. */
   metRepresentation: boolean;
+  /** Bouwkundig type (wand, vloer, dak, trap, ruimte, raam, deur ...): zonder mesh blokkerend; overige IfcElement-typen (installatie, meubel) waarschuwen. */
+  bouwkundig: boolean;
 }
+
+/** Sleutel in `geometrieFouten` voor meldingen die aan geen element zijn toe te schrijven. */
+export const GEOMETRIEFOUT_ONBEKEND = -1;
 
 /** Bevinding uit de uitsnede zelf (niet uit de kern), met dezelfde ernst-afspraak. */
 export interface UitsnedeBevinding {
   ernst: "blokkerend" | "waarschuwing" | "info";
-  code: "element_zonder_mesh" | "element_zonder_representation" | "ifc_geometriefout" | "ifc_geometriefout_buiten";
+  code: "element_zonder_mesh" | "element_zonder_representation" | "element_weggelaten" | "ifc_geometriefout" | "ifc_geometriefout_buiten" | "ifc_geometriefout_onbekend" | "opening_zonder_mesh";
   tekst: string;
   /** Element waarop de bevinding slaat; voor "Weglaten". */
   expressId: number | null;
@@ -246,6 +266,10 @@ export function laadElementMeshes(api: IfcAPI, modelId: number, logboek?: () => 
     });
   };
   api.StreamAllMeshes(modelId, voeg);
+  // web-ifc roept de callback niet aan voor een element zonder mesh: meldingen
+  // die na de laatste callback komen, zijn aan geen element toe te schrijven.
+  const rest = logboek?.() ?? [];
+  if (rest.length > 0 && fouten) fouten.set(GEOMETRIEFOUT_ONBEKEND, [...(fouten.get(GEOMETRIEFOUT_ONBEKEND) ?? []), ...rest]);
   // Ruimten zitten niet altijd in de stroom; apart ophalen.
   const ruimten = api.GetLineIDsWithType(modelId, IFCSPACE);
   for (let i = 0; i < ruimten.size(); i++) {
@@ -260,16 +284,79 @@ export function laadElementMeshes(api: IfcAPI, modelId: number, logboek?: () => 
   return uit;
 }
 
-/** Typen die in de inventaris van bouwdelen zonder mesh meetellen. */
-const BOUWDEEL_TYPEN: readonly number[] = [...SOORT_VAN_TYPE.keys(), IFCWINDOW, IFCDOOR];
+/**
+ * Toeschrijving van web-ifc-meldingen controleren. Tijdens `StreamAllMeshes`
+ * komt een melding bij het element van de eerstvolgende callback terecht; dat
+ * is fout als er een element zonder mesh tussen zat. web-ifc herhaalt de
+ * melding bij elke tessellatie (gemeten op 0.0.77), dus: per toegeschreven
+ * element opnieuw `GetFlatMesh` met lege buffer; blijft de melding uit, dan was
+ * de toeschrijving onjuist. Onzekere meldingen worden daarna geprobeerd op de
+ * elementen zonder mesh (met Representation); wat overblijft komt onder
+ * `GEOMETRIEFOUT_ONBEKEND`.
+ */
+export function controleerGeometrieFouten(api: IfcAPI, modelId: number, zonderMesh: readonly ZonderMesh[], fouten: Map<number, string[]>, logboek: () => string[]): void {
+  const onzeker: string[] = fouten.get(GEOMETRIEFOUT_ONBEKEND) ?? [];
+  fouten.delete(GEOMETRIEFOUT_ONBEKEND);
+  const herhaal = (id: number): string[] => {
+    logboek();
+    try {
+      api.GetFlatMesh(modelId, id);
+    } catch {
+      // geen geometrie
+    }
+    return logboek();
+  };
+  for (const [id, regels] of [...fouten]) {
+    if (herhaal(id).length === 0) {
+      fouten.delete(id);
+      onzeker.push(...regels);
+    }
+  }
+  if (onzeker.length > 0) {
+    for (const z of zonderMesh) {
+      if (!z.metRepresentation) continue;
+      const r = herhaal(z.expressId);
+      if (r.length === 0) continue;
+      fouten.set(z.expressId, r);
+      for (const tekst of r) {
+        const i = onzeker.indexOf(tekst);
+        if (i >= 0) onzeker.splice(i, 1);
+      }
+    }
+  }
+  if (onzeker.length > 0) fouten.set(GEOMETRIEFOUT_ONBEKEND, onzeker);
+}
+
+/** Bouwkundige typen: zonder mesh blokkerend (besluit d). */
+const BOUWKUNDIG_TYPEN: ReadonlySet<number> = new Set([
+  ...SOORT_VAN_TYPE.keys(),
+  IFCWINDOW,
+  IFCWINDOWSTANDARDCASE,
+  IFCDOOR,
+  IFCDOORSTANDARDCASE,
+  IFCSPACE,
+  IFCSTAIR,
+  IFCSTAIRFLIGHT,
+  IFCRAMP,
+  IFCRAMPFLIGHT,
+  IFCPILE,
+  IFCFOOTING,
+  IFCCHIMNEY,
+  IFCSHADINGDEVICE,
+]);
+/** IfcElement-subtypen die geen eigen bouwdeel zijn (openingen, virtuele en oppervlakte-elementen). */
+const GEEN_BOUWDEEL_TYPEN: ReadonlySet<number> = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCVOIDINGFEATURE, IFCPROJECTIONELEMENT, IFCSURFACEFEATURE, IFCVIRTUALELEMENT]);
 
 /**
- * Bouwdelen die niet in de meshstroom zaten. Een samenstelling (IfcRoof,
- * IfcCurtainWall) zonder eigen Representation maar met onderdelen (IfcRelAggregates)
- * telt niet: haar onderdelen dragen de geometrie en staan zelf in de lijst als
- * die ontbreekt. Een element met Representation zonder mesh is een
- * tessellatiefout; een element zonder Representation en zonder onderdelen een
- * waarschuwing.
+ * Elementen die niet in de meshstroom zaten: alle IfcElement-subtypen (met
+ * overerving) plus IfcSpace, zonder openingen en virtuele elementen. Een
+ * samenstelling (IfcRoof, IfcCurtainWall, IfcStair) zonder eigen Representation
+ * maar met onderdelen (IfcRelAggregates) telt niet: haar onderdelen dragen de
+ * geometrie en staan zelf in de lijst als die ontbreekt. Een element met
+ * Representation zonder mesh is een tessellatiefout (bouwkundig: blokkerend,
+ * overig: waarschuwing); een bouwkundig element zonder Representation en
+ * zonder onderdelen een waarschuwing; een overig element zonder Representation
+ * wordt niet genoemd.
  */
 export function inventariseerZonderMesh(api: IfcAPI, modelId: number, meshes: ReadonlyMap<number, IfcElementMesh>): ZonderMesh[] {
   const ouders = new Set<number>();
@@ -279,14 +366,16 @@ export function inventariseerZonderMesh(api: IfcAPI, modelId: number, meshes: Re
     if (typeof o === "number") ouders.add(o);
   }
   const uit: ZonderMesh[] = [];
-  for (const type of BOUWDEEL_TYPEN) {
-    for (const id of idsVanType(api, modelId, type)) {
-      if (meshes.has(id)) continue;
-      const r = regel(api, modelId, id);
-      const metRepresentation = !!r?.Representation;
-      if (!metRepresentation && ouders.has(id)) continue;
-      uit.push({ expressId: id, naam: naamVan(api, modelId, id), typeNaam: api.GetNameFromTypeCode(type), metRepresentation });
-    }
+  const ids = [...idsVanType(api, modelId, IFCELEMENT, true), ...idsVanType(api, modelId, IFCSPACE)];
+  for (const id of ids) {
+    if (meshes.has(id)) continue;
+    const type = api.GetLineType(modelId, id) as number;
+    if (GEEN_BOUWDEEL_TYPEN.has(type)) continue;
+    const bouwkundig = BOUWKUNDIG_TYPEN.has(type);
+    const r = regel(api, modelId, id);
+    const metRepresentation = !!r?.Representation;
+    if (!metRepresentation && (ouders.has(id) || !bouwkundig)) continue;
+    uit.push({ expressId: id, naam: naamVan(api, modelId, id), typeNaam: api.GetNameFromTypeCode(type), metRepresentation, bouwkundig });
   }
   return uit;
 }
@@ -340,8 +429,8 @@ function regel(api: IfcAPI, modelId: number, id: number): Regel | null {
   }
 }
 
-function idsVanType(api: IfcAPI, modelId: number, type: number): number[] {
-  const v = api.GetLineIDsWithType(modelId, type);
+function idsVanType(api: IfcAPI, modelId: number, type: number, metSubtypen = false): number[] {
+  const v = api.GetLineIDsWithType(modelId, type, metSubtypen);
   const uit: number[] = [];
   for (let i = 0; i < v.size(); i++) uit.push(v.get(i));
   return uit;
@@ -638,6 +727,8 @@ export function maakUitsnede(
 
   const elementen: IfcElementInvoer[] = [];
   const expressIds: number[] = [];
+  // Bevindingen van de uitsnede zelf: niets stil overslaan (besluit d).
+  const bevindingen: UitsnedeBevinding[] = [];
   const overgeslagen = new Map<string, number>();
   const kozijnen: { expressId: number; naam: string }[] = [];
   const hostsInKubus: number[] = [];
@@ -647,11 +738,12 @@ export function maakUitsnede(
     const doos = omhullendeMm(m);
     if (!raakt(doos, kubusMin, kubusMax)) continue;
     if (m.type === IFCSPACE) {
+      const uitgesloten = opties.uitgesloten?.has(m.expressId) ?? false;
       // Binnenpunt: midden van de grootste ruimte-overlap met de kubus.
       const lo = doos.min.map((v, i) => Math.max(v, kubusMin[i]!)) as Vec3;
       const hi = doos.max.map((v, i) => Math.min(v, kubusMax[i]!)) as Vec3;
       const vol = (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]);
-      if (!ruimteBeste || vol > ruimteBeste.volume) {
+      if (!uitgesloten && (!ruimteBeste || vol > ruimteBeste.volume)) {
         ruimteBeste = { volume: vol, centrum: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2] };
       }
       elementen.push({
@@ -663,7 +755,7 @@ export function maakUitsnede(
         lagenset: null,
         materiaal: null,
         qto_volume: null,
-        uitgesloten: false,
+        uitgesloten,
       });
       expressIds.push(m.expressId);
       continue;
@@ -731,15 +823,24 @@ export function maakUitsnede(
     for (const op of perHost.get(host) ?? []) {
       const vuller = gevuld.get(op);
       if (vuller === undefined) continue;
-      let mesh: FlatMesh;
+      const kozijnNaam = naamVan(api, modelId, vuller) || `opening ${op}`;
+      if (!kozijnen.some((z) => z.expressId === vuller)) kozijnen.push({ expressId: vuller, naam: kozijnNaam });
+      let gelezen: ReturnType<typeof leesMesh> = null;
       try {
-        mesh = api.GetFlatMesh(modelId, op);
+        gelezen = leesMesh(api, modelId, api.GetFlatMesh(modelId, op));
       } catch {
-        meldingen.push(`Opening ${op} heeft geen leesbare geometrie; het gat blijft open.`);
+        gelezen = null;
+      }
+      if (!gelezen) {
+        bevindingen.push({
+          ernst: "waarschuwing",
+          code: "opening_zonder_mesh",
+          tekst: `De sponning van '${kozijnNaam}' (opening #${op}) heeft geen leesbare geometrie: het gat in de gastwand kan niet adiabatisch worden afgesloten en blijft open als lucht. Controleer de opening in het model.`,
+          expressId: null,
+          naam: kozijnNaam,
+        });
         continue;
       }
-      const gelezen = leesMesh(api, modelId, mesh);
-      if (!gelezen) continue;
       const m: IfcElementMesh = {
         expressId: op,
         type: IFCOPENINGELEMENT,
@@ -761,7 +862,6 @@ export function maakUitsnede(
         uitgesloten: false,
       });
       expressIds.push(op);
-      if (!kozijnen.some((z) => z.expressId === vuller)) kozijnen.push({ expressId: vuller, naam: m.naam });
     }
   }
 
@@ -772,17 +872,21 @@ export function maakUitsnede(
     elementen,
     materialen,
   };
-  // Bevindingen van de uitsnede zelf: niets stil overslaan (besluit d).
-  const bevindingen: UitsnedeBevinding[] = [];
   const weg = opties.uitgesloten ?? new Set<number>();
+  const zonderMeshIds = new Set((opties.zonderMesh ?? []).map((z) => z.expressId));
   for (const z of opties.zonderMesh ?? []) {
-    if (weg.has(z.expressId)) continue;
     const naam = z.naam || `${z.typeNaam} #${z.expressId}`;
+    if (weg.has(z.expressId)) {
+      bevindingen.push({ ernst: "info", code: "element_weggelaten", tekst: `'${naam}' (${z.typeNaam}, zonder mesh) is weggelaten door de gebruiker.`, expressId: z.expressId, naam });
+      continue;
+    }
     if (z.metRepresentation) {
+      const fout = opties.geometrieFouten?.get(z.expressId);
+      const foutTekst = fout && fout.length > 0 ? ` web-ifc meldde: ${[...new Set(fout)].join("; ")}.` : "";
       bevindingen.push({
-        ernst: "blokkerend",
+        ernst: z.bouwkundig ? "blokkerend" : "waarschuwing",
         code: "element_zonder_mesh",
-        tekst: `'${naam}' (${z.typeNaam}) heeft een Representation maar web-ifc gaf geen mesh: het element ontbreekt in beeld en rooster en zijn plaats is niet bekend. Herstel de geometrie in het model, of laat het element weg als het aantoonbaar buiten de kubus ligt.`,
+        tekst: `'${naam}' (${z.typeNaam}) heeft een Representation maar web-ifc gaf geen mesh: het element ontbreekt in beeld en rooster en zijn plaats is niet bekend.${foutTekst} Herstel de geometrie in het model, of laat het element weg als het aantoonbaar buiten de kubus ligt.`,
         expressId: z.expressId,
         naam,
       });
@@ -799,6 +903,16 @@ export function maakUitsnede(
   const inKubus = new Set<number>([...expressIds, ...kozijnen.map((k) => k.expressId)]);
   const buitenKubus: string[] = [];
   for (const [id, regels] of opties.geometrieFouten ?? []) {
+    if (zonderMeshIds.has(id)) continue;
+    if (id === GEOMETRIEFOUT_ONBEKEND) {
+      bevindingen.push({
+        ernst: "waarschuwing",
+        code: "ifc_geometriefout_onbekend",
+        tekst: `web-ifc meldde ${regels.length} geometriefout(en) die aan geen element zijn toe te schrijven (bij het openen of bij een element dat geen mesh opleverde): ${[...new Set(regels)].slice(0, 3).join("; ")}. Mogelijk ontbreekt er geometrie in beeld en rooster.`,
+        expressId: null,
+      });
+      continue;
+    }
     const m = meshes.get(id);
     const naam = m ? m.naam || m.typeNaam : `#${id}`;
     if (inKubus.has(id) && !weg.has(id)) {

@@ -174,6 +174,8 @@ export interface Snede2d {
   cel_lucht: number[];
   /** Randzijden: cel, zijde (0 links, 1 rechts, 2 onder, 3 boven), randklasse. */
   vlakken: { cel: number; zijde: number; rand: number }[];
+  /** Randvlakken loodrecht op de snede-as die in 2D wegvallen (binnen- of buitenlucht boven of onder de plak). */
+  randen_loodrecht: number;
 }
 
 /** Rand per randklasse voor de 2D-snede (`thermal2d_core::RoosterRand`). */

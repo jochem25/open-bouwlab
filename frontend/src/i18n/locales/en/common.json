@@ -1620,7 +1620,8 @@
       "verfijning": "Section refinement",
       "verfijningUitleg": "Each cell of the slab is split into this many parts per direction; 2 gave ψ within 0.5 % of a finely drawn 2D section on the test corner, 1 computes on the 3D grid itself.",
       "randenOntbreken": "This slab has {{binnen}} interior and {{buiten}} exterior boundary faces; without both there is no 2D calculation. Move the section plane so it passes through the room and the outside air.",
-      "naarBinnenpunt": "Section plane through the centre of the room ({{plaats}} mm)"
+      "naarBinnenpunt": "Section plane through the centre of the room ({{plaats}} mm)",
+      "randenLoodrecht": "{{aantal}} boundary faces perpendicular to the section (indoor or outdoor air above or below this slice) drop out in 2D as adiabatic: L2D and fRsi of the section are not representative here; choose a slice without such faces or use the 3D result."
     },
     "weggelatenVerband": "Possibly caused by omitting: {{namen}} (its space has become air); restore it to compare.",
     "voorbehoud": {
@@ -1628,7 +1629,8 @@
       "weggelaten": "elements were omitted ({{namen}}), so the geometry is not the model;",
       "kozijnen": "{{aantal}} window/door frame(s) in the cube are not included (reveal adiabatic, version 1);",
       "snijvlak": "the cut planes are {{afstand}} mm from the point, closer than 1 m;",
-      "waarschuwingen": "{{aantal}} warning(s) remain open in the findings."
+      "waarschuwingen": "{{aantal}} warning(s) remain open in the findings.",
+      "overgeslagen": "{{aantal}} element(s) of non-structural IFC types in the cube are not included ({{typen}});"
     }
   }
 }

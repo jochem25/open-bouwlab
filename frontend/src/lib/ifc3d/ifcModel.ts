@@ -6,7 +6,7 @@
  */
 import { IfcAPI, IFCPROJECT } from "web-ifc";
 
-import { type IfcElementMesh, type ZonderMesh, inventariseerZonderMesh, laadElementMeshes } from "./ifcUitsnede";
+import { type IfcElementMesh, type ZonderMesh, controleerGeometrieFouten, GEOMETRIEFOUT_ONBEKEND, inventariseerZonderMesh, laadElementMeshes } from "./ifcUitsnede";
 
 /** Map met web-ifc.wasm, gevuld door npm postinstall (`public/wasm/`). */
 export const WEB_IFC_WASM_PAD = "/wasm/";
@@ -67,6 +67,14 @@ export async function openIfcModel(bestand: { name: string; arrayBuffer: () => P
   const t0 = performance.now();
   const bytes = new Uint8Array(await bestand.arrayBuffer());
   const vanger = vangWebIfcMeldingen();
+  try {
+    return await openMetVanger(bestand, bytes, opties, vanger, t0);
+  } finally {
+    vanger.herstel();
+  }
+}
+
+async function openMetVanger(bestand: { name: string }, bytes: Uint8Array, opties: OpenOpties, vanger: ReturnType<typeof vangWebIfcMeldingen>, t0: number): Promise<IfcModel> {
   const api = new IfcAPI();
   api.SetWasmPath(opties.wasmPad ?? WEB_IFC_WASM_PAD, true);
   await api.Init();
@@ -74,7 +82,7 @@ export async function openIfcModel(bestand: { name: string; arrayBuffer: () => P
   const modelId = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: opties.coordinateToOrigin ?? false });
   const geometrieFouten = new Map<number, string[]>();
   const bijOpenen = vanger.lees();
-  if (bijOpenen.length > 0) geometrieFouten.set(-1, bijOpenen);
+  if (bijOpenen.length > 0) geometrieFouten.set(GEOMETRIEFOUT_ONBEKEND, bijOpenen);
   let projectNaam = "";
   let schema = "";
   try {
@@ -90,7 +98,7 @@ export async function openIfcModel(bestand: { name: string; arrayBuffer: () => P
   }
   const meshes = laadElementMeshes(api, modelId, vanger.lees, geometrieFouten);
   const zonderMesh = inventariseerZonderMesh(api, modelId, meshes);
-  vanger.herstel();
+  controleerGeometrieFouten(api, modelId, zonderMesh, geometrieFouten, vanger.lees);
   return {
     api,
     modelId,

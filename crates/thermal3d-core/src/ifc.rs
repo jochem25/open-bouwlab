@@ -520,8 +520,9 @@ impl Mesh<'_> {
     /// Vlakken van de mesh die loodrecht op een as staan en in de kubus liggen:
     /// per as de coordinaten (op 0,5 mm samengevoegd). Geeft `None` voor een as
     /// met meer dan `MAX_VLAKGRENZEN` vlakken (gebogen of fijn gefacetteerde
-    /// mesh): daar tellen alleen de omhullende en de laaggrenzen als roosterlijn.
-    fn vlakgrenzen(&self, kubus: &Doos) -> [Option<Vec<f64>>; 3] {
+    /// mesh): daar tellen alleen de omhullende en de laaggrenzen als roosterlijn,
+    /// en `Err` draagt het aantal vlakken zodat de aanroeper dat kan melden.
+    fn vlakgrenzen(&self, kubus: &Doos) -> [Result<Vec<f64>, usize>; 3] {
         let mut per_as: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
         for t in 0..self.driehoeken() {
             let [a, b, c] = self.driehoek(t);
@@ -556,7 +557,11 @@ impl Mesh<'_> {
                 }
                 uit.push(c);
             }
-            (uit.len() <= MAX_VLAKGRENZEN).then_some(uit)
+            if uit.len() <= MAX_VLAKGRENZEN {
+                Ok(uit)
+            } else {
+                Err(uit.len())
+            }
         })
     }
     /// Volume via de divergentiestelling [mm3], absoluut.
@@ -1050,13 +1055,31 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                 as_ = Some(a as u8);
             }
         }
+        let vlakgrenzen = mesh.vlakgrenzen(&kubus);
+        for (as_i, r) in vlakgrenzen.iter().enumerate() {
+            if let Err(n) = r {
+                bevindingen.push(Bevinding {
+                    ernst: Ernst::Waarschuwing,
+                    code: "vlakgrenzen_begrensd".into(),
+                    tekst: format!(
+                        "Element '{}' heeft {n} haakse vlakken loodrecht op {} in de kubus, meer dan {MAX_VLAKGRENZEN}: die binnengrenzen krijgen geen roosterlijn (alleen omhullende en laaggrenzen) en kunnen midden in een cel vallen. Verfijn het raster of vereenvoudig het element.",
+                        e.naam,
+                        ["x", "y", "z"][as_i]
+                    ),
+                    plaats: Some(midden_doos(&doos)),
+                    element: Some(ei),
+                    materiaal: None,
+                    waarde: Some(*n as f64),
+                });
+            }
+        }
         actief.push(Actief {
             index: ei,
             doos,
             volume: verslag.mesh_volume,
             as_,
             laaggrenzen,
-            vlakgrenzen: mesh.vlakgrenzen(&kubus),
+            vlakgrenzen: vlakgrenzen.map(Result::ok),
         });
         verslagen.push(verslag);
     }
@@ -1723,7 +1746,7 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                         code: "holte_lambda_eq".into(),
                         tekst: format!(
                             "Ingesloten holte van {:.0} x {:.0} x {:.0} mm ({n} cellen): lambda_eq {leq:.3} W/(m.K) uit NTA 8800:2025+C1:2026 bijlage F tabel F.1 (d = {:.0} mm, d/b = {:.2} met b de kleinste maat haaks op de warmtestroom; aannamen: horizontale warmtestroom, U < 1,0 W/(m2.K), niet geventileerd).",
-                            maten[0], maten[1], maten[2], m[0], m[0] / m[2]
+                            maten[0], maten[1], maten[2], m[0], m[0] / m[1]
                         ),
                         plaats: Some(centrum),
                         element: None,
@@ -2056,6 +2079,11 @@ pub struct Snede2d {
     pub cel_lucht: Vec<u8>,
     /// Randzijden: cel, zijde (0 = links/h laag, 1 = rechts, 2 = onder/v laag, 3 = boven), randklasse.
     pub vlakken: Vec<Randvlak>,
+    /// Randvlakken van de plak loodrecht op de snede-as (boven of onder de plak
+    /// ligt binnen- of buitenlucht): die vallen in 2D weg als adiabatisch, en
+    /// dan is L2D niet representatief voor die plek.
+    #[serde(default)]
+    pub randen_loodrecht: u32,
 }
 
 impl IfcRooster {
@@ -2114,6 +2142,7 @@ impl IfcRooster {
             }
         };
         let mut vlakken = Vec::new();
+        let mut randen_loodrecht = 0u32;
         for f in &self.vlakken {
             let c = f.cel as usize;
             let i = c % nx;
@@ -2123,7 +2152,10 @@ impl IfcRooster {
             if ijk[a] != idx {
                 continue;
             }
-            let Some(z2) = zijde2d(f.zijde) else { continue };
+            let Some(z2) = zijde2d(f.zijde) else {
+                randen_loodrecht += 1;
+                continue;
+            };
             vlakken.push(Randvlak {
                 cel: (ijk[v_as] * nh + ijk[h_as]) as u32,
                 zijde: z2,
@@ -2142,6 +2174,7 @@ impl IfcRooster {
             cel_element,
             cel_lucht,
             vlakken,
+            randen_loodrecht,
         })
     }
 }

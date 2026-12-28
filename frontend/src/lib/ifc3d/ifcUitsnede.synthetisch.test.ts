@@ -4,9 +4,9 @@
  * zonder mesh (besluit d: niets stil overslaan).
  */
 import { IfcAPI } from "web-ifc";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { inventariseerZonderMesh, laadElementMeshes, maakUitsnede, omhullendeMm } from "./ifcUitsnede";
+import { GEOMETRIEFOUT_ONBEKEND, controleerGeometrieFouten, inventariseerZonderMesh, laadElementMeshes, maakUitsnede, omhullendeMm } from "./ifcUitsnede";
 
 /**
  * Minimaal IFC4-model in mm:
@@ -19,6 +19,8 @@ import { inventariseerZonderMesh, laadElementMeshes, maakUitsnede, omhullendeMm 
  * - #300 proxy met een Representation die alleen een kromme is: geen mesh.
  * - #400 proxy zonder Representation en zonder onderdelen.
  * - #500 dak zonder Representation met onderdeel #510 (vloerplaat met geometrie).
+ * - #603 trap (IfcStairFlight) en #700 ruimte met een extrusie waarvan het
+ *   profiel een punt is: web-ifc meldt een fout en geeft geen mesh.
  */
 const IFC = `ISO-10303-21;
 HEADER;
@@ -87,6 +89,11 @@ DATA;
 #515=IFCPRODUCTDEFINITIONSHAPE($,$,(#514));
 #516=IFCSLAB('0000000000000000000516',$,'dakplaat',$,$,#512,#515,$,.ROOF.);
 #517=IFCRELAGGREGATES('0000000000000000000517',$,$,$,#500,(#516));
+#600=IFCEXTRUDEDAREASOLID(#1,#2,#20,100.);
+#601=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#600));
+#602=IFCPRODUCTDEFINITIONSHAPE($,$,(#601));
+#603=IFCSTAIRFLIGHT('0000000000000000000603',$,'trap-slecht',$,$,#11,#602,$,$,$,$,$,.STRAIGHT.);
+#700=IFCSPACE('0000000000000000000700',$,'ruimte-slecht',$,$,#11,#602,$,.ELEMENT.,.INTERNAL.,$);
 ENDSEC;
 END-ISO-10303-21;
 `;
@@ -94,10 +101,27 @@ END-ISO-10303-21;
 describe("ifcUitsnede op een zelfgemaakt IFC", () => {
   let api: IfcAPI;
   let modelId: number;
+  // web-ifc bindt de console bij Init: de wikkel moet er daarvoor staan (zoals in openIfcModel).
+  const buffer: string[] = [];
+  const oud = { log: console.log, warn: console.warn, error: console.error };
+  const lees = () => buffer.splice(0);
   beforeAll(async () => {
+    for (const k of ["log", "warn", "error"] as const) {
+      console[k] = (...args: unknown[]) => {
+        const tekst = args.map(String).join(" ");
+        if (tekst.includes("[WEB-IFC]")) buffer.push(tekst);
+        else oud[k](...args);
+      };
+    }
     api = new IfcAPI();
     await api.Init();
     modelId = api.OpenModel(new TextEncoder().encode(IFC));
+    buffer.length = 0;
+  });
+  afterAll(() => {
+    console.log = oud.log;
+    console.warn = oud.warn;
+    console.error = oud.error;
   });
 
   it("laagrichting volgt de ObjectPlacement, niet de gekantelde extrusie", () => {
@@ -123,19 +147,54 @@ describe("ifcUitsnede op een zelfgemaakt IFC", () => {
     const meshes = laadElementMeshes(api, modelId);
     expect(meshes.has(305)).toBe(false);
     expect(meshes.has(516)).toBe(true);
+    expect(meshes.has(603)).toBe(false);
+    expect(meshes.has(700)).toBe(false);
     const zonder = inventariseerZonderMesh(api, modelId, meshes);
-    expect(zonder.map((z) => [z.expressId, z.metRepresentation])).toEqual([
-      [305, true],
-      [400, false],
-    ]);
+    const perId = new Map(zonder.map((z) => [z.expressId, z]));
+    expect([...perId.keys()].sort()).toEqual([305, 400, 603, 700]);
+    expect(perId.get(305)).toMatchObject({ metRepresentation: true, bouwkundig: true, typeNaam: "IfcBuildingElementProxy" });
+    expect(perId.get(400)).toMatchObject({ metRepresentation: false, bouwkundig: true });
+    expect(perId.get(603)).toMatchObject({ metRepresentation: true, bouwkundig: true, naam: "trap-slecht" });
+    expect(perId.get(700)).toMatchObject({ metRepresentation: true, bouwkundig: true, naam: "ruimte-slecht" });
     const u = maakUitsnede(api, modelId, meshes, [-500, -600, -300], [500, 400, 700], { lambdaVoor: () => 1, zonderMesh: zonder });
-    expect(u.bevindingen.map((b) => [b.code, b.ernst, b.expressId])).toEqual([
-      ["element_zonder_mesh", "blokkerend", 305],
-      ["element_zonder_representation", "waarschuwing", 400],
-    ]);
-    // Weggelaten: dan geen bevinding meer.
-    const u2 = maakUitsnede(api, modelId, meshes, [-500, -600, -300], [500, 400, 700], { lambdaVoor: () => 1, zonderMesh: zonder, uitgesloten: new Set([305, 400]) });
-    expect(u2.bevindingen).toEqual([]);
+    const codes = new Map(u.bevindingen.map((b) => [b.expressId, [b.code, b.ernst]]));
+    expect(codes.get(305)).toEqual(["element_zonder_mesh", "blokkerend"]);
+    expect(codes.get(400)).toEqual(["element_zonder_representation", "waarschuwing"]);
+    expect(codes.get(603)).toEqual(["element_zonder_mesh", "blokkerend"]);
+    expect(codes.get(700)).toEqual(["element_zonder_mesh", "blokkerend"]);
+    // Weggelaten: dan een info-regel met Terugnemen in plaats van de blokkade.
+    const u2 = maakUitsnede(api, modelId, meshes, [-500, -600, -300], [500, 400, 700], { lambdaVoor: () => 1, zonderMesh: zonder, uitgesloten: new Set([305, 400, 603, 700]) });
+    expect(u2.bevindingen.map((b) => b.code)).toEqual(["element_weggelaten", "element_weggelaten", "element_weggelaten", "element_weggelaten"]);
+    expect(u2.bevindingen.every((b) => b.ernst === "info" && b.expressId !== null)).toBe(true);
+  });
+
+  it("geometriefouten van web-ifc komen bij het element dat ze veroorzaakt, niet bij het volgende", () => {
+    buffer.length = 0;
+    const fouten = new Map<number, string[]>();
+    const meshes = laadElementMeshes(api, modelId, lees, fouten);
+    // Tijdens de stroom belandt de fout van de trap bij een volgend element of in de rest.
+    const zonder = inventariseerZonderMesh(api, modelId, meshes);
+    controleerGeometrieFouten(api, modelId, zonder, fouten, lees);
+    expect([...fouten.keys()].sort()).toEqual([603, 700]);
+    expect(fouten.get(603)!.join(" ")).toMatch(/profile|Profile/);
+    expect(fouten.has(GEOMETRIEFOUT_ONBEKEND)).toBe(false);
+    // In de uitsnede: de melding staat in de blokkade van het element zelf, niet als losse fout.
+    const u = maakUitsnede(api, modelId, meshes, [-500, -600, -300], [500, 400, 700], { lambdaVoor: () => 1, zonderMesh: zonder, geometrieFouten: fouten });
+    const trap = u.bevindingen.find((b) => b.expressId === 603);
+    expect(trap?.tekst).toContain("web-ifc meldde");
+    expect(u.bevindingen.some((b) => b.code === "ifc_geometriefout" || b.code === "ifc_geometriefout_buiten")).toBe(false);
+    // Een melding die nergens bij hoort, wordt een waarschuwing op modelniveau.
+    const los = new Map<number, string[]>([[GEOMETRIEFOUT_ONBEKEND, ["[WEB-IFC] fout bij openen"]]]);
+    const u2 = maakUitsnede(api, modelId, meshes, [-500, -600, -300], [500, 400, 700], { lambdaVoor: () => 1, geometrieFouten: los });
+    expect(u2.bevindingen.map((b) => [b.code, b.ernst, b.expressId])).toEqual([["ifc_geometriefout_onbekend", "waarschuwing", null]]);
+  });
+
+  it("een weggelaten ruimte telt niet mee als binnenpunt en staat als uitgesloten in de invoer", () => {
+    const meshes = laadElementMeshes(api, modelId);
+    const u = maakUitsnede(api, modelId, meshes, [-500, -600, -300], [500, 400, 700], { lambdaVoor: () => 1, uitgesloten: new Set([209]) });
+    const ruimte = u.invoer.elementen.find((e) => e.id === "209");
+    expect(ruimte?.uitgesloten).toBe(true);
+    expect(u.invoer.binnenpunt).toBeNull();
   });
 
   it("geometriefouten van web-ifc: in de kubus blokkerend, erbuiten een info-regel", () => {

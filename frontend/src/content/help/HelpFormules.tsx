@@ -308,19 +308,24 @@ export function HelpFormules() {
             plak van een cel dik gaat met dezelfde materialen, randklassen en Rs naar de 2D-kern (ψ = L2D − Σ U·l met de
             opgegeven 1D-delen; zonder delen alleen L2D). De zijden loodrecht op de snede zijn adiabatisch. De verfijning
             (standaard 2) splitst elke cel van de plak; dat is precies de verdubbelingscontrole van het 2D-detail en kost
-            weinig. Rood is binnenrand, blauw buitenrand; het snijvlak staat als blauw vlak in het 3D-beeld.
+            weinig. Rood is binnenrand, blauw buitenrand; het snijvlak staat als blauw vlak in het 3D-beeld. Randvlakken
+            loodrecht op de snede (binnen- of buitenlucht boven of onder de plak) vallen in 2D weg als adiabatisch; de
+            snede telt ze en waarschuwt, want L2D is daar dan niet representatief.
           </li>
           <li>
             Niets wordt stil overgeslagen: een bouwdeel met een Representation waarvoor web-ifc geen mesh geeft, en een
             element in de kubus waarbij web-ifc een geometriefout meldt (bijvoorbeeld een mislukte opening), blokkeren met
             naam totdat u het herstelt of weglaat; een element zonder Representation en zonder onderdelen is een
             waarschuwing; een samenstelling (dak, vliesgevel) zonder eigen geometrie telt via haar onderdelen. Geometriefouten
-            buiten de kubus staan als info. Een weggelaten element staat bij de luchtmeldingen die het kan veroorzaken en in
-            het rapport.
+            buiten de kubus staan als info; een melding die web-ifc aan geen element koppelt (bij het openen, of bij een
+            element dat geen mesh opleverde) is een waarschuwing op modelniveau. Een weggelaten element staat bij de
+            luchtmeldingen die het kan veroorzaken en in het rapport. Een element met meer dan zestien haakse vlakken per
+            as in de kubus krijgt daarvoor geen extra roosterlijnen en meldt dat als waarschuwing.
           </li>
           <li>
             Geen Bbl-oordeel bij voorbehoud: zodra een element is weggelaten, een kozijn in de kubus niet meerekent, een
-            snijvlak binnen 1 m van het punt ligt of een waarschuwing openstaat, toont het scherm fRsi met de eis en de
+            niet-bouwkundig IFC-type in de kubus wordt overgeslagen, een snijvlak binnen 1 m van het punt ligt of een
+            waarschuwing openstaat, toont het scherm fRsi met de eis en de
             redenen, maar geen "voldoet" of "voldoet niet"; het rapport doet hetzelfde. De kleurenkaart toont vlakmiddens;
             het koudste punt is een hoekpunt van een vlak en ligt lager. De schaal "binnenoppervlak" begint daarom bij het
             koudste punt, zodat legenda en koudste punt dezelfde ondergrens hebben.

@@ -1620,7 +1620,8 @@
       "verfijning": "Verfijning van de snede",
       "verfijningUitleg": "Elke cel van de plak wordt in dit aantal delen per richting gesplitst; 2 geeft op de proefhoek ψ binnen 0,5 % van een fijn getekende 2D-snede, 1 rekent op het 3D-rooster zelf.",
       "randenOntbreken": "In deze plak liggen {{binnen}} binnenranden en {{buiten}} buitenranden; zonder beide is er geen 2D-berekening. Verschuif het snijvlak zodat het door de ruimte en de buitenlucht gaat.",
-      "naarBinnenpunt": "Snijvlak door het midden van de ruimte ({{plaats}} mm)"
+      "naarBinnenpunt": "Snijvlak door het midden van de ruimte ({{plaats}} mm)",
+      "randenLoodrecht": "{{aantal}} randvlakken loodrecht op de snede (binnen- of buitenlucht boven of onder deze plak) vallen in 2D weg als adiabatisch: L2D en fRsi van de snede zijn hier niet representatief; kies een plak zonder zulke randen of gebruik het 3D-resultaat."
     },
     "weggelatenVerband": "Mogelijk een gevolg van het weglaten van: {{namen}} (de ruimte ervan is lucht geworden); zet terug om te vergelijken.",
     "voorbehoud": {
@@ -1628,7 +1629,8 @@
       "weggelaten": "er elementen zijn weggelaten ({{namen}}), zodat de geometrie niet het model is;",
       "kozijnen": "{{aantal}} kozijn(en) in de kubus niet meerekenen (sponning adiabatisch, versie 1);",
       "snijvlak": "de snijvlakken {{afstand}} mm van het punt liggen, dichter dan 1 m;",
-      "waarschuwingen": "er {{aantal}} waarschuwing(en) openstaan in de bevindingen."
+      "waarschuwingen": "er {{aantal}} waarschuwing(en) openstaan in de bevindingen.",
+      "overgeslagen": "{{aantal}} element(en) van niet-bouwkundige IFC-typen in de kubus niet meerekenen ({{typen}});"
     }
   }
 }

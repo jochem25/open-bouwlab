@@ -1379,3 +1379,54 @@ fn spouw_die_de_kubusrand_raakt_waarschuwt() {
     assert!(buiten.iter().all(|b| b.ernst == Ernst::Waarschuwing));
     assert!(buiten.iter().any(|b| b.tekst.contains("spouw")));
 }
+
+/// Meer dan zestien haakse vlakken per as in de kubus: de extra roosterlijnen
+/// vervallen, maar niet stil. Een vloer met twintig ribbels binnen de kubus
+/// krijgt de waarschuwing `vlakgrenzen_begrensd` voor de x-as; de L-vorm
+/// hierboven (twee vlakken) niet.
+#[test]
+fn meer_dan_zestien_vlakken_per_as_waarschuwt() {
+    let (mut p, mut i) = doos([0.0, 0.0, 0.0], [1500.0, 1000.0, 200.0]);
+    for k in 0..20 {
+        let (p3, i3) = doos(
+            [k as f64 * 70.0, 1000.0, 0.0],
+            [k as f64 * 70.0 + 35.0, 1200.0, 200.0],
+        );
+        let n = (p.len() / 3) as u32;
+        p.extend(p3);
+        i.extend(i3.iter().map(|m| m + n));
+    }
+    let vloer = IfcElement {
+        id: "rib".into(),
+        naam: "ribbelvloer".into(),
+        soort: IfcSoort::Vloer,
+        posities: p,
+        indices: i,
+        lagenset: None,
+        materiaal: Some(0),
+        qto_volume: None,
+        uitgesloten: false,
+    };
+    let inv = invoer(
+        [-300.0, -300.0, -300.0],
+        [1500.0, 1500.0, 700.0],
+        vec![
+            vloer,
+            ruimte("r", [0.0, 0.0, 200.0], [1500.0, 1500.0, 700.0]),
+        ],
+    );
+    let r = rooster_uit_ifc(&inv).unwrap();
+    let w: Vec<_> = r
+        .bevindingen
+        .iter()
+        .filter(|b| b.code == "vlakgrenzen_begrensd")
+        .collect();
+    assert_eq!(w.len(), 1, "{:?}", codes(&inv));
+    assert_eq!(w[0].ernst, Ernst::Waarschuwing);
+    assert_eq!(w[0].element, Some(0));
+    assert!(w[0].tekst.contains("loodrecht op x"), "{}", w[0].tekst);
+    assert!(w[0].waarde.unwrap() > 16.0);
+    // De ribbelgrenzen (x = 35, 70, ...) zijn geen roosterlijn; de omhullende wel.
+    assert!(!r.rooster.x.iter().any(|v| (v - 35.0).abs() < 1e-9));
+    assert!(r.rooster.x.iter().any(|v| (v - 1500.0).abs() < 1e-9));
+}

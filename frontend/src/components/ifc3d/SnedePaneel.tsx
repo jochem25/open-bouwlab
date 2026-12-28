@@ -152,6 +152,11 @@ export function SnedePaneel({ stand, wijzig, voorbeeld, resultaat, verouderd, be
             )}
           </div>
         )}
+        {snede && snede.randen_loodrecht > 0 && (
+          <p className="rounded-md border border-amber-400 px-3 py-2 text-xs text-amber-800" data-testid="snede-randen-loodrecht">
+            {t("detail3dIfc.snede.randenLoodrecht", { aantal: snede.randen_loodrecht })}
+          </p>
+        )}
         <Button onClick={onBereken} disabled={!voorbeeld || blokkerend || bezig || plaats === null || randenOntbreken} data-testid="snede-bereken">
           {bezig ? t("detail3d.bezig") : t("detail3dIfc.snede.bereken")}
         </Button>

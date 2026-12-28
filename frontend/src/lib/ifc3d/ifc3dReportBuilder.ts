@@ -22,7 +22,9 @@ export interface Ifc3dReportInput {
   verslag: IfcVerslag;
   uitvoer: T3dUitvoer;
   /** Alle bevindingen (kern en IFC-lezen) als regels: ernst, code, element, tekst. */
-  bevindingen: { ernst: string; code: string; element: string; tekst: string; plaats: string }[];
+  bevindingen: { ernst: string; code: string; element: string; tekst: string; plaats: string; gezien: string }[];
+  /** Aantal waarschuwingen dat de gebruiker als gezien heeft gemarkeerd (telt niet in het voorbehoud). */
+  erkendAantal: number;
   /** Materiaal met de gebruikte λ en herkomst. */
   materialen: (MateriaalVerslag & { herkomst: string })[];
   /** Laagvolgorde buiten → binnen per element met lagen. */
@@ -34,7 +36,7 @@ export interface Ifc3dReportInput {
   beeld?: BeeldVoorRapport | null;
   gebruiksfunctieLabel: string;
   /** 2D-snede uit hetzelfde rooster, als die berekend is. */
-  snede?: { as: string; plaats: number; hAs: string; vAs: string; uitvoer: T2dUitvoer; delen: SnedeDeel[] } | null;
+  snede?: { as: string; plaats: number; hAs: string; vAs: string; uitvoer: T2dUitvoer; delen: SnedeDeel[]; verfijning: number; randenLoodrecht: number } | null;
 }
 
 /** Vaste aannames van het IFC-pad; het rapport noemt ze altijd. */
@@ -141,7 +143,8 @@ function buildInvoer(arg: Ifc3dReportInput): Record<string, unknown> {
 function buildBevindingen(arg: Ifc3dReportInput): Record<string, unknown> {
   const content: Record<string, unknown>[] = [];
   if (arg.bevindingen.length === 0) content.push({ type: "paragraph", text: "Geen bevindingen." });
-  else content.push({ type: "table", title: "Alle meldingen van de uitsnede en de rekenkern", headers: ["Ernst", "Code", "Element", "Melding", "Plaats (mm)"], rows: arg.bevindingen.map((b) => [b.ernst, b.code, b.element, b.tekst, b.plaats]) });
+  else content.push({ type: "table", title: "Alle meldingen van de uitsnede en de rekenkern", headers: ["Ernst", "Code", "Element", "Melding", "Plaats (mm)", "Gezien"], rows: arg.bevindingen.map((b) => [b.ernst, b.code, b.element, b.tekst, b.plaats, b.gezien]) });
+  if (arg.erkendAantal > 0) content.push({ type: "paragraph", text: `${arg.erkendAantal} waarschuwing(en) zijn door de gebruiker als gezien gemarkeerd; die tellen niet mee in het voorbehoud bij het Bbl-oordeel.` });
   return { title: "Bevindingen", level: 1, content };
 }
 
@@ -162,7 +165,7 @@ function buildResultaat(arg: Ifc3dReportInput): Record<string, unknown> {
     frows.push(["Gebruiksfunctie", arg.gebruiksfunctieLabel]);
     if (eis === null) frows.push(["Eis Bbl art. 4.119 / tabel 4.117", "geen eis"]);
     else if (arg.voorbehoud.length > 0) frows.push(["Eis Bbl art. 4.119 / tabel 4.117", `fRsi ≥ ${vast(eis, 2)}: geen oordeel. ${arg.voorbehoud.join(" ")}`]);
-    else frows.push(["Eis Bbl art. 4.119 / tabel 4.117", `fRsi ≥ ${vast(eis, 2)}: ${uitvoer.f_rsi >= eis ? "voldoet" : "voldoet niet"}`]);
+    else frows.push(["Eis Bbl art. 4.119 / tabel 4.117", `fRsi ≥ ${vast(eis, 2)}: ${uitvoer.f_rsi >= eis ? "voldoet" : "voldoet niet"}${arg.erkendAantal > 0 ? ` (${arg.erkendAantal} waarschuwing(en) als gezien gemarkeerd)` : ""}`]);
     if (arg.weggelaten.length > 0) frows.push(["Weggelaten elementen", arg.weggelaten.join(", ")]);
     content.push({ type: "spacer", height_mm: 3 }, { type: "table", title: "Binnenoppervlaktetemperatuurfactor", headers: ["Grootheid", "Waarde"], rows: frows });
     content.push({ type: "paragraph", text: "Bbl tabel 4.117 eist bepaling volgens NEN 2778; die bepalingsmethode is hier niet getoetst. Voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit." });
@@ -193,6 +196,8 @@ function buildSnede(sn: NonNullable<Ifc3dReportInput["snede"]>, stand: Ifc3dStan
   const u = sn.uitvoer;
   const rows: string[][] = [
     ["Snijvlak", `loodrecht op ${sn.as}, door ${sn.as} = ${Math.round(sn.plaats)} mm (assen van de snede: ${sn.hAs} horizontaal, ${sn.vAs} verticaal)`],
+    ["Verfijning", `${sn.verfijning} deel/delen per cel per richting`],
+    ["Randvlakken loodrecht op de snede", sn.randenLoodrecht > 0 ? `${sn.randenLoodrecht} vlakken met binnen- of buitenlucht boven of onder de plak vallen in 2D weg (adiabatisch): L2D is hier niet representatief` : "geen"],
     ["L2D", `${vast(u.l2d, 4)} W/(m·K)`],
     ["Warmtestroom van binnen naar buiten", `${vast(u.warmtestroom, 3)} W/m`],
   ];
