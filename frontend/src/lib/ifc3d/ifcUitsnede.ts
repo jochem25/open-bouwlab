@@ -10,7 +10,10 @@
  */
 import {
   IFCBEAM,
+  IFCBEAMSTANDARDCASE,
+  IFCBUILDINGELEMENTPART,
   IFCBUILDINGELEMENTPROXY,
+  IFCCOLUMNSTANDARDCASE,
   IFCCOLUMN,
   IFCCOVERING,
   IFCCURTAINWALL,
@@ -25,8 +28,10 @@ import {
   IFCMATERIALPROFILESET,
   IFCMATERIALPROFILESETUSAGE,
   IFCMEMBER,
+  IFCMEMBERSTANDARDCASE,
   IFCOPENINGELEMENT,
   IFCPLATE,
+  IFCPLATESTANDARDCASE,
   IFCQUANTITYVOLUME,
   IFCRELASSOCIATESMATERIAL,
   IFCRELDEFINESBYPROPERTIES,
@@ -36,9 +41,12 @@ import {
   IFCROOF,
   IFCSIUNIT,
   IFCSLAB,
+  IFCSLABELEMENTEDCASE,
+  IFCSLABSTANDARDCASE,
   IFCUNITASSIGNMENT,
   IFCSPACE,
   IFCWALL,
+  IFCWALLELEMENTEDCASE,
   IFCWALLSTANDARDCASE,
   IFCWINDOW,
   type FlatMesh,
@@ -55,8 +63,8 @@ export interface IfcElementMesh {
   type: number;
   typeNaam: string;
   naam: string;
-  /** xyz-tripels in wereldcoordinaten van web-ifc (m, Y omhoog). */
-  posities: Float32Array;
+  /** xyz-tripels in wereldcoordinaten van web-ifc (m, Y omhoog). Float64: een model op RD-coordinaten (x 155 km) verliest in float32 tot 16 mm. */
+  posities: Float64Array;
   indices: Uint32Array;
   /** Plaatsingsmatrix (kolom-major 4x4) van het eerste geometriedeel; voor de laagrichting. */
   matrix: number[];
@@ -92,12 +100,20 @@ const FLOATS_PER_VERTEX = 6; // x y z nx ny nz
 const SOORT_VAN_TYPE: ReadonlyMap<number, IfcSoort> = new Map<number, IfcSoort>([
   [IFCWALL, "wand"],
   [IFCWALLSTANDARDCASE, "wand"],
+  [IFCWALLELEMENTEDCASE, "wand"],
   [IFCSLAB, "vloer"],
+  [IFCSLABSTANDARDCASE, "vloer"],
+  [IFCSLABELEMENTEDCASE, "vloer"],
   [IFCROOF, "dak"],
   [IFCCOLUMN, "kolom"],
+  [IFCCOLUMNSTANDARDCASE, "kolom"],
   [IFCBEAM, "balk"],
+  [IFCBEAMSTANDARDCASE, "balk"],
   [IFCPLATE, "overig"],
+  [IFCPLATESTANDARDCASE, "overig"],
   [IFCMEMBER, "overig"],
+  [IFCMEMBERSTANDARDCASE, "overig"],
+  [IFCBUILDINGELEMENTPART, "overig"],
   [IFCCOVERING, "overig"],
   [IFCFOOTING, "overig"],
   [IFCBUILDINGELEMENTPROXY, "overig"],
@@ -164,7 +180,7 @@ function leesMesh(api: IfcAPI, modelId: number, mesh: FlatMesh): Omit<IfcElement
   let beste = { n: -1, kleur: "#999999", doorzicht: 1 };
   for (const e of perKleur.values()) if (e.n > beste.n) beste = e;
   return {
-    posities: Float32Array.from(pos),
+    posities: Float64Array.from(pos),
     indices: Uint32Array.from(idx),
     matrix,
     kleur: beste.kleur,
@@ -477,15 +493,38 @@ function openingenPerHost(api: IfcAPI, modelId: number): Map<number, number[]> {
 }
 
 /** Dikte-as en richting in het IFC-stelsel uit de lokale as van de plaatsing. */
-function laagrichting(matrix: number[], as: 0 | 1 | 2, positief: boolean): { as_index: number; lage_kant_eerst: boolean } | null {
-  const kolom: Vec3 = [matrix[4 * as]!, matrix[4 * as + 1]!, matrix[4 * as + 2]!];
-  const d = richtingNaarIfc(kolom);
+/**
+ * Laagrichting uit LayerSetDirection + DirectionSense. De richting geldt in het
+ * stelsel van de ObjectPlacement; de plaatsingsmatrix van de geometrie
+ * (flatTransformation) bevat ook de Position van het extrusielichaam en kan
+ * gekanteld of gespiegeld zijn. Daarom eerst `GetWorldTransformMatrix` van de
+ * ObjectPlacement (IFC-stelsel, z omhoog); lukt dat niet, dan de geometriematrix
+ * (web-ifc-stelsel, y omhoog) als terugval.
+ */
+function laagrichting(api: IfcAPI, modelId: number, m: IfcElementMesh, as: 0 | 1 | 2, positief: boolean): { as_index: number; lage_kant_eerst: boolean } | null {
+  const plaatsing = plaatsingsMatrix(api, modelId, m.expressId);
+  const d: Vec3 = plaatsing
+    ? [plaatsing[4 * as]!, plaatsing[4 * as + 1]!, plaatsing[4 * as + 2]!]
+    : richtingNaarIfc([m.matrix[4 * as]!, m.matrix[4 * as + 1]!, m.matrix[4 * as + 2]!]);
   let beste = 0;
   for (let a = 1; a < 3; a++) if (Math.abs(d[a]!) > Math.abs(d[beste]!)) beste = a;
   const l = Math.hypot(d[0]!, d[1]!, d[2]!);
   if (l < 1e-9 || Math.abs(d[beste]!) / l < 0.99) return null; // schuin: laat de kern het melden
   const richting = d[beste]! > 0 ? 1 : -1;
   return { as_index: beste, lage_kant_eerst: richting * (positief ? 1 : -1) > 0 };
+}
+
+/** Wereldmatrix (kolom-major 4x4, IFC-stelsel) van de ObjectPlacement van een element; null als die er niet is. */
+function plaatsingsMatrix(api: IfcAPI, modelId: number, expressId: number): number[] | null {
+  const r = regel(api, modelId, expressId);
+  const pid = (r?.ObjectPlacement as Handle | undefined)?.value;
+  if (typeof pid !== "number") return null;
+  try {
+    const m = api.GetWorldTransformMatrix(modelId, pid);
+    return m && m.length === 16 && m.every((v) => Number.isFinite(v)) ? Array.from(m) : null;
+  } catch {
+    return null;
+  }
 }
 
 function posInMm(m: IfcElementMesh): number[] {
@@ -591,22 +630,24 @@ export function maakUitsnede(
         dikte: l.dikte,
         materiaal: materiaalIdx(l.materiaal),
       }));
-      let richting = k.usage ? laagrichting(m.matrix, k.usage.as, k.usage.positief) : null;
-      if (richting && opties.omgedraaid?.has(m.expressId)) {
-        richting = { ...richting, lage_kant_eerst: !richting.lage_kant_eerst };
-      }
+      const richting = k.usage ? laagrichting(api, modelId, m, k.usage.as, k.usage.positief) : null;
       lagenset = {
         as_index: richting?.as_index ?? null,
         lage_kant_eerst: richting?.lage_kant_eerst ?? null,
+        // De kern keert om, ook een afgeleide richting.
+        omgedraaid: opties.omgedraaid?.has(m.expressId) ?? false,
         lagen,
       };
       if (!k.usage) meldingen.push(`'${m.naam}': lagenset zonder IfcMaterialLayerSetUsage; de kern leidt de richting af.`);
     } else if (k?.naam) {
       materiaal = materiaalIdx(k.naam);
     } else if (k?.onbekend) {
-      meldingen.push(`'${m.naam}': materiaalkoppeling niet bruikbaar (${k.onbekend}).`);
+      // Niet-bruikbare koppeling (IfcMaterialList, ConstituentSet met meer materialen): kies via de materialentabel.
+      materiaal = materiaalIdx(`(geen materiaal) ${m.naam || m.typeNaam}`);
+      meldingen.push(`'${m.naam}': materiaalkoppeling niet bruikbaar (${k.onbekend}); kies een materiaal in de tabel.`);
     } else {
-      meldingen.push(`'${m.naam}': geen materiaal gekoppeld in het IFC.`);
+      materiaal = materiaalIdx(`(geen materiaal) ${m.naam || m.typeNaam}`);
+      meldingen.push(`'${m.naam}': geen materiaal gekoppeld in het IFC; kies een materiaal in de tabel.`);
     }
     elementen.push({
       id: String(m.expressId),

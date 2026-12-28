@@ -42,7 +42,7 @@ export function aannamesIfc3d(stand: Ifc3dStand): string[] {
     "Bij overlap van twee elementen wint het kleinste element (het element met het kleinste meshvolume); overlap boven 1 % van een element staat als waarschuwing in de bevindingen (planneraanname f).",
     "Ingesloten luchtholten krijgen een equivalente λ uit NTA 8800:2025+C1:2026 bijlage F tabel F.1 (dikte en breedte van de holte); holten groter dan 500 mm blokkeren (planneraanname g).",
     "Ramen en deuren (IfcWindow, IfcDoor) rekenen niet mee: een sponning met raam of deur wordt aan de dagkant adiabatisch afgesloten (versie 1, besluit c). Het resultaat is daarom geen ψ of χ van de kozijnaansluiting.",
-    "De zes snijvlakken van de kubus zijn adiabatisch (NTA 8800:2025+C1:2026 par. 8.6.2.2.2: snijvlak minstens 1 m van het detail).",
+    `De zes snijvlakken van de kubus zijn adiabatisch en liggen ${stand.kubusMaat / 2} mm van het gekozen punt. De maat van 1 m is ontleend aan NTA 8800:2025+C1:2026 par. 8.6.2.2.2 (snijvlak minstens 1 m vanaf het centrale element); hier gemeten vanaf het punt, niet vanaf de rand van het element.`,
     "Alleen haakse vlakken; een element met een schuin vlak blokkeert tot het wordt weggelaten (versie 1, besluit b).",
     "Laagrichting zonder IfcMaterialLayerSetUsage is afgeleid (eerste laag aan de kant het verst van het binnenpunt) en staat per element in het rapport; de gebruiker kan hem omdraaien.",
     "Volumecontrole: meshvolume tegen IfcQuantityVolume (NetVolume/GrossVolume) als die er is, anders tegen de laagdikten; zonder controle staat dat als bevinding, nooit stil goedgekeurd.",

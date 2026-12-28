@@ -7,9 +7,12 @@ import type { IfcInvoer, RandKlasse, SnedeInvoer } from "../../types/ifc3d";
 import { RAND_KLASSEN } from "../../types/ifc3d";
 import type { T3dInvoer } from "../../types/thermal3d";
 import { surfaceResistances } from "../rcCalculation";
-import { type Gebruiksfunctie, type Raster3d, RASTER_STANDAARD } from "../thermal3dModel";
+import { GEBRUIKSFUNCTIES, type Gebruiksfunctie, type Raster3d, RASTER_STANDAARD } from "../thermal3dModel";
 
 export type Vec3 = [number, number, number];
+
+/** Bovengrens van de kierdrempel: daarboven verdwijnt ook een spouw van 40 mm stil in het materiaal ernaast. */
+export const KIER_MAX_MM = 20;
 
 /** Rol van een randklasse: binnenlucht, buitenlucht of geen warmteoverdracht. */
 export type RandRol = "binnen" | "buiten" | "adiabatisch";
@@ -219,7 +222,7 @@ export function herstelIfc3d(ruw: unknown): Ifc3dStand | null {
     titel: typeof r.titel === "string" ? r.titel : "",
     punt,
     kubusMaat: getal(r.kubusMaat, leeg.kubusMaat, KUBUS_MIN_MM, KUBUS_MAX_MM),
-    kierMm: getal(r.kierMm, leeg.kierMm, 0, 50),
+    kierMm: getal(r.kierMm, leeg.kierMm, 0, KIER_MAX_MM),
     raster: {
       minCel: getal(r.raster?.minCel, leeg.raster.minCel, 0.1, 1000),
       maxCel: getal(r.raster?.maxCel, leeg.raster.maxCel, 0.1, 1000),
@@ -229,7 +232,7 @@ export function herstelIfc3d(ruw: unknown): Ifc3dStand | null {
     tBinnen: getal(r.tBinnen, leeg.tBinnen, -50, 60),
     tBuiten: getal(r.tBuiten, leeg.tBuiten, -50, 60),
     randklassen,
-    gebruiksfunctie: typeof r.gebruiksfunctie === "string" ? (r.gebruiksfunctie as Gebruiksfunctie) : "woon",
+    gebruiksfunctie: GEBRUIKSFUNCTIES.includes(r.gebruiksfunctie as Gebruiksfunctie) ? (r.gebruiksfunctie as Gebruiksfunctie) : "woon",
     snede: {
       as: r.snede?.as === 0 || r.snede?.as === 2 ? r.snede.as : 1,
       plaats: typeof r.snede?.plaats === "number" && Number.isFinite(r.snede.plaats) ? r.snede.plaats : null,

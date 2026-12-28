@@ -56,8 +56,10 @@ const WEERGAVE_SLEUTEL = "ohs-detail-3d-beeld";
  * IFC-scherm levert hiermee het model (punt kiezen) en het voxelrooster.
  */
 export interface Viewer3dBron {
-  /** Verandert als de inhoud verandert (herbouw en camera opnieuw richten). */
+  /** Verandert als de inhoud verandert (herbouw). */
   sleutel: string;
+  /** Verandert als de camera opnieuw gericht moet worden; zonder deze alleen bij een andere omhullende. */
+  cameraSleutel?: string;
   /** Omhullende [mm] waar de camera op past. */
   omhul: { min: [number, number, number]; max: [number, number, number] } | null;
   /** Materialenweergave (zonder berekening), met de clipvlakken van het snijvlak. */
@@ -722,7 +724,7 @@ export function Viewer3d({ detail, bron: bronProp, veld, uitvoer, beeldRef, hoog
     [omhul, bron],
   );
   // Bij openen of een ander detail: van buiten.
-  useEffect(() => richtCamera("buiten"), [omhulSleutel, bron.sleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => richtCamera("buiten"), [omhulSleutel, bron.cameraSleutel ?? ""]); // eslint-disable-line react-hooks/exhaustive-deps
   // Markering: het beeld schuift zo dat het punt in het midden staat (afstand blijft).
   const markeringSleutel = markering ? `${markering.x},${markering.y},${markering.z}` : "";
   useEffect(() => {

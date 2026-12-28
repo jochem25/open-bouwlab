@@ -54,7 +54,10 @@ function kern(): Promise<Thermal3dKern> {
     const res = await fetch(wasmUrl);
     if (!res.ok) throw new Error(`Rekenkern niet geladen (HTTP ${res.status})`);
     return laadKern(await res.arrayBuffer());
-  })();
+  })().catch((e: unknown) => {
+    kernBelofte = null; // volgende vraag probeert opnieuw
+    throw e;
+  });
   return kernBelofte;
 }
 

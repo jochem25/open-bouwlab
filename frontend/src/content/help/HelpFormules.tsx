@@ -317,7 +317,7 @@ export function HelpFormules() {
             van een fijn getekende 2D-snede van hetzelfde detail; zonder de roosterlijnen op binnengrenzen (sprong in een
             L-vormige vloer) was dat 2,3 %. Zelfgemaakte vormen in de tests: hoek uit driehoeken gelijk aan het blokkenpad
             (verschil &lt; 1e-9), snede gelijk aan een handgetekend 2D-detail op dezelfde lijnen (&lt; 1e-9), vier lagen op
-            0,5 mm, kier van 3 mm gesloten, holte van 20 mm met λ-eq 0,175 W/(m·K), 1D-vloer op 0,1 %.
+            0,5 mm, kier van 3 mm gesloten, holte van 20 mm met R 0,175 m²·K/W (λ-eq 0,114 W/(m·K)), 1D-vloer op 0,1 %.
           </li>
         </ul>
       </Card>

@@ -22,10 +22,10 @@ import { Viewer3d, type Viewer3dBron } from "../components/thermal3d/Viewer3d";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Input } from "../components/ui/Input";
-import { bouwModelMeshes, bouwVoxels, bronModel, kijkrichtingBinnenpunt, materiaalKleur, omhullendeRooster } from "../lib/ifc3d/ifc3dBron";
+import { bouwModelMeshes, bouwVoxels, bronModel, kijkrichtingBinnenpunt, materiaalKleur, omhullendeModel, omhullendeRooster } from "../lib/ifc3d/ifc3dBron";
 import { Ifc3dRekenaar } from "../lib/ifc3d/ifc3dClient";
 import { materiaalHerkomst } from "../lib/ifc3d/ifc3dMateriaal";
-import { AS_NAMEN, type Ifc3dStand, KUBUS_MAX_MM, KUBUS_MIN_MM, type Vec3, kubusVan, leegIfc3d, metSchermInstellingen, naarInvoerRandklassen, naarSnedeInvoer, snedePlaats, snijvlakTeDichtbij } from "../lib/ifc3d/ifc3dModel";
+import { AS_NAMEN, type Ifc3dStand, KIER_MAX_MM, KUBUS_MAX_MM, KUBUS_MIN_MM, type Vec3, kubusVan, leegIfc3d, metSchermInstellingen, naarInvoerRandklassen, naarSnedeInvoer, snedePlaats, snijvlakTeDichtbij } from "../lib/ifc3d/ifc3dModel";
 import { buildIfc3dReportData } from "../lib/ifc3d/ifc3dReportBuilder";
 import { type IfcModel, openIfcModel } from "../lib/ifc3d/ifcModel";
 import { type Uitsnede, maakUitsnede, omhullendeMm } from "../lib/ifc3d/ifcUitsnede";
@@ -54,6 +54,8 @@ interface BerekenStand {
   duurMs: number;
   /** Sleutel van rooster + randklassen + temperaturen. */
   sleutel: string;
+  /** Instellingen waarmee gerekend is; het rapport gebruikt deze, niet de huidige. */
+  stand: Ifc3dStand;
 }
 
 interface SnedeStandResultaat {
@@ -127,14 +129,17 @@ export function Detail3dIfc() {
   const beeld = useRef<(() => BeeldVoorRapport | null) | null>(null);
   const volgnr = useRef(0);
   const materialenKaart = useRef<HTMLDivElement | null>(null);
+  // Het model als ref voor het opruimen bij verlaten: de opruimfunctie van een
+  // effect zonder afhankelijkheden ziet anders alleen de eerste (lege) waarde.
+  const modelRef = useRef<IfcModel | null>(null);
+  modelRef.current = model;
 
   const getRekenaar = () => (rekenaar.current ??= new Ifc3dRekenaar());
   useEffect(
     () => () => {
       rekenaar.current?.sluit();
-      model?.sluit();
+      modelRef.current?.sluit();
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -153,6 +158,11 @@ export function Detail3dIfc() {
       const nieuw = await openIfcModel(bestand);
       model?.sluit();
       setModel(nieuw);
+      // Een bewaard punt hoort bij het vorige bestand: buiten de omhullende van dit model vervalt het.
+      const omhul = omhullendeModel(nieuw.meshes);
+      if (stand.punt && omhul && stand.punt.some((v, a) => v < omhul.min[a]! - 1 || v > omhul.max[a]! + 1)) {
+        wijzig((s) => ({ ...s, punt: null, snede: { ...s.snede, plaats: null } }));
+      }
       setRooster(null);
       setResultaat(null);
       setRoosterFout(null);
@@ -193,7 +203,15 @@ export function Detail3dIfc() {
   // ---- Uitsnede + rooster (automatisch bij elke wijziging van punt, kubus, drempels, keuzes) ----
   const roosterSleutel = JSON.stringify([modelSleutel, stand.punt, stand.kubusMaat, stand.kierMm, stand.raster, [...uitgesloten].sort(), [...omgedraaid].sort(), materiaalKeuzes]);
   useEffect(() => {
-    if (!model || !kubus) return;
+    if (!model || !kubus) {
+      // Geen punt (bijvoorbeeld "Standaard"): lopend antwoord vervalt, oude staat weg.
+      volgnr.current++;
+      setRooster(null);
+      setResultaat(null);
+      setSnedeResultaat(null);
+      setRoosterBezig(false);
+      return;
+    }
     const mijn = ++volgnr.current;
     setRoosterBezig(true);
     setRoosterFout(null);
@@ -233,7 +251,7 @@ export function Detail3dIfc() {
     setBerekenFout(null);
     try {
       const r = await getRekenaar().bereken(naarInvoerRandklassen(stand), true);
-      setResultaat({ uitvoer: r.uitvoer, veld: r.veld, duurMs: r.duurMs, sleutel: `${rooster.sleutel}|${randSleutel(stand)}` });
+      setResultaat({ uitvoer: r.uitvoer, veld: r.veld, duurMs: r.duurMs, sleutel: `${rooster.sleutel}|${randSleutel(stand)}`, stand });
     } catch (err) {
       setBerekenFout(err instanceof Error ? err.message : String(err));
     } finally {
@@ -350,10 +368,12 @@ export function Detail3dIfc() {
   const binnenRanden = useMemo(() => new Set(RAND_KLASSEN.map((k, i) => (stand.randklassen[k].rol === "binnen" ? i : -1)).filter((i) => i >= 0)), [stand.randklassen]);
   const bron = useMemo<Viewer3dBron | undefined>(() => {
     if (!model) return undefined;
-    if (modus === "model" || !rooster) return bronModel(model.meshes, modelSleutel, false);
+    if (modus === "model" || !rooster) return { ...bronModel(model.meshes, modelSleutel, false), cameraSleutel: `model:${modelSleutel}` };
     const omhul = omhullendeRooster(rooster.verslag);
     return {
       sleutel: `rooster:${rooster.sleutel}:${toonLucht}`,
+      // Camera alleen opnieuw richten bij een ander model of een andere omhullende, niet bij "lucht tonen".
+      cameraSleutel: `rooster:${modelSleutel}`,
       omhul,
       bouwMaterialen: (clip) => bouwVoxels(rooster.verslag, rooster.cellen, kleurVan, clip, toonLucht).objecten,
       binnenRanden,
@@ -384,7 +404,7 @@ export function Detail3dIfc() {
     setRapportBezig(true);
     try {
       const data = await buildIfc3dReportData({
-        stand,
+        stand: resultaat.stand,
         modelNaam: model.bestandNaam,
         projectNaam: model.projectNaam,
         verslag: rooster.verslag,
@@ -451,7 +471,7 @@ export function Detail3dIfc() {
             <Button variant="secondary" size="sm" onClick={() => wijzig(() => ({ ...leegIfc3d(), titel: stand.titel }))}>
               {t("detail3dIfc.standaard")}
             </Button>
-            <Button variant="secondary" size="sm" onClick={rapport} disabled={!resultaat || rapportBezig}>
+            <Button variant="secondary" size="sm" onClick={rapport} disabled={!resultaat || resultaatVerouderd || roosterBezig || rapportBezig}>
               {rapportBezig ? t("detail3d.rapportBezig") : t("detail3d.rapport")}
             </Button>
             <Button size="sm" onClick={bereken} disabled={!rooster || blokkerend || roosterBezig || berekenBezig} data-testid="ifc-bereken">
@@ -565,7 +585,7 @@ export function Detail3dIfc() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Input id="ifc-kubus" label={t("detail3dIfc.kubusMaat")} unit="mm" step={100} {...getalVeld("kubusMaat", KUBUS_MIN_MM, KUBUS_MAX_MM)} />
-                <Input id="ifc-kier" label={t("detail3dIfc.kierMm")} unit="mm" step={1} {...getalVeld("kierMm", 0, 50)} />
+                <Input id="ifc-kier" label={t("detail3dIfc.kierMm")} unit="mm" step={1} {...getalVeld("kierMm", 0, KIER_MAX_MM)} />
                 <Input id="ifc-tbinnen" label={t("detail3dIfc.tBinnen")} unit="°C" type="number" value={stand.tBinnen} onChange={(e) => wijzig((s) => ({ ...s, tBinnen: Number(e.target.value) }))} />
                 <Input id="ifc-tbuiten" label={t("detail3dIfc.tBuiten")} unit="°C" type="number" value={stand.tBuiten} onChange={(e) => wijzig((s) => ({ ...s, tBuiten: Number(e.target.value) }))} />
               </div>

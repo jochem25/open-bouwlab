@@ -19,6 +19,8 @@ export interface IfcLagenset {
   as_index: number | null;
   /** true = eerste laag aan de lage kant; null = afleiden (eerste laag het verst van het binnenpunt). */
   lage_kant_eerst: boolean | null;
+  /** Door de gebruiker omgedraaid: de kern keert de (ook afgeleide) richting om. */
+  omgedraaid: boolean;
   lagen: IfcLaag[];
 }
 

@@ -76,6 +76,10 @@ pub struct IfcLagenset {
     /// binnenpunt ligt.
     #[serde(default)]
     pub lage_kant_eerst: Option<bool>,
+    /// Gebruiker heeft de richting omgedraaid: keert `lage_kant_eerst` om, ook
+    /// als die is afgeleid.
+    #[serde(default)]
+    pub omgedraaid: bool,
     pub lagen: Vec<IfcLaag>,
 }
 
@@ -158,7 +162,8 @@ fn standaard_lagen() -> f64 {
 pub enum Ernst {
     /// Berekening niet toegestaan tot de gebruiker het oplost.
     Blokkerend,
-    /// Berekening mag na erkenning door de gebruiker.
+    /// Berekening mag; de melding blijft zichtbaar in scherm en rapport
+    /// (ook als de gebruiker haar niet weglaat).
     Waarschuwing,
     Info,
 }
@@ -408,13 +413,16 @@ pub fn weerstand_f1(d_mm: f64, b_mm: f64) -> Option<f64> {
 }
 
 /// Equivalente warmtegeleidingscoefficient van een holte: d / R(d, d/b) met d de
-/// kleinste maat (richting van de warmtestroom) en b de grootste van de andere
-/// twee. Aanname: het onderdeel heeft U < 1,0 W/(m2·K) (tabel F.1); voor
-/// U > 1,0 gelden de tabellen F.2 en F.3, die hier niet zijn opgenomen.
+/// kleinste maat (richting van de warmtestroom) en b de kleinste van de andere
+/// twee: de breedte van de holte haaks op de warmtestroom in de doorsnede
+/// (figuur F.1); bij een buisvormige holte is dat de dwarsmaat, niet de lengte.
+/// Aannamen: horizontale warmtestroom (opmerking 2 bij tabel F.1) en U < 1,0
+/// W/(m2·K); voor U > 1,0 gelden de tabellen F.2 en F.3, die hier niet zijn
+/// opgenomen.
 pub fn lambda_eq_holte(maten_mm: [f64; 3]) -> Option<f64> {
     let mut m = maten_mm;
     m.sort_by(f64::total_cmp);
-    let (d, b) = (m[0], m[2]);
+    let (d, b) = (m[0], m[1]);
     weerstand_f1(d, b).map(|r| d / 1000.0 / r)
 }
 
@@ -485,6 +493,8 @@ const EPS_Z: f64 = 1e-4 * 0.732_050_807_568_877; // sqrt(3) - 1
 const VLAK_TOLERANTIE: f64 = 0.01;
 /// Meer haakse vlakken per as dan dit geeft geen extra roosterlijnen (alleen de
 /// omhullende): houdt het rooster klein bij fijn gefacetteerde meshes.
+/// Buitengebied dunner dan dit en aan beide kanten door materiaal begrensd: verdacht als spouw.
+const SPOUW_VERDACHT_MM: f64 = 500.0;
 const MAX_VLAKGRENZEN: usize = 16;
 
 struct Mesh<'a> {
@@ -678,7 +688,10 @@ impl Grid<'_> {
 }
 
 /// Cellen (indices) waarvan het midden in de mesh ligt, per rij met een
-/// straal langs +x (pariteit).
+/// straal langs +x. Telt met het teken van de doorsnijding (omwentelingsgetal),
+/// zodat twee overlappende lichamen in een element geen gat geven; een rij
+/// waarvan de som niet op nul uitkomt (mesh ter plaatse niet gesloten of
+/// inconsistent georienteerd) valt terug op even/oneven.
 fn cellen_in_mesh(mesh: &Mesh, doos: &Doos, g: &Grid, uit: &mut Vec<usize>) {
     let ry = Grid::bereik(g.y, doos.min[1], doos.max[1]);
     let rz = Grid::bereik(g.z, doos.min[2], doos.max[2]);
@@ -718,7 +731,7 @@ fn cellen_in_mesh(mesh: &Mesh, doos: &Doos, g: &Grid, uit: &mut Vec<usize>) {
             det,
         });
     }
-    let mut snij: Vec<f64> = Vec::new();
+    let mut snij: Vec<(f64, i32)> = Vec::new();
     for k in rz.clone() {
         let zc = (g.z[k] + g.z[k + 1]) / 2.0 + EPS_Z;
         for j in ry.clone() {
@@ -736,21 +749,29 @@ fn cellen_in_mesh(mesh: &Mesh, doos: &Doos, g: &Grid, uit: &mut Vec<usize>) {
                 if u < 0.0 || v < 0.0 || u + v > 1.0 {
                     continue;
                 }
-                snij.push(t.a[0] + u * t.e1[0] + v * t.e2[0]);
+                // Normaal met -x-component: de straal gaat het lichaam in.
+                let teken = if t.det < 0.0 { 1 } else { -1 };
+                snij.push((t.a[0] + u * t.e1[0] + v * t.e2[0], teken));
             }
             if snij.len() < 2 {
                 continue;
             }
-            snij.sort_by(f64::total_cmp);
-            // Oneven intervallen zijn binnen.
+            snij.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let gesloten = snij.iter().map(|s| s.1).sum::<i32>() == 0;
             let rij = g.cel(0, j, k);
-            for paar in snij.as_chunks::<2>().0 {
-                let (x0, x1) = (paar[0], paar[1]);
-                for i in rx.clone() {
-                    let xc = (g.x[i] + g.x[i + 1]) / 2.0 + EPS_X;
-                    if xc > x0 && xc < x1 {
-                        uit.push(rij + i);
-                    }
+            let mut tel = 0i32;
+            let mut binnen = false;
+            let mut s = 0usize;
+            for i in rx.clone() {
+                let xc = (g.x[i] + g.x[i + 1]) / 2.0 + EPS_X;
+                while s < snij.len() && snij[s].0 < xc {
+                    tel += snij[s].1;
+                    binnen = !binnen;
+                    s += 1;
+                }
+                let in_mesh = if gesloten { tel != 0 } else { binnen };
+                if in_mesh {
+                    uit.push(rij + i);
                 }
             }
         }
@@ -970,36 +991,42 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                         waarde: Some(som - dikte_mesh),
                     });
                 }
-                let lage_kant_eerst = match ls.lage_kant_eerst {
-                    Some(v) => v,
-                    None => {
-                        // Eerste laag aan de kant die het verst van het binnenpunt ligt.
-                        let ref_ = inv
-                            .binnenpunt
-                            .map(|p| p[a])
-                            .unwrap_or((kubus.min[a] + kubus.max[a]) / 2.0);
-                        let midden = (doos.min[a] + doos.max[a]) / 2.0;
-                        let lage = ref_ >= midden;
-                        let volgorde: Vec<&str> =
-                            ls.lagen.iter().map(|l| l.naam.as_str()).collect();
-                        bevindingen.push(Bevinding {
+                let lage_kant_eerst = ls.omgedraaid
+                    ^ match ls.lage_kant_eerst {
+                        Some(v) => v,
+                        None => {
+                            // Eerste laag aan de kant die het verst van het binnenpunt ligt.
+                            let ref_ = inv
+                                .binnenpunt
+                                .map(|p| p[a])
+                                .unwrap_or((kubus.min[a] + kubus.max[a]) / 2.0);
+                            let midden = (doos.min[a] + doos.max[a]) / 2.0;
+                            let lage = ref_ >= midden;
+                            let volgorde: Vec<&str> =
+                                ls.lagen.iter().map(|l| l.naam.as_str()).collect();
+                            bevindingen.push(Bevinding {
                             ernst: Ernst::Info,
                             code: "laagrichting_afgeleid".into(),
                             tekst: format!(
-                                "Element '{}': het IFC geeft geen laagrichting (geen IfcMaterialLayerSetUsage); afgeleid: eerste laag aan de {} {}-kant, van buiten naar binnen: {}. Draai om als dit niet klopt.",
+                                "Element '{}': het IFC geeft geen laagrichting (geen IfcMaterialLayerSetUsage); afgeleid: eerste laag aan de {} {}-kant, van buiten naar binnen: {}.{}",
                                 e.naam,
-                                if lage { "lage" } else { "hoge" },
+                                if lage ^ ls.omgedraaid { "lage" } else { "hoge" },
                                 ["x", "y", "z"][a],
-                                volgorde.join(" > ")
+                                volgorde.join(" > "),
+                                if ls.omgedraaid {
+                                    " Door de gebruiker omgedraaid."
+                                } else {
+                                    " Draai om als dit niet klopt."
+                                }
                             ),
                             plaats: Some(midden_doos(&doos)),
                             element: Some(ei),
                             materiaal: None,
                             waarde: None,
                         });
-                        lage
-                    }
-                };
+                            lage
+                        }
+                    };
                 verslag.lagen_as = Some(a as u8);
                 verslag.lage_kant_eerst = Some(lage_kant_eerst);
                 let mut t = 0.0;
@@ -1540,6 +1567,7 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
 
     // Luchtgebieden.
     let mut luchtgebieden: Vec<LuchtgebiedVerslag> = Vec::new();
+    let mut buiten_gebieden: Vec<([f64; 3], [f64; 3], usize, bool)> = Vec::new();
     for start in 0..aantal {
         if cel_element[start] >= 0 || gebied[start] >= 0 || opening[start] || kier[start] {
             continue;
@@ -1551,16 +1579,27 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         gebied[start] = nr;
         let mut n_ruimte = 0;
         let mut raakt = false;
+        // Rand geraakt door een cel buiten een ruimte: dan kan het gebied doorlopen naar buiten.
+        let mut raakt_buiten_ruimte = false;
+        let mut vol_ruimte = 0.0;
+        let mut vol = 0.0;
         let mut min = [f64::INFINITY; 3];
         let mut max = [f64::NEG_INFINITY; 3];
         while let Some(c) = stapel.pop() {
             leden.push(c);
+            let (i, j, k) = g.ijk(c);
+            let v = (x[i + 1] - x[i]) * (y[j + 1] - y[j]) * (z[k + 1] - z[k]);
+            vol += v;
             if in_ruimte[c] {
                 n_ruimte += 1;
+                vol_ruimte += v;
             }
-            let (i, j, k) = g.ijk(c);
-            if i == 0 || j == 0 || k == 0 || i + 1 == nx || j + 1 == ny || k + 1 == nz {
+            let op_rand = i == 0 || j == 0 || k == 0 || i + 1 == nx || j + 1 == ny || k + 1 == nz;
+            if op_rand {
                 raakt = true;
+                if !in_ruimte[c] {
+                    raakt_buiten_ruimte = true;
+                }
             }
             min[0] = min[0].min(x[i]);
             min[1] = min[1].min(y[j]);
@@ -1578,7 +1617,9 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             }
         }
         let n = leden.len();
-        let fractie = n_ruimte as f64 / n as f64;
+        // Aandeel in een ruimte op volume, niet op celaantal: fijne cellen bij een
+        // gat wegen anders zwaarder dan de grove cellen in het vertrek.
+        let fractie = if vol > 0.0 { vol_ruimte / vol } else { 0.0 };
         let maten = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
         let centrum = [
             (min[0] + max[0]) / 2.0,
@@ -1681,7 +1722,7 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                         ernst: Ernst::Info,
                         code: "holte_lambda_eq".into(),
                         tekst: format!(
-                            "Ingesloten holte van {:.0} x {:.0} x {:.0} mm ({n} cellen): lambda_eq {leq:.3} W/(m.K) uit NTA 8800:2025+C1:2026 bijlage F tabel F.1 (d = {:.0} mm, d/b = {:.2}; aanname U < 1,0 W/(m2.K), niet geventileerd).",
+                            "Ingesloten holte van {:.0} x {:.0} x {:.0} mm ({n} cellen): lambda_eq {leq:.3} W/(m.K) uit NTA 8800:2025+C1:2026 bijlage F tabel F.1 (d = {:.0} mm, d/b = {:.2} met b de kleinste maat haaks op de warmtestroom; aannamen: horizontale warmtestroom, U < 1,0 W/(m2.K), niet geventileerd).",
                             maten[0], maten[1], maten[2], m[0], m[0] / m[2]
                         ),
                         plaats: Some(centrum),
@@ -1727,6 +1768,39 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                     waarde: Some(fractie),
                 });
             }
+            LUCHT_BUITEN => {
+                for &c in &leden {
+                    cel_lucht[c] = LUCHT_BUITEN;
+                }
+                // Dunner dan 500 mm en in die richting aan beide kanten begrensd
+                // binnen de kubus (niet door de kubusrand): dat lijkt op een
+                // spouw of niet-gemodelleerde ruimte die de kubusrand toevallig
+                // raakt, geen buitenlucht.
+                let dunste_as = (0..3)
+                    .min_by(|a, b| maten[*a].total_cmp(&maten[*b]))
+                    .unwrap_or(0);
+                let tussen_materiaal = maten[dunste_as] < SPOUW_VERDACHT_MM
+                    && min[dunste_as] > kubus.min[dunste_as] + MAAT_TOLERANTIE
+                    && max[dunste_as] < kubus.max[dunste_as] - MAAT_TOLERANTIE;
+                buiten_gebieden.push((centrum, maten, n, tussen_materiaal));
+            }
+            LUCHT_BINNEN if raakt_buiten_ruimte => {
+                for &c in &leden {
+                    cel_lucht[c] = LUCHT_BINNEN;
+                }
+                bevindingen.push(Bevinding {
+                    ernst: Ernst::Waarschuwing,
+                    code: "binnenlucht_raakt_rand".into(),
+                    tekst: format!(
+                        "Binnenluchtgebied van {n} cellen ({:.0} % van het volume in een ruimte) raakt de kubusrand met cellen buiten de IfcSpace: mogelijk loopt het via een gat of kier door naar buiten. Controleer de plaats; maak de kubus zo nodig groter.",
+                        fractie * 100.0
+                    ),
+                    plaats: Some(centrum),
+                    element: None,
+                    materiaal: None,
+                    waarde: Some(fractie),
+                });
+            }
             k => {
                 for &c in &leden {
                     cel_lucht[c] = k;
@@ -1742,6 +1816,89 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             max,
             lambda_eq,
         });
+    }
+    // Elk buitengebied wordt gemeld: lucht buiten een IfcSpace die de kubusrand
+    // raakt, geldt als buitenlucht, ook een buurvertrek zonder IfcSpace, een
+    // kruipruimte of de grond. Meer dan een gebied, of een gebied dat op een
+    // spouw lijkt, is een waarschuwing.
+    let meerdere_buiten = buiten_gebieden.len() > 1;
+    for (centrum, maten, n, tussen_materiaal) in &buiten_gebieden {
+        let (ernst, toelichting) = if *tussen_materiaal {
+            (Ernst::Waarschuwing, format!(" Het gebied is dunner dan {SPOUW_VERDACHT_MM:.0} mm en in die richting aan beide kanten door materiaal begrensd: dat kan een spouw of een niet-gemodelleerde ruimte zijn die alleen door de kubusrand 'buiten' wordt. Laat het element ernaast weg, verplaats de kubus of modelleer de ruimte als IfcSpace."))
+        } else if meerdere_buiten {
+            (Ernst::Waarschuwing, format!(" Er zijn {} buitengebieden; controleer of elk gebied echt buitenlucht is (geen buurvertrek, kruipruimte of grond zonder IfcSpace).", buiten_gebieden.len()))
+        } else {
+            (Ernst::Info, String::new())
+        };
+        bevindingen.push(Bevinding {
+            ernst,
+            code: "buitenlucht_gebied".into(),
+            tekst: format!(
+                "Buitenluchtgebied van {n} cellen, {:.0} x {:.0} x {:.0} mm, rekent met buitentemperatuur en Rse: lucht buiten een IfcSpace die de kubusrand raakt.{toelichting}",
+                maten[0], maten[1], maten[2]
+            ),
+            plaats: Some(*centrum),
+            element: None,
+            materiaal: None,
+            waarde: None,
+        });
+    }
+    // Een gesloten kier die zowel binnen- als buitenlucht raakte, was een
+    // luchtpad: sluiten volgt de aanname, maar het mag niet stil gebeuren.
+    for start in 0..aantal {
+        if cel_lucht[start] != LUCHT_KIER || gebied[start] >= -1 {
+            continue;
+        }
+        let nr = gebied[start];
+        stapel.clear();
+        leden.clear();
+        stapel.push(start);
+        gebied[start] = -1;
+        let (mut raakt_binnen, mut raakt_buiten) = (false, false);
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        while let Some(c) = stapel.pop() {
+            leden.push(c);
+            let (i, j, k) = g.ijk(c);
+            min[0] = min[0].min(x[i]);
+            min[1] = min[1].min(y[j]);
+            min[2] = min[2].min(z[k]);
+            max[0] = max[0].max(x[i + 1]);
+            max[1] = max[1].max(y[j + 1]);
+            max[2] = max[2].max(z[k + 1]);
+            for zijde in 0..6u8 {
+                if let Some(b) = g.buur(c, zijde) {
+                    if gebied[b] == nr && cel_lucht[b] == LUCHT_KIER {
+                        gebied[b] = -1;
+                        stapel.push(b);
+                    } else if cel_element[b] < 0 {
+                        match cel_lucht[b] {
+                            LUCHT_BINNEN => raakt_binnen = true,
+                            LUCHT_BUITEN => raakt_buiten = true,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        if raakt_binnen && raakt_buiten {
+            bevindingen.push(Bevinding {
+                ernst: Ernst::Waarschuwing,
+                code: "kier_binnen_buiten".into(),
+                tekst: format!(
+                    "Gesloten kier van {} cellen ({:.0} x {:.0} x {:.0} mm) verbond binnen- en buitenlucht: in het model is dit een luchtpad door de schil. Het is gesloten met het materiaal ernaast (drempel {} mm); controleer of dat klopt of verlaag de drempel.",
+                    leden.len(),
+                    max[0] - min[0],
+                    max[1] - min[1],
+                    max[2] - min[2],
+                    inv.kier_mm
+                ),
+                plaats: Some([(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, (min[2] + max[2]) / 2.0]),
+                element: None,
+                materiaal: None,
+                waarde: None,
+            });
+        }
     }
     for c in 0..aantal {
         if opening[c] && cel_element[c] < 0 {
@@ -1837,7 +1994,8 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
 }
 
 /// Laag waarin een celmidden valt: afstand vanaf de eerste-laagkant langs de
-/// dikte-as; buiten de som van de lagen geldt de laatste laag.
+/// dikte-as; buiten de som van de lagen geldt de laatste laag met dikte > 0
+/// (een folie van 0 mm als laatste laag krijgt de restcellen niet).
 fn laag_index(
     ls: &IfcLagenset,
     lage_kant_eerst: bool,
@@ -1858,7 +2016,10 @@ fn laag_index(
             return li;
         }
     }
-    ls.lagen.len() - 1
+    ls.lagen
+        .iter()
+        .rposition(|l| l.dikte > 0.0)
+        .unwrap_or(ls.lagen.len() - 1)
 }
 
 fn lambda_van(materialen: &[IfcMateriaal], m: usize) -> f64 {
@@ -2122,5 +2283,9 @@ mod tests {
         // lambda_eq = d / R: 20 mm holte, 200 breed: d/b = 0,1 -> R tussen 0,17 (15) en 0,18 (25): 0,175.
         let leq = lambda_eq_holte([200.0, 20.0, 300.0]).unwrap();
         assert!((leq - 0.02 / 0.175).abs() < 1e-9, "{leq}");
+        // Buisvormige holte 50 x 50 x 2000: b is de dwarsmaat 50 (d/b = 1), niet de lengte.
+        let buis = lambda_eq_holte([2000.0, 50.0, 50.0]).unwrap();
+        assert!((buis - lambda_eq_holte([50.0, 50.0, 50.0]).unwrap()).abs() < 1e-12);
+        assert!(buis < lambda_eq_holte([50.0, 2000.0, 2000.0]).unwrap());
     }
 }

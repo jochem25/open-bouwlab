@@ -4,6 +4,9 @@
 - [x] Deel 1: kern `thermal3d_core::ifc` (rooster uit driehoeken, lagen, luchtclassificatie, randklassen) met twaalf synthetische tests en meting op de referentiehoek (zie CHANGELOG)
 - [x] Deel 2: scherm `/detail-3d-ifc`, randen uit IfcSpace en buitenlucht, bevindingen met klik-naar-plaats, validatie tegen een blokkenmodel (L3D 0,23 %, T_si,min 0,008 K)
 - [x] Deel 3: 2D-snede uit hetzelfde rooster naar `thermal2d-core::bereken_rooster`, ψ van de wand-vloeraansluiting op 0,07 % van een handgetekende 2D-snede (eis 2 %)
+- [ ] Buitenlucht per gebied kiezen: lucht buiten een IfcSpace die de kubusrand raakt is nu altijd buitenlucht (gemeld, waarschuwing bij spouwverdenking of meer gebieden); een keuze per gebied (buiten, binnen, spouw F.1/C.3, adiabatisch, grond) ontbreekt nog. Kruipruimte en grond onder een begane-grondvloer rekenen dus met Rse 0,04 (reviewbevinding 1)
+- [ ] Overgeslagen bouwkundige IFC-typen zijn info, geen waarschuwing; relaties (materialen, Qto, openingen) worden bij elke roosterbouw opnieuw gelezen op de schermthread (niet gemeten; bewaren per model)
+- [ ] Laagrichting via ObjectPlacement is op het referentiemodel niet te meten (alle vloeren in de kubus hebben een laag); de reviewer mat het met een zelfgemaakt IFC. Een synthetisch IFC met gekantelde extrusie als vitest toevoegen
 - [ ] Roosterlijnen op haakse vlakken: grens van zestien vlakken per as in de kubus is een keuze, geen meting; een fijn gefacetteerde mesh (stalen randbalk met 61 duizend driehoeken) krijgt alleen zijn omhullende. Meld dat per element als de binnengrenzen ertoe doen
 - [ ] Kozijnen (versie 2): raam en deur als materiaal met kozijnprofiel; nu adiabatisch aan de dagkant, altijd gemeld
 - [ ] Schuine vlakken (versie 2): nu blokkerend met de hoek; trapvormige benadering of lokale verfijning overwegen

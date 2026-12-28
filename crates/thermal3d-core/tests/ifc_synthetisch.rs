@@ -4,8 +4,8 @@
 use std::time::Instant;
 
 use thermal3d_core::ifc::{
-    rooster_uit_ifc, Ernst, IfcElement, IfcInvoer, IfcLaag, IfcLagenset, IfcMateriaal, IfcSoort,
-    SnedeInvoer, LUCHT_BINNEN, LUCHT_BUITEN, LUCHT_HOLTE, LUCHT_KIER, LUCHT_OPENING,
+    rooster_uit_ifc, Ernst, IfcElement, IfcInvoer, IfcLaag, IfcLagenset, IfcMateriaal, IfcRooster,
+    IfcSoort, SnedeInvoer, LUCHT_BINNEN, LUCHT_BUITEN, LUCHT_HOLTE, LUCHT_KIER, LUCHT_OPENING,
     RAND_BINNEN_PLAFOND, RAND_BINNEN_VLOER, RAND_BINNEN_WAND, RAND_BUITEN_BOVEN, RAND_BUITEN_ONDER,
     RAND_BUITEN_WAND, RAND_NAMEN,
 };
@@ -345,6 +345,7 @@ fn vier_lagen_geven_vier_banden_en_dikteafwijking_wordt_gemeld() {
     let lagen = |diktes: [f64; 4]| IfcLagenset {
         as_index: None,
         lage_kant_eerst: None,
+        omgedraaid: false,
         lagen: vec![
             IfcLaag {
                 naam: "buitenblad".into(),
@@ -1109,4 +1110,272 @@ fn haakse_binnengrens_van_l_vorm_wordt_roosterlijn() {
         "celvolume {}",
         e.cel_volume
     );
+}
+
+/// Twee overlappende lichamen in een element (zoals een wand met een extra
+/// sweep) geven geen gat: het omwentelingsgetal telt de overlap als binnen.
+#[test]
+fn overlappende_lichamen_in_een_element_geven_geen_gat() {
+    let (mut p, mut i) = doos([-300.0, 0.0, -300.0], [1300.0, 200.0, 1300.0]);
+    let (p2, i2) = doos([300.0, 0.0, 300.0], [700.0, 200.0, 700.0]);
+    let n = (p.len() / 3) as u32;
+    p.extend(p2);
+    i.extend(i2.iter().map(|k| k + n));
+    let wand = IfcElement {
+        id: "w".into(),
+        naam: "wand".into(),
+        soort: IfcSoort::Wand,
+        posities: p,
+        indices: i,
+        lagenset: None,
+        materiaal: Some(0),
+        qto_volume: None,
+        uitgesloten: false,
+    };
+    let mut enkel = element(
+        "w",
+        IfcSoort::Wand,
+        [-300.0, 0.0, -300.0],
+        [1300.0, 200.0, 1300.0],
+        Some(0),
+    );
+    enkel.naam = "wand".into();
+    let kubus = ([-300.0, -500.0, -300.0], [1300.0, 700.0, 1300.0]);
+    let ruimte_ = ruimte("r", [-300.0, 200.0, -300.0], [1300.0, 700.0, 1300.0]);
+    let r1 = rooster_uit_ifc(&invoer(kubus.0, kubus.1, vec![wand, ruimte_.clone()])).unwrap();
+    let r2 = rooster_uit_ifc(&invoer(kubus.0, kubus.1, vec![enkel, ruimte_])).unwrap();
+    assert!(
+        !r1.blokkerend(),
+        "{:?}",
+        r1.bevindingen.iter().map(|b| &b.code).collect::<Vec<_>>()
+    );
+    // Het binnenlichaam voegt roosterlijnen toe, dus vergelijk op volume, niet op celaantal.
+    let (v1, v2) = (r1.elementen[0].cel_volume, r2.elementen[0].cel_volume);
+    assert!(
+        (v1 - v2).abs() < 1e-6 * v2,
+        "overlap mag geen gat geven: {v1} tegen {v2}"
+    );
+    assert!(!r1
+        .bevindingen
+        .iter()
+        .any(|b| b.code == "luchtpad" || b.code == "holte_lambda_eq"));
+}
+
+/// Omdraaien werkt ook als de richting is afgeleid (geen IfcMaterialLayerSetUsage).
+#[test]
+fn omdraaien_keert_ook_afgeleide_laagrichting_om() {
+    let lagenset = |omgedraaid: bool| IfcLagenset {
+        as_index: None,
+        lage_kant_eerst: None,
+        omgedraaid,
+        lagen: vec![
+            IfcLaag {
+                naam: "a".into(),
+                dikte: 100.0,
+                materiaal: Some(0),
+            },
+            IfcLaag {
+                naam: "b".into(),
+                dikte: 100.0,
+                materiaal: Some(1),
+            },
+        ],
+    };
+    let maak = |omgedraaid: bool| {
+        let mut wand = element(
+            "w",
+            IfcSoort::Wand,
+            [0.0, -200.0, -200.0],
+            [200.0, 1200.0, 1200.0],
+            None,
+        );
+        wand.lagenset = Some(lagenset(omgedraaid));
+        let mut inv = invoer(
+            [-300.0, -200.0, -200.0],
+            [700.0, 1200.0, 1200.0],
+            vec![
+                wand,
+                ruimte("r", [200.0, -200.0, -200.0], [700.0, 1200.0, 1200.0]),
+            ],
+        );
+        inv.materialen = vec![
+            IfcMateriaal {
+                naam: "a".into(),
+                lambda: Some(1.0),
+            },
+            IfcMateriaal {
+                naam: "b".into(),
+                lambda: Some(0.04),
+            },
+        ];
+        rooster_uit_ifc(&inv).unwrap()
+    };
+    let (r1, r2) = (maak(false), maak(true));
+    assert_eq!(
+        r1.elementen[0].lage_kant_eerst,
+        Some(true),
+        "eerste laag het verst van het binnenpunt (lage x-kant)"
+    );
+    assert_eq!(r2.elementen[0].lage_kant_eerst, Some(false), "omgedraaid");
+    let cel_links = |r: &IfcRooster| {
+        let nx = r.rooster.x.len() - 1;
+        let i = r.rooster.x.iter().position(|v| *v > 50.0).unwrap() - 1;
+        let j = r.rooster.y.iter().position(|v| *v > 500.0).unwrap() - 1;
+        let k = r.rooster.z.iter().position(|v| *v > 500.0).unwrap() - 1;
+        r.rooster.lambda[(k * (r.rooster.y.len() - 1) + j) * nx + i]
+    };
+    assert!((cel_links(&r1) - 1.0).abs() < 1e-12);
+    assert!((cel_links(&r2) - 0.04).abs() < 1e-12);
+    let b = r2
+        .bevindingen
+        .iter()
+        .find(|b| b.code == "laagrichting_afgeleid")
+        .unwrap();
+    assert!(b.tekst.contains("omgedraaid"), "{}", b.tekst);
+}
+
+/// Een laatste laag van 0 mm (folie) krijgt de restcellen niet.
+#[test]
+fn laatste_laag_van_nul_mm_krijgt_geen_restcellen() {
+    let mut wand = element(
+        "w",
+        IfcSoort::Wand,
+        [0.0, -200.0, -200.0],
+        [202.0, 1200.0, 1200.0],
+        None,
+    );
+    wand.lagenset = Some(IfcLagenset {
+        as_index: Some(0),
+        lage_kant_eerst: Some(true),
+        omgedraaid: false,
+        lagen: vec![
+            IfcLaag {
+                naam: "beton".into(),
+                dikte: 200.0,
+                materiaal: Some(0),
+            },
+            IfcLaag {
+                naam: "folie".into(),
+                dikte: 0.0,
+                materiaal: Some(1),
+            },
+        ],
+    });
+    let mut inv = invoer(
+        [-300.0, -200.0, -200.0],
+        [700.0, 1200.0, 1200.0],
+        vec![
+            wand,
+            ruimte("r", [202.0, -200.0, -200.0], [700.0, 1200.0, 1200.0]),
+        ],
+    );
+    inv.materialen = vec![
+        IfcMateriaal {
+            naam: "beton".into(),
+            lambda: Some(2.0),
+        },
+        IfcMateriaal {
+            naam: "folie".into(),
+            lambda: Some(0.2),
+        },
+    ];
+    let r = rooster_uit_ifc(&inv).unwrap();
+    assert!(
+        !r.rooster.lambda.iter().any(|l| (*l - 0.2).abs() < 1e-12),
+        "folie van 0 mm mag geen cel krijgen"
+    );
+}
+
+/// Elk buitengebied wordt gemeld; een gesloten kier die binnen en buiten verbond
+/// is een waarschuwing.
+#[test]
+fn buitengebied_wordt_gemeld_en_kier_door_de_schil_waarschuwt() {
+    // Wand in twee delen met een spleet van 4 mm ertussen, van binnen naar buiten.
+    let w1 = element(
+        "w1",
+        IfcSoort::Wand,
+        [0.0, -200.0, -200.0],
+        [200.0, 498.0, 1200.0],
+        Some(0),
+    );
+    let w2 = element(
+        "w2",
+        IfcSoort::Wand,
+        [0.0, 502.0, -200.0],
+        [200.0, 1200.0, 1200.0],
+        Some(0),
+    );
+    let mut inv = invoer(
+        [-300.0, -200.0, -200.0],
+        [700.0, 1200.0, 1200.0],
+        vec![
+            w1,
+            w2,
+            ruimte("r", [200.0, -200.0, -200.0], [700.0, 1200.0, 1200.0]),
+        ],
+    );
+    inv.kier_mm = 5.0;
+    let r = rooster_uit_ifc(&inv).unwrap();
+    assert!(
+        !r.blokkerend(),
+        "{:?}",
+        r.bevindingen.iter().map(|b| &b.code).collect::<Vec<_>>()
+    );
+    assert!(r.bevindingen.iter().any(|b| b.code == "kier_gesloten"));
+    let k = r
+        .bevindingen
+        .iter()
+        .find(|b| b.code == "kier_binnen_buiten")
+        .expect("kier door de schil gemeld");
+    assert_eq!(k.ernst, Ernst::Waarschuwing);
+    let buiten: Vec<_> = r
+        .bevindingen
+        .iter()
+        .filter(|b| b.code == "buitenlucht_gebied")
+        .collect();
+    assert_eq!(buiten.len(), 1, "een buitengebied, een melding");
+    assert_eq!(buiten[0].ernst, Ernst::Info);
+}
+
+/// Een smalle luchtlaag tussen twee bladen die de kubusrand raakt, telt als
+/// buitenlucht (besluit kubusrand) maar krijgt een waarschuwing.
+#[test]
+fn spouw_die_de_kubusrand_raakt_waarschuwt() {
+    let binnenblad = element(
+        "b",
+        IfcSoort::Wand,
+        [0.0, -200.0, -200.0],
+        [100.0, 1200.0, 1200.0],
+        Some(0),
+    );
+    let buitenblad = element(
+        "u",
+        IfcSoort::Wand,
+        [-240.0, -200.0, -200.0],
+        [-140.0, 1200.0, 1200.0],
+        Some(0),
+    );
+    let inv = invoer(
+        [-500.0, -200.0, -200.0],
+        [700.0, 1200.0, 1200.0],
+        vec![
+            binnenblad,
+            buitenblad,
+            ruimte("r", [100.0, -200.0, -200.0], [700.0, 1200.0, 1200.0]),
+        ],
+    );
+    let r = rooster_uit_ifc(&inv).unwrap();
+    let buiten: Vec<_> = r
+        .bevindingen
+        .iter()
+        .filter(|b| b.code == "buitenlucht_gebied")
+        .collect();
+    assert_eq!(
+        buiten.len(),
+        2,
+        "{:?}",
+        buiten.iter().map(|b| &b.tekst).collect::<Vec<_>>()
+    );
+    assert!(buiten.iter().all(|b| b.ernst == Ernst::Waarschuwing));
+    assert!(buiten.iter().any(|b| b.tekst.contains("spouw")));
 }
