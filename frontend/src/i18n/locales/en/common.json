@@ -1466,7 +1466,8 @@
       },
       "buitenBereik": "Temperatures outside this range get the end colour.",
       "eigenMin": "Lower limit of the colour scale [°C]",
-      "eigenMax": "Upper limit of the colour scale [°C]"
+      "eigenMax": "Upper limit of the colour scale [°C]",
+      "adiabatisch": "adiabatic"
     },
     "verwijder": "Remove",
     "bestandFout": "File not opened: {{fout}}",

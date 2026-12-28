@@ -197,6 +197,19 @@ export function Detail3d() {
                 const v = e.target.value as VoorbeeldSoort | "";
                 if (v) vervang(maakVoorbeeld(v));
               }}
+              onKeyDown={(e) => {
+                // Op Windows wisselt een pijltoets op een gesloten keuzelijst meteen de waarde en zou
+                // een eigen detail zonder bevestiging overschreven worden: open in plaats daarvan de lijst.
+                if (!e.altKey && ["ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"].includes(e.key)) {
+                  e.preventDefault();
+                  const el = e.currentTarget as HTMLSelectElement & { showPicker?: () => void };
+                  try {
+                    el.showPicker?.();
+                  } catch {
+                    /* niet ondersteund: de gebruiker opent de lijst met de muis of Alt+pijl */
+                  }
+                }
+              }}
             >
               <option value="">{t("detail3d.voorbeeldKies")}</option>
               {VOORBEELDEN.map((v) => (

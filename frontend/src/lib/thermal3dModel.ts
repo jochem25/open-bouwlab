@@ -250,19 +250,24 @@ export function randLuchtzijde(detail: Pick<Detail3d, "blokken">, r: Rand3d): 1 
     }
     return bovenste !== null && (rekenLambda3d(bovenste) ?? 1) > 0;
   };
-  let stemmen = 0;
-  for (const fh of [0.25, 0.5, 0.75]) {
-    for (const fv of [0.25, 0.5, 0.75]) {
-      const p: Record<As, number> = { x: 0, y: 0, z: 0 };
-      p[h] = r[`${h}1`] + fh * (r[`${h}2`] - r[`${h}1`]);
-      p[v] = r[`${v}1`] + fv * (r[`${v}2`] - r[`${v}1`]);
-      const hoog = materiaalOp({ ...p, [as]: plaats + eps });
-      const laag = materiaalOp({ ...p, [as]: plaats - eps });
-      if (laag && !hoog) stemmen += 1;
-      else if (hoog && !laag) stemmen -= 1;
+  // Eerst 3x3 punten; geeft dat geen uitslag (bijvoorbeeld een doorbreking die het hele
+  // middenstuk van het vlak beslaat, gemeten 28-12-2026), dan 9x9.
+  for (const n of [3, 9]) {
+    let stemmen = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const p: Record<As, number> = { x: 0, y: 0, z: 0 };
+        p[h] = r[`${h}1`] + ((i + 0.5) / n) * (r[`${h}2`] - r[`${h}1`]);
+        p[v] = r[`${v}1`] + ((j + 0.5) / n) * (r[`${v}2`] - r[`${v}1`]);
+        const hoog = materiaalOp({ ...p, [as]: plaats + eps });
+        const laag = materiaalOp({ ...p, [as]: plaats - eps });
+        if (laag && !hoog) stemmen += 1;
+        else if (hoog && !laag) stemmen -= 1;
+      }
     }
+    if (stemmen !== 0) return stemmen > 0 ? 1 : -1;
   }
-  return stemmen > 0 ? 1 : stemmen < 0 ? -1 : 0;
+  return 0;
 }
 
 /** Omhullende van alle blokken [mm]. */

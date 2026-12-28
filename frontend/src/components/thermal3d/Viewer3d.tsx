@@ -94,6 +94,8 @@ interface Scene3d {
   controls: OrbitControls;
   inhoud: THREE.Group;
   render: () => void;
+  /** Laat de volgende venstermaat-wijziging het beeld weer passend maken (na richtCamera). */
+  herstelPassing: () => void;
 }
 
 interface KoudstePunt {
@@ -139,6 +141,12 @@ function bouwBlokken(detail: Detail3d, clip: THREE.Plane[] | null): THREE.Object
   return uit;
 }
 
+/** Schaalkleur (sRGB, 0..255) als lineaire vertexkleur; three.js leest vertexkleuren in de werkruimte (lineair). */
+function lineaireKleur(rgb: number[]): [number, number, number] {
+  const k = new THREE.Color(rgb[0]! / 255, rgb[1]! / 255, rgb[2]! / 255).convertSRGBToLinear();
+  return [k.r, k.g, k.b];
+}
+
 /** Omtrekvlakjes met oppervlaktetemperatuur als kleur; adiabatische vlakjes grijs. Buiten de schaal krijgt de eindkleur. */
 function bouwOppervlak(veld: T3dVeld, schaal: KleurschaalNaam, tMin: number, tMax: number, clip: THREE.Plane[] | null): THREE.Object3D {
   const n = veld.vlakken.length / VLAK_STRIDE;
@@ -163,7 +171,9 @@ function bouwOppervlak(veld: T3dVeld, schaal: KleurschaalNaam, tMin: number, tMa
     };
     const vier = [hoek(0, 0), hoek(1, 0), hoek(1, 1), hoek(0, 1)];
     const drie = [0, 1, 2, 0, 2, 3];
-    const rgb = rand < 0 ? [KLEUR_ADIABATISCH.r, KLEUR_ADIABATISCH.g, KLEUR_ADIABATISCH.b] : kleurVan(schaal, (t - tMin) / span).map((x) => x / 255);
+    // Zonder omzetting naar lineair kwam het koudste viridis-paars (#440154) als #8d0d9b op het scherm,
+    // lichter dan in de legenda (gemeten 28-12-2026).
+    const rgb = rand < 0 ? [KLEUR_ADIABATISCH.r, KLEUR_ADIABATISCH.g, KLEUR_ADIABATISCH.b] : lineaireKleur(kleurVan(schaal, (t - tMin) / span));
     for (const i of drie) {
       pos[p++] = vier[i]![0]!;
       pos[p++] = vier[i]![1]!;
@@ -238,15 +248,18 @@ function bouwSnede(veld: T3dVeld, as: As, plaats: number, schaal: KleurschaalNaa
 /**
  * Kijkrichting (vanaf het midden) voor "van buiten" of "van binnen": de som van
  * de normalen naar de luchtzijde van de randen met die rol (gewogen met hun
- * oppervlak), met een lichte kanteling; zonder bruikbare randen de vaste
- * standaard (+x, −y, boven). De luchtzijde volgt uit de blokken: bij een
- * binnenhoek ligt het binnenvlak aan de lage kant van het detail maar kijkt het
- * naar de hoge kant (gemeten 28-12-2026: de oude regel "lage kant = −as" gaf
- * voor het hoekvoorbeeld een beeld van buiten).
+ * oppervlak), met een lichte kanteling opzij en omhoog die nooit zo ver gaat dat
+ * de camera achter een van die vlakken komt; zonder bruikbare randen de vaste
+ * standaard. De luchtzijde volgt uit de blokken: bij een binnenhoek ligt het
+ * binnenvlak aan de lage kant van het detail maar kijkt het naar de hoge kant
+ * (gemeten 28-12-2026: de oude regel "lage kant = −as" gaf voor het hoekvoorbeeld
+ * een beeld van buiten, en een vaste kanteling zette de camera bij een laag
+ * hoekdetail achter gevel B).
  */
 function kijkrichting(detail: Detail3d, omhul: NonNullable<ReturnType<typeof omhullende>>, kant: "buiten" | "binnen"): THREE.Vector3 {
   const rol = kant === "buiten" ? detail.buitenId : detail.binnenId;
   const som = new THREE.Vector3();
+  const normalen: THREE.Vector3[] = [];
   for (const r of detail.randen) {
     if (r.omgevingId !== rol) continue;
     const as = randNormaal(r);
@@ -260,14 +273,23 @@ function kijkrichting(detail: Detail3d, omhul: NonNullable<ReturnType<typeof omh
     }
     const n = new THREE.Vector3();
     n.setComponent(i, zijde);
+    normalen.push(n.clone());
     som.add(n.multiplyScalar(randOppervlak(r)));
   }
   if (som.lengthSq() < 1e-12) return kant === "buiten" ? new THREE.Vector3(1, -1.3, 0.9) : new THREE.Vector3(1, 1.3, -0.6);
   som.normalize();
-  // Lichte kanteling zodat ook de aangrenzende vlakken zichtbaar zijn.
-  const schuin = new THREE.Vector3(0.35, -0.45, 0.3);
-  if (Math.abs(som.dot(schuin.clone().normalize())) > 0.95) schuin.set(0.45, 0.35, -0.3);
-  return som.add(schuin).normalize();
+  // Kanteling: horizontaal opzij en iets omhoog (bij een vrijwel verticale kijkrichting opzij in y),
+  // gehalveerd tot elk vlak met deze rol van voren gezien wordt.
+  const op = new THREE.Vector3(0, 0, 1);
+  const opzij = new THREE.Vector3().crossVectors(op, som);
+  if (opzij.lengthSq() < 1e-6) opzij.set(1, 0, 0);
+  opzij.normalize();
+  const omhoog = Math.abs(som.z) > 0.9 ? new THREE.Vector3(0, 1, 0) : op;
+  for (let f = 1; f >= 0.2; f /= 2) {
+    const r = som.clone().addScaledVector(opzij, 0.45 * f).addScaledVector(omhoog, 0.3 * f).normalize();
+    if (normalen.every((n) => r.dot(n) > 0.08)) return r;
+  }
+  return som;
 }
 
 /** Dichtstbijzijnde voorouder die scrolt (overflow-y auto of scroll); null als dat het venster is. */
@@ -289,8 +311,17 @@ function naarBeeld(camera: THREE.Camera, p: { x: number; y: number; z: number },
   return { x: ((v.x + 1) / 2) * breedte, y: ((1 - v.y) / 2) * hoogte };
 }
 
+/**
+ * Richting van de clipnormaal voor een snijvlak langs as `i` op `plaats` [mm]: de kant
+ * waar de camera staat wordt weggesneden, zodat het snijvlak altijd van voren te zien is
+ * (gemeten 28-12-2026: met een vast teken keek je na "Beeld van binnen" tegen de achterkant).
+ */
+function tekenVoor(camera: THREE.Camera, i: number, plaats: number): 1 | -1 {
+  return camera.position.getComponent(i) > plaats * MM ? -1 : 1;
+}
+
 /** Tekent de legenda (balk, streepjes, kop) op een 2D-canvas; `s` is de schaalfactor (device pixels). */
-function tekenLegenda(ctx: CanvasRenderingContext2D, stand: BeeldStand, x0: number, y0: number, breedte: number, s: number) {
+function tekenLegenda(ctx: CanvasRenderingContext2D, stand: BeeldStand, x0: number, y0: number, breedte: number, s: number, tweedeRegel: boolean) {
   const g = stand.grenzen;
   if (!g) return;
   ctx.font = `${12 * s}px sans-serif`;
@@ -320,17 +351,19 @@ function tekenLegenda(ctx: CanvasRenderingContext2D, stand: BeeldStand, x0: numb
     ctx.fillText(v.toFixed(1), x, balkY + balkH + 6 * s);
   });
   if (stand.punt) {
-    const px = x0 + breedte + 24 * s;
+    // Naast de balk; past de tekst daar niet (smalle uitsnede, lang label), dan op een tweede regel.
+    const px = tweedeRegel ? x0 + 6 * s : x0 + breedte + 24 * s;
+    const py = tweedeRegel ? balkY + balkH + 28 * s : balkY + balkH / 2;
     ctx.fillStyle = KLEUR_KOUDSTE;
     ctx.globalAlpha = stand.punt.verborgen ? 0.4 : 1;
     ctx.beginPath();
-    ctx.arc(px, balkY + balkH / 2, 5 * s, 0, Math.PI * 2);
+    ctx.arc(px, py, 5 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.fillStyle = "#1c1917";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(stand.koudsteLabel, px + 10 * s, balkY + balkH / 2);
+    ctx.fillText(stand.koudsteLabel, px + 10 * s, py);
   }
 }
 
@@ -350,6 +383,10 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
   const [verberg, setVerberg] = useState(true);
   const [toonKoudste, setToonKoudste] = useState(true);
   const [weergave, setWeergave] = useState<Weergave3d>(laadWeergave);
+  /** Tekst in de velden voor eigen grenzen; apart van de getalwaarde zodat "-" en een leeg veld te typen zijn. */
+  const [eigenTekst, setEigenTekst] = useState(() => ({ eigenMin: String(weergave.eigenMin), eigenMax: String(weergave.eigenMax) }));
+  /** Richting van de clipnormaal van het snijvlak; volgt de camera (zie tekenVoor). */
+  const [kijkTeken, setKijkTeken] = useState<1 | -1>(-1);
 
   // Hoogte van het beeldvlak: wat er in het scrollvenster onder de bovenkant van het kader over is,
   // min de legenda; zo past het beeld bij elke schermhoogte zonder scrollen (ondergrens 340 px).
@@ -365,7 +402,16 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     };
     meet();
     window.addEventListener("resize", meet);
-    return () => window.removeEventListener("resize", meet);
+    // Ook opnieuw meten als de inhoud van het scrollvenster van hoogte verandert (voorbeeldmaten
+    // openklappen, extra knoppenregel): dan verschuift de bovenkant van het kader.
+    const el = kader.current;
+    const inhoud = (el ? scrollOuder(el)?.firstElementChild : null) ?? document.body;
+    const ro = new ResizeObserver(() => meet());
+    ro.observe(inhoud);
+    return () => {
+      window.removeEventListener("resize", meet);
+      ro.disconnect();
+    };
   }, [hoogte]);
 
   useEffect(() => {
@@ -388,14 +434,17 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     [veld, binnenRanden, weergave.schaalModus, weergave.eigenMin, weergave.eigenMax],
   );
 
-  /** Snijvlak: as, plaats [mm] en de richting van de clipnormaal (verbergt de kant waar de camera standaard staat: +x, −y, +z). */
+  /** Snijvlak: as, plaats [mm] en de richting van de clipnormaal (verbergt de kant waar de camera staat). */
   const snede = useMemo(() => {
     if (!snedeAs || !omhul) return null;
     const i = ASSEN.indexOf(snedeAs);
     const plaats = omhul.min[i]! + snedeFractie * (omhul.max[i]! - omhul.min[i]!);
-    const teken: 1 | -1 = snedeAs === "y" ? 1 : -1;
+    const cam = scene3d.current?.camera;
+    const teken: 1 | -1 = cam ? tekenVoor(cam, i, plaats) : kijkTeken;
     return { as: snedeAs, i, plaats, teken };
-  }, [snedeAs, snedeFractie, omhul]);
+  }, [snedeAs, snedeFractie, omhul, kijkTeken]);
+  /** De temperatuurlegenda hoort alleen bij een beeld met temperaturen: oppervlak, of materialen met een snijvlak. */
+  const legendaZichtbaar = veld !== null && grenzen !== null && (modus === "oppervlak" || snede !== null);
   /** Koudste punt binnen, met de vlag of het achter het snijvlak ligt (dan gedempt getoond). */
   const punt = useMemo<KoudstePunt | null>(() => {
     if (!toonKoudste || !uitvoer?.tsi_min) return null;
@@ -433,15 +482,21 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       naRender.current?.();
     };
     controls.addEventListener("change", render);
+    // Heeft de gebruiker gedraaid, verschoven of gezoomd, dan blijft dat beeld staan bij een
+    // venstermaat-wijziging (alleen de beeldverhouding volgt); anders blijft het detail passend.
+    const bewoog = { v: false };
+    controls.addEventListener("start", () => {
+      bewoog.v = true;
+    });
     const maat = () => {
       const w = el.clientWidth || 600;
       const h = el.clientHeight || 420;
-      renderer.setSize(w, h, false);
+      // Met CSS-maat: zonder die maat is het canvas bij schermschaling (dpr 1,25 of 1,5) groter dan het kader.
+      renderer.setSize(w, h, true);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      // Zelfde kijkrichting, afstand opnieuw passend bij de nieuwe venstermaat.
       const o = omhulRef.current;
-      if (o) {
+      if (o && !bewoog.v) {
         const richting = camera.position.clone().sub(controls.target);
         pasCamera(camera, doosVan(o), richting, MARGE);
         controls.update();
@@ -451,7 +506,17 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     const ro = new ResizeObserver(maat);
     ro.observe(el);
     maat();
-    scene3d.current = { renderer, scene, camera, controls, inhoud, render };
+    scene3d.current = {
+      renderer,
+      scene,
+      camera,
+      controls,
+      inhoud,
+      render,
+      herstelPassing: () => {
+        bewoog.v = false;
+      },
+    };
     return () => {
       ro.disconnect();
       controls.dispose();
@@ -506,12 +571,18 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       // zodat label en legenda op 150 mm rapportbreedte leesbaar blijven.
       const schaal = Math.max(vol.W / Math.max(1, src.clientWidth || vol.W), W / 700);
       const st = stand.current;
-      const LEG = st.grenzen ? Math.round(56 * schaal) : 0;
       const c = document.createElement("canvas");
       c.width = W;
-      c.height = H + LEG;
+      c.height = H;
       const ctx = c.getContext("2d");
       if (!ctx) return null;
+      // Legenda: balk links, koudste punt ernaast; past dat niet binnen de uitsnede, dan op een tweede regel.
+      const balkB = Math.min(W * 0.45, 320 * schaal);
+      ctx.font = `${11 * schaal}px sans-serif`;
+      const koudsteB = st.punt ? ctx.measureText(st.koudsteLabel).width + 34 * schaal : 0;
+      const tweedeRegel = st.punt !== null && 12 * schaal + balkB + koudsteB > W - 12 * schaal;
+      const LEG = st.grenzen ? Math.round((tweedeRegel ? 78 : 56) * schaal) : 0;
+      c.height = H + LEG;
       ctx.fillStyle = ACHTERGROND_CSS;
       ctx.fillRect(0, 0, W, H + LEG);
       ctx.drawImage(src, x0, y0, W, H, 0, 0, W, H);
@@ -523,8 +594,9 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
           ctx.font = `bold ${12 * schaal}px sans-serif`;
           const b = ctx.measureText(tekst).width + 10 * schaal;
           const hh = 18 * schaal;
-          const x = Math.min(W - b - 2, p.x + 10 * schaal);
-          const y = Math.max(2, p.y - hh - 8 * schaal);
+          // Binnen de uitsnede houden, ook als het punt zelf buiten beeld ligt.
+          const x = Math.max(2, Math.min(W - b - 2, p.x + 10 * schaal));
+          const y = Math.max(2, Math.min(H - hh - 2, p.y - hh - 8 * schaal));
           ctx.globalAlpha = st.punt.verborgen ? 0.6 : 0.92;
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(x, y, b, hh);
@@ -542,7 +614,7 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
           ctx.fillText(tekst, x + 5 * schaal, y + hh / 2);
         }
       }
-      if (LEG) tekenLegenda(ctx, st, 12 * schaal, H + 6 * schaal, Math.min(W * 0.45, 320 * schaal), schaal);
+      if (LEG) tekenLegenda(ctx, st, 12 * schaal, H + 6 * schaal, balkB, schaal, tweedeRegel);
       return { dataUrl: c.toDataURL("image/png"), bijschrift: st.bijschrift };
     };
     return () => {
@@ -556,6 +628,7 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     (kant: "buiten" | "binnen") => {
       const s = scene3d.current;
       if (!s || !omhul) return;
+      s.herstelPassing();
       const { midden } = pasCamera(s.camera, doosVan(omhul), kijkrichting(detail, omhul, kant), MARGE);
       s.controls.target.copy(midden);
       s.controls.update();
@@ -643,18 +716,22 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     const koudsteLabel = punt ? `${t("detail3d.beeld.koudstePunt")} ${graden(punt.t)}${punt.verborgen ? ` (${t("detail3d.beeld.koudsteVerborgen")})` : ""}` : "";
     const legendaKop = grenzen ? `${t("detail3d.beeld.legenda")} — ${modusLabel}: ${graden(grenzen.min)} … ${graden(grenzen.max)}` : "";
     stand.current = {
-      grenzen,
+      grenzen: legendaZichtbaar ? grenzen : null,
       schaalNaam,
       punt,
       legendaKop,
       koudsteLabel,
-      bijschrift: grenzen ? `${legendaKop}; ${t(`detail2d.weergave.schaal.${schaalNaam}`)}. ${t("detail3d.beeld.buitenBereik")}${punt ? ` ${koudsteLabel}.` : ""}` : "",
+      bijschrift: legendaZichtbaar && grenzen ? `${legendaKop}; ${t(`detail2d.weergave.schaal.${schaalNaam}`)}. ${t("detail3d.beeld.buitenBereik")}${punt ? ` ${koudsteLabel}.` : ""}` : "",
     };
-    // Label van het koudste punt volgt de camera.
+    // Na elke render: clipkant van het snijvlak aan de camera aanpassen en het label van het koudste punt verplaatsen.
     naRender.current = () => {
       const el = label.current;
       const sc = scene3d.current;
       if (!el || !sc) return;
+      if (snede) {
+        const tk = tekenVoor(sc.camera, snede.i, snede.plaats);
+        if (tk !== snede.teken) setKijkTeken(tk);
+      }
       if (!punt) {
         el.style.display = "none";
         return;
@@ -670,7 +747,7 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       el.style.top = `${Math.round(p.y) - 26}px`;
     };
     s.render();
-  }, [detail, veld, modus, snede, isothermen, verberg, punt, weergave.schaalNaam, grenzen, veldBereik, omhul, t]);
+  }, [detail, veld, modus, snede, isothermen, verberg, punt, weergave.schaalNaam, grenzen, legendaZichtbaar, veldBereik, omhul, t]);
 
   const streepjes = grenzen ? legendaStreepjes(grenzen.min, grenzen.max, 5) : [];
   const stappen = 10;
@@ -679,12 +756,15 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       type="number"
       step={0.5}
       className="w-16 rounded border border-[var(--oaec-border)] bg-[var(--oaec-bg-input)] px-1 py-0.5 text-on-surface tabular-nums"
-      value={weergave[sleutel]}
+      value={eigenTekst[sleutel]}
       aria-label={t(`detail3d.beeld.${sleutel}`)}
       onChange={(e) => {
-        const v = Number(e.target.value);
-        if (e.target.value !== "" && Number.isFinite(v)) setWeergave((w) => ({ ...w, [sleutel]: v }));
+        const tekst = e.target.value;
+        setEigenTekst((o) => ({ ...o, [sleutel]: tekst }));
+        const v = Number(tekst);
+        if (tekst.trim() !== "" && Number.isFinite(v)) setWeergave((w) => ({ ...w, [sleutel]: v }));
       }}
+      onBlur={() => setEigenTekst((o) => ({ ...o, [sleutel]: String(weergave[sleutel]) }))}
     />
   );
 
@@ -755,7 +835,7 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
         </div>
       </div>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2 text-xs text-on-surface-secondary">
-        {veld && grenzen && (
+        {legendaZichtbaar && grenzen && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="legenda-3d">
             <label className="flex items-center gap-1">
               {t("detail3d.beeld.legenda")}
@@ -811,7 +891,7 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
               {punt?.verborgen && <span className="text-on-surface-muted">({t("detail3d.beeld.koudsteVerborgen")})</span>}
             </span>
             <span className="flex items-center gap-1">
-              <span className="inline-block h-3 w-3" style={{ background: "#d6d3d1" }} /> adiabatisch
+              <span className="inline-block h-3 w-3" style={{ background: "#d6d3d1" }} /> {t("detail3d.beeld.adiabatisch")}
             </span>
           </div>
         )}

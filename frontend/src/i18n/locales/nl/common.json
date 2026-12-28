@@ -1466,7 +1466,8 @@
       },
       "buitenBereik": "Temperaturen buiten dit bereik krijgen de eindkleur.",
       "eigenMin": "Ondergrens kleurschaal [°C]",
-      "eigenMax": "Bovengrens kleurschaal [°C]"
+      "eigenMax": "Bovengrens kleurschaal [°C]",
+      "adiabatisch": "adiabatisch"
     },
     "verwijder": "Verwijderen",
     "bestandFout": "Bestand niet geopend: {{fout}}",

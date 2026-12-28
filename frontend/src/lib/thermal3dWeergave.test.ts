@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import { type T3dVeld, VLAK_STRIDE } from "../types/thermal3d";
-import { achterSnede, bereikVlakken, legendaStreepjes, schaalGrenzen } from "./thermal3dBeeld";
+import { achterSnede, bereikVlakken, legendaStreepjes, SPREIDING_MIN, schaalGrenzen } from "./thermal3dBeeld";
 import { beeldvulling, hoekpunten, pasCamera } from "./thermal3dCamera";
 import { randLuchtzijde, voorbeeldBalkDoorGevel, voorbeeldHoekMetDak } from "./thermal3dModel";
 
@@ -52,6 +52,18 @@ describe("kleurschaalgrenzen", () => {
     expect(schaalGrenzen(veld(), new Set([0]), "eigen", { min: Number.NaN, max: 10 }).bron).toBe("detail");
   });
 
+  it("rekenruis krijgt geen kleurschaal: binnen valt terug, het hele detail krijgt een vast bandje (review 28-12)", () => {
+    const v = veld();
+    v.vlakken[0 * VLAK_STRIDE + 7] = 18.70001;
+    v.vlakken[1 * VLAK_STRIDE + 7] = 18.70002;
+    expect(schaalGrenzen(v, new Set([0]), "binnen", { min: 0, max: 20 }).bron).toBe("detail");
+    const vlak: T3dVeld = { ...v, t: new Float32Array([5, 5]), vlakken: new Float32Array(v.vlakken.length) };
+    for (let f = 0; f < 4; f++) vlak.vlakken[f * VLAK_STRIDE + 7] = 5;
+    const g = schaalGrenzen(vlak, new Set([0]), "detail", { min: 0, max: 20 });
+    expect(g.max - g.min).toBeCloseTo(2 * SPREIDING_MIN, 9);
+    expect((g.min + g.max) / 2).toBeCloseTo(5, 9);
+    expect(new Set(legendaStreepjes(g.min, g.max, 5).map((s) => s.toFixed(2))).size).toBe(5);
+  });
   it("legendastreepjes lopen van min tot en met max", () => {
     expect(legendaStreepjes(18, 20, 5)).toEqual([18, 18.5, 19, 19.5, 20]);
     expect(legendaStreepjes(5, 5, 5)).toEqual([5]);
@@ -96,6 +108,12 @@ describe("luchtzijde van een rand", () => {
     expect(z("binnen balk boven")).toBe(1);
     expect(z("binnen balk onder")).toBe(-1);
   });
+  it("balk die het hele middenstuk van het gevelvlak beslaat: het fijnere raster beslist alsnog (review 28-12)", () => {
+    const d = voorbeeldBalkDoorGevel({ breedteGevel: 400, hoogteGevel: 600, uitkraging: 0 });
+    const z = (naam: string) => randLuchtzijde(d, d.randen.find((r) => r.naam === naam)!);
+    expect(z("binnen gevel")).toBe(1);
+    expect(z("buiten gevel")).toBe(-1);
+  });
   it("rand die niet op een asvlak ligt of vrij in de lucht hangt geeft 0", () => {
     const d = voorbeeldHoekMetDak();
     const r = { ...d.randen[0]!, x2: d.randen[0]!.x2 + 10 };
@@ -127,6 +145,28 @@ describe("camera vult het beeldvlak", () => {
         const z = h.clone().project(camera).z;
         expect(z).toBeGreaterThan(-1);
         expect(z).toBeLessThan(1);
+      }
+    }
+  });
+
+  it("langwerpig detail: ook langs de lange as en schuin staat het verste hoekpunt op de marge en de camera buiten de doos (review 28-12)", () => {
+    const lang = { min: [0, 0, 0] as [number, number, number], max: [3, 0.3, 0.3] as [number, number, number] };
+    for (const r of [new THREE.Vector3(1, 0, 0), new THREE.Vector3(1.35, -0.45, 0.3), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.05, 1, 0.1)]) {
+      for (const aspect of [2.8, 1, 0.6]) {
+        const camera = new THREE.PerspectiveCamera(40, aspect, 0.01, 100);
+        camera.up.set(0, 0, 1);
+        pasCamera(camera, lang, r, 0.9);
+        const m = beeldvulling(camera, lang);
+        expect(m).toBeGreaterThan(0.895);
+        expect(m).toBeLessThan(0.905);
+        const p = camera.position;
+        const binnen = p.x > 0 && p.x < 3 && p.y > 0 && p.y < 0.3 && p.z > 0 && p.z < 0.3;
+        expect(binnen).toBe(false);
+        for (const h of hoekpunten(lang)) {
+          const z = h.clone().project(camera).z;
+          expect(z).toBeGreaterThan(-1);
+          expect(z).toBeLessThan(1);
+        }
       }
     }
   });

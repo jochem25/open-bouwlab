@@ -144,17 +144,32 @@ export interface SchaalGrenzen {
  * `binnenRanden`; zonder zulke vlakjes terugval op `detail`. `eigen`: de
  * opgegeven grenzen als die eindig zijn en min < max; anders terugval.
  */
+/**
+ * Kleinste spreiding [K] die als kleurschaal geldt; daaronder is het verschil
+ * rekenruis (een vlakke wand zonder koudebrug) en zou de volle schaal over
+ * 0,00001 K lopen met vijf gelijke getallen in de legenda.
+ */
+export const SPREIDING_MIN = 0.05;
+
 export function schaalGrenzen(veld: T3dVeld, binnenRanden: ReadonlySet<number>, modus: SchaalModus, eigen: { min: number; max: number }): SchaalGrenzen {
   if (modus === "eigen" && Number.isFinite(eigen.min) && Number.isFinite(eigen.max) && eigen.min < eigen.max) {
     return { min: eigen.min, max: eigen.max, modus, bron: "eigen" };
   }
   if (modus === "binnen") {
     const b = bereikVlakken(veld, binnenRanden);
-    if (b && b[1] > b[0]) return { min: b[0], max: b[1], modus, bron: "binnen" };
+    if (b && b[1] - b[0] >= SPREIDING_MIN) return { min: b[0], max: b[1], modus, bron: "binnen" };
   }
   const [cMin, cMax] = bereik(veld);
   const v = bereikVlakken(veld, null) ?? [cMin, cMax];
-  return { min: Math.min(cMin, v[0]), max: Math.max(cMax, v[1]), modus, bron: "detail" };
+  let min = Math.min(cMin, v[0]);
+  let max = Math.max(cMax, v[1]);
+  if (!(max - min >= SPREIDING_MIN)) {
+    // Alles (vrijwel) even warm: een vast bandje rond het gemiddelde, zodat de legenda leesbaar blijft.
+    const mid = (min + max) / 2;
+    min = mid - SPREIDING_MIN;
+    max = mid + SPREIDING_MIN;
+  }
+  return { min, max, modus, bron: "detail" };
 }
 
 /**
