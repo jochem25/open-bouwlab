@@ -1005,6 +1005,11 @@ export function Viewer3d({ detail, bron: bronProp, veld, uitvoer, beeldRef, hoog
             </span>
             {grenzen.bron !== grenzen.modus && <span className="text-amber-600">{t(`detail3d.beeld.schaalTerugval.${grenzen.modus}`)}</span>}
             {grenzen.bron !== "detail" && <span className="text-on-surface-muted">{t("detail3d.beeld.buitenBereik")}</span>}
+            {punt && grenzen.bron === "binnen" && (
+              <span className="text-on-surface-muted" data-testid="legenda-hoekpunt">
+                {t("detail3d.beeld.hoekpunt")}.
+              </span>
+            )}
             <span className="flex items-center gap-1">
               <span className="inline-block h-3 w-3 rounded-full" style={{ background: KLEUR_KOUDSTE, opacity: punt?.verborgen ? 0.4 : 1 }} />
               {punt ? `${t("detail3d.beeld.koudstePunt")} ${graden(punt.t)}` : t("detail3d.beeld.koudstePunt")}
