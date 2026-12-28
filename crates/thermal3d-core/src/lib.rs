@@ -25,12 +25,13 @@
 #![forbid(unsafe_code)]
 
 mod berekening;
+pub mod ifc;
 mod model;
 mod oplosser;
 mod raster;
 mod rooster;
 
-pub use berekening::{bereken, bereken_rooster, Resultaat};
+pub use berekening::{bereken, bereken_rooster, bereken_rooster_vlakken, Resultaat};
 pub use model::{
     Blok, DeelLijn, DeelVlak, Invoer, Meetpunt, Omgeving, OmgevingResultaat, Oplosserinfo, Punt,
     Rand, RandResultaat, RasterInstelling, RoosterInfo, Uitvoer, Veld, Verfijning, Vlak,

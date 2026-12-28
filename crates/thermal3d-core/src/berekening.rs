@@ -6,6 +6,7 @@ use crate::model::{
 };
 use crate::oplosser::Stelsel;
 use crate::raster::MAAT_TOLERANTIE;
+use crate::ifc::Randvlak;
 use crate::rooster::Rooster;
 use crate::{Fout, DISCLAIMER};
 
@@ -94,7 +95,10 @@ fn binnen_buiten(inv: &Invoer) -> Result<(usize, usize), Fout> {
     Ok((binnen, buiten))
 }
 
-fn controleer(inv: &Invoer, met_blokken: bool) -> Result<(), Fout> {
+/// `randgeometrie`: de randen zijn rechthoeken op assenvlakken (blokken- en
+/// roosterpad); `false` bij expliciete randvlakken per celzijde (IFC-pad), dan
+/// tellen alleen omgeving en Rs van elke rand.
+fn controleer(inv: &Invoer, met_blokken: bool, randgeometrie: bool) -> Result<(), Fout> {
     let eindig = |v: &[f64]| v.iter().all(|x| x.is_finite());
     if inv.omgevingen.len() < 2 {
         return Err(fout("minstens twee omgevingen nodig"));
@@ -155,7 +159,7 @@ fn controleer(inv: &Invoer, met_blokken: bool) -> Result<(), Fout> {
         .iter()
         .filter(|d| **d <= MAAT_TOLERANTIE)
         .count();
-        if nul != 1 {
+        if randgeometrie && nul != 1 {
             return Err(fout(format!(
                 "{wie}: moet een vlak evenwijdig aan een assenvlak zijn (precies een maat 0)"
             )));
@@ -214,9 +218,9 @@ fn controleer(inv: &Invoer, met_blokken: bool) -> Result<(), Fout> {
 
 /// Blokken op een eigen rooster.
 pub fn bereken(invoer: &Invoer) -> Result<Resultaat, Fout> {
-    controleer(invoer, true)?;
+    controleer(invoer, true, true)?;
     let rooster = Rooster::uit_blokken(&invoer.blokken, &invoer.randen, &invoer.raster)?;
-    let mut res = bereken_op(invoer, rooster)?;
+    let mut res = bereken_op(invoer, rooster, None)?;
     if invoer.controle_verfijning {
         let raster = RasterInstelling {
             verfijning: invoer.raster.verfijning * 2,
@@ -224,7 +228,7 @@ pub fn bereken(invoer: &Invoer) -> Result<Resultaat, Fout> {
         };
         // De controle mag het resultaat zelf niet blokkeren.
         match Rooster::uit_blokken(&invoer.blokken, &invoer.randen, &raster)
-            .and_then(|r| bereken_op(invoer, r))
+            .and_then(|r| bereken_op(invoer, r, None))
         {
             Ok(fijn) => res.uitvoer.verfijning = Some(vergelijk(&res.uitvoer, &fijn.uitvoer)),
             Err(e) => res.uitvoer.waarschuwingen.push(format!(
@@ -238,9 +242,35 @@ pub fn bereken(invoer: &Invoer) -> Result<Resultaat, Fout> {
 /// Een al gevuld rooster (bijvoorbeeld uit een IFC-model); `invoer.blokken`
 /// wordt niet gebruikt en de verfijningscontrole niet uitgevoerd.
 pub fn bereken_rooster(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
-    controleer(invoer, false)?;
+    controleer(invoer, false, true)?;
     rooster.controleer()?;
-    bereken_op(invoer, rooster)
+    bereken_op(invoer, rooster, None)
+}
+
+/// Een gevuld rooster met expliciete randvlakken per celzijde (IFC-pad): elke
+/// `Randvlak` wijst met `rand` naar een rand in `invoer.randen`, waarvan alleen
+/// omgeving en Rs tellen (de rechthoek wordt niet gebruikt). Een celzijde op
+/// de omtrek zonder randvlak is adiabatisch. `invoer.blokken` blijft leeg.
+pub fn bereken_rooster_vlakken(
+    invoer: &Invoer,
+    rooster: Rooster,
+    vlakken: &[Randvlak],
+) -> Result<Resultaat, Fout> {
+    controleer(invoer, false, false)?;
+    rooster.controleer()?;
+    for f in vlakken {
+        if f.rand as usize >= invoer.randen.len() {
+            return Err(fout(format!(
+                "randvlak verwijst naar rand {} maar er zijn {} randen",
+                f.rand,
+                invoer.randen.len()
+            )));
+        }
+        if f.cel as usize >= rooster.lambda.len() || f.zijde > 5 {
+            return Err(fout("randvlak buiten het rooster"));
+        }
+    }
+    bereken_op(invoer, rooster, Some(vlakken))
 }
 
 fn vergelijk(grof: &Uitvoer, fijn: &Uitvoer) -> Verfijning {
@@ -402,21 +432,34 @@ impl<'a> Veld3<'a> {
         })
     }
 
-    fn bepaal_omtrek(&mut self) -> Result<(), Fout> {
+    /// Omtrek bepalen: met `vlakken` krijgt elke omtrekzijde de rand uit die
+    /// lijst (anders adiabatisch); zonder wordt per rand-rechthoek gezocht.
+    fn bepaal_omtrek(&mut self, vlakken: Option<&[Randvlak]>) -> Result<(), Fout> {
         let mut omtrek = Vec::new();
         let randen = &self.invoer.randen;
+        let expliciet: Option<std::collections::HashMap<(usize, u8), usize>> = vlakken.map(|v| {
+            v.iter()
+                .map(|f| ((f.cel as usize, f.zijde), f.rand as usize))
+                .collect()
+        });
         for cel in (0..self.rooster.lambda.len()).filter(|c| self.lambda(*c) > 0.0) {
             for zijde in ZIJDEN {
                 if self.buur(cel, zijde).is_some() {
                     continue;
                 }
-                let mut treffers =
-                    (0..randen.len()).filter(|r| self.ligt_op(&randen[*r], cel, zijde));
-                let rand = treffers.next();
-                if let (Some(a), Some(b)) = (rand, treffers.next()) {
-                    let naam = |r: usize| label(&randen[r].naam, "rand", r);
-                    return Err(fout(format!("{} en {} overlappen", naam(a), naam(b))));
-                }
+                let rand = match &expliciet {
+                    Some(kaart) => kaart.get(&(cel, zijde)).copied(),
+                    None => {
+                        let mut treffers =
+                            (0..randen.len()).filter(|r| self.ligt_op(&randen[*r], cel, zijde));
+                        let rand = treffers.next();
+                        if let (Some(a), Some(b)) = (rand, treffers.next()) {
+                            let naam = |r: usize| label(&randen[r].naam, "rand", r);
+                            return Err(fout(format!("{} en {} overlappen", naam(a), naam(b))));
+                        }
+                        rand
+                    }
+                };
                 omtrek.push(Omtrekzijde { cel, zijde, rand });
             }
         }
@@ -656,7 +699,8 @@ impl<'a> Veld3<'a> {
     }
 }
 
-fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
+fn bereken_op(invoer: &Invoer, rooster: Rooster, vlakken: Option<&[Randvlak]>) -> Result<Resultaat, Fout> {
+    let randgeometrie = vlakken.is_none();
     let (i_binnen, i_buiten) = binnen_buiten(invoer)?;
     let (t_binnen, t_buiten) = (invoer.omgevingen[i_binnen].t, invoer.omgevingen[i_buiten].t);
     let t_laagste = invoer
@@ -673,7 +717,7 @@ fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
     let naam_buiten = invoer.omgevingen[i_buiten].naam.clone();
 
     let mut veld = Veld3::nieuw(invoer, rooster);
-    veld.bepaal_omtrek()?;
+    veld.bepaal_omtrek(vlakken)?;
     veld.controleer_samenhang()?;
     let (iteraties, residu) = veld.los_op(t_buiten)?;
 
@@ -760,6 +804,10 @@ fn bereken_op(invoer: &Invoer, rooster: Rooster) -> Result<Resultaat, Fout> {
         }
     }
     for (r, uit) in invoer.randen.iter().zip(&randen) {
+        if !randgeometrie {
+            // Randklassen zonder rechthoek: een klasse zonder vlakken is gewoon niet aanwezig.
+            continue;
+        }
         let maten = [
             (r.x2 - r.x1).abs(),
             (r.y2 - r.y1).abs(),

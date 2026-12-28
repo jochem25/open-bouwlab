@@ -14,8 +14,12 @@
 //!      x1, y1, z1, t;
 //! 4. de aanroeper leest het JSON-antwoord en geeft het vrij met `t3d_vrij(ptr, len)`.
 //!
+//! Het IFC-pad (rooster uit driehoeken, randklassen) staat in `ifc.rs`.
+//!
 //! Alleen op wasm32: daar is een pointer 32 bits en past hij in de u64.
 #![cfg(target_arch = "wasm32")]
+
+mod ifc;
 
 use std::cell::RefCell;
 
@@ -54,6 +58,11 @@ impl From<Veld> for Buffers {
     }
 }
 
+/// Houdt het veld van een berekening vast voor `t3d_veld_*` en `t3d_vlakken`.
+pub(crate) fn zet_veld(veld: Veld) {
+    VELD.with(|v| *v.borrow_mut() = Some(veld.into()));
+}
+
 fn antwoord(json: &[u8]) -> String {
     let resultaat = std::str::from_utf8(json)
         .map_err(|e| e.to_string())
@@ -61,7 +70,7 @@ fn antwoord(json: &[u8]) -> String {
         .and_then(|invoer| thermal3d_core::bereken(&invoer).map_err(|e| e.to_string()));
     match resultaat {
         Ok(res) => {
-            VELD.with(|v| *v.borrow_mut() = Some(res.veld.into()));
+            zet_veld(res.veld);
             match serde_json::to_string(&res.uitvoer) {
                 Ok(u) => format!("{{\"ok\":{u}}}"),
                 Err(e) => serde_json::json!({ "fout": e.to_string() }).to_string(),
