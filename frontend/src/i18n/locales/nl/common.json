@@ -121,7 +121,8 @@
     "trap": "Trapontwerper",
     "zaagplan1d": "Latten en balken (1D)",
     "zaagplan2d": "Platen (2D)",
-    "detail3d": "3D-detail (indicatief)"
+    "detail3d": "3D-detail (indicatief)",
+    "detail3dIfc": "3D-detail uit IFC (indicatief)"
   },
   "beng": {
     "import": {
@@ -1480,5 +1481,126 @@
     "chiVerouderd": "χ wordt niet getoond: blokken of randen zijn gewijzigd nadat de delen zijn bepaald. Bevestig de delen bij de tabellen.",
     "fHint": "Bepaald met de Rs van de binnenranden ({{rsi}} m²·K/W). Voor een schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit: zet die op de binnenranden en reken apart.",
     "cellenMetControle": "Inclusief de controle met verfijnd rooster (8× zoveel cellen)."
+  },
+  "detail3dIfc": {
+    "titel": "3D-detail uit IFC (indicatief)",
+    "ondertitel": "kies een punt in het model, de kubus eromheen wordt doorgerekend",
+    "melding": "Indicatief: de geometrie komt uit het IFC-model en wordt op een rechthoekig rooster gezet. Alleen haakse vlakken; ramen en deuren rekenen niet mee (sponning adiabatisch). Niet normatief gevalideerd (ISO 10211 niet in bezit); geen χ of ψ zonder aftrek van de ongestoorde delen.",
+    "openen": "IFC openen…",
+    "openBezig": "Openen…",
+    "standaard": "Instellingen terug",
+    "geopend": "Model geopend: {{aantal}} elementen met geometrie in {{seconden}} s. Klik in het beeld op het punt van de koudebrug.",
+    "openFout": "IFC niet geopend: {{fout}}",
+    "geenModel": "Nog geen IFC-model geopend. Het bestand blijft in de browser; er wordt niets verstuurd.",
+    "modelInfo": "{{bestand}} · IfcProject {{project}} · {{schema}} · {{elementen}} elementen met geometrie",
+    "punt": "Gekozen punt: x {{x}}, y {{y}}, z {{z}} mm",
+    "geenPunt": "Nog geen punt gekozen: klik in het modelbeeld op de aansluiting.",
+    "kubusMaat": "Kubus (ribbe)",
+    "kierMm": "Kieren sluiten tot",
+    "tBinnen": "Binnen",
+    "tBuiten": "Buiten",
+    "snijvlakWaarschuwing": "De snijvlakken liggen {{afstand}} mm van het punt, dichter dan 1 m (NTA 8800 par. 8.6.2.2.2). Het resultaat geldt met voorbehoud; maak de kubus groter als het rooster dat toelaat.",
+    "uitsnede": "Uitsnede",
+    "roosterBezig": "Rooster maken…",
+    "roosterInfo": "Rooster {{nx}} × {{ny}} × {{nz}} = {{cellen}} cellen ({{materiaal}} met materiaal) in {{seconden}} s. Berekening ongeveer {{rekenSeconden}} s en {{mb}} MB.",
+    "blokkerend": "Blokkerende bevindingen: los ze op (weglaten, materiaal kiezen, kubus verplaatsen) voordat er gerekend wordt.",
+    "resultaatVerouderd": "Rooster, randen of temperaturen zijn gewijzigd na de berekening: reken opnieuw.",
+    "typeOvergeslagen": "{{aantal}}× {{type}} in de kubus doet niet mee (geen bouwkundig element).",
+    "ernst": {
+      "blokkerend": "blokkerend",
+      "waarschuwing": "waarschuwing",
+      "info": "info"
+    },
+    "acties": {
+      "weglaten": "Weglaten",
+      "terugnemen": "Terugnemen",
+      "omdraaien": "Lagen omdraaien",
+      "materiaalKiezen": "Materiaal kiezen",
+      "erkennen": "Gezien"
+    },
+    "soort": {
+      "wand": "wand",
+      "vloer": "vloer",
+      "dak": "dak",
+      "kolom": "kolom",
+      "balk": "balk",
+      "overig": "overig",
+      "ruimte": "ruimte",
+      "opening_gevuld": "sponning (raam/deur)"
+    },
+    "rol": {
+      "binnen": "binnen",
+      "buiten": "buiten",
+      "adiabatisch": "adiabatisch"
+    },
+    "lucht": {
+      "kier": "gesloten kier",
+      "holte": "holte (λ-eq)",
+      "onbepaald": "onbepaalde lucht"
+    },
+    "beeld": {
+      "model": "Model: kies een punt",
+      "rooster": "Rooster in de kubus",
+      "klikUitleg": "Klik op een element om het punt van de koudebrug te kiezen; slepen draait, scrollen zoomt.",
+      "roosterUitleg": "Cellen per materiaal; de kubus is het rekengebied. Na berekenen: oppervlaktetemperaturen en snijvlak.",
+      "anderPunt": "Ander punt kiezen",
+      "naarRooster": "Naar het rooster",
+      "toonLucht": "kieren en holten",
+      "toonElementen": "IFC-elementen erbij"
+    },
+    "bevindingen": {
+      "kop": "Bevindingen",
+      "geen": "Geen bevindingen.",
+      "telling": "{{blokkerend}} blokkerend · {{waarschuwing}} waarschuwing · {{info}} info. Klik op een regel om de plaats in het beeld te zien.",
+      "naarPlaats": "Toon de plaats in het beeld"
+    },
+    "randen": {
+      "kop": "Randen",
+      "uitleg": "De kern bepaalt de randen zelf: vlakken van materiaal naar binnenlucht (IfcSpace) of buitenlucht (lucht die de kubusrand raakt), per richting. De snijvlakken zijn adiabatisch. Rs uit NTA 8800:2025+C1:2026 tabel C.2; per klasse te overschrijven.",
+      "klasse": "Klasse",
+      "rol": "Rol",
+      "vlakjes": "Vlakjes",
+      "binnen_wand": "binnen, wand",
+      "binnen_vloer": "binnen, vloer (stroom omlaag)",
+      "binnen_plafond": "binnen, plafond (stroom omhoog)",
+      "buiten_wand": "buiten, wand",
+      "buiten_boven": "buiten, bovenkant",
+      "buiten_onder": "buiten, onderkant"
+    },
+    "materialen": {
+      "kop": "Materialen",
+      "uitleg": "Elke IFC-materiaalnaam krijgt een λ uit de materialendatabase. Een onzekere koppeling blokkeert tot u kiest; uw keuze wordt per naam bewaard.",
+      "ifcNaam": "IFC-materiaal",
+      "cellen": "Cellen",
+      "keuze": "Database",
+      "herkomst": "Herkomst",
+      "automatisch": "(automatisch gekoppeld)",
+      "kies": "(kies een materiaal)",
+      "voorstel": "Voorstel",
+      "eigen": "Eigen λ…"
+    },
+    "elementen": {
+      "kop": "Elementen in de kubus",
+      "uitleg": "Volumecontrole tegen IfcQuantityVolume (Qto). Laagvolgorde van buiten naar binnen; bij een afgeleide richting kunt u omdraaien.",
+      "naam": "Element",
+      "soort": "Soort",
+      "cellen": "Cellen",
+      "volume": "Volume",
+      "lagen": "Lagen (mm)",
+      "geenQto": "geen Qto",
+      "open": "mesh open",
+      "buiten": "buiten",
+      "binnen": "binnen",
+      "ifcVolgorde": "IFC-volgorde",
+      "omgedraaid": "omgedraaid"
+    },
+    "resultaat": {
+      "l3dUitleg": "warmtestroom door de uitsnede per graad; zonder aftrek van U·A en ψ·l is dit geen χ",
+      "warmtestroom": "Warmtestroom",
+      "oppervlakBinnen": "Oppervlak binnen",
+      "oppervlakBuiten": "Oppervlak buiten",
+      "oplosser": "{{cellen}} cellen met materiaal ({{totaal}} totaal), {{iteraties}} iteraties, balansfout {{balans}}."
+    },
+    "puntUitleg": "Gekozen punt (midden van de kubus); ook in te typen."
   }
 }

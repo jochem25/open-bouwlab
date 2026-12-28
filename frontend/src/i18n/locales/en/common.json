@@ -121,7 +121,8 @@
     "trap": "Stair designer",
     "zaagplan1d": "Battens and beams (1D)",
     "zaagplan2d": "Sheets (2D)",
-    "detail3d": "3D detail (indicative)"
+    "detail3d": "3D detail (indicative)",
+    "detail3dIfc": "3D detail from IFC (indicative)"
   },
   "beng": {
     "import": {
@@ -1480,5 +1481,126 @@
     "chiVerouderd": "χ is not shown: blocks or boundaries changed after the parts were determined. Confirm the parts at the tables.",
     "fHint": "Determined with the Rs of the inside boundaries ({{rsi}} m²·K/W). A mould or condensation check usually uses a higher Rsi (for example 0.25), giving a lower fRsi: set it on the inside boundaries and calculate separately.",
     "cellenMetControle": "Including the refined-grid check (8× as many cells)."
+  },
+  "detail3dIfc": {
+    "titel": "3D detail from IFC (indicative)",
+    "ondertitel": "pick a point in the model; the cube around it is calculated",
+    "melding": "Indicative: the geometry comes from the IFC model and is put on a rectangular grid. Right angles only; windows and doors are not included (reveal adiabatic). Not validated against a standard (ISO 10211 not available); no χ or ψ without subtracting the undisturbed parts.",
+    "openen": "Open IFC…",
+    "openBezig": "Opening…",
+    "standaard": "Reset settings",
+    "geopend": "Model opened: {{aantal}} elements with geometry in {{seconden}} s. Click the thermal bridge point in the view.",
+    "openFout": "IFC not opened: {{fout}}",
+    "geenModel": "No IFC model opened yet. The file stays in the browser; nothing is sent.",
+    "modelInfo": "{{bestand}} · IfcProject {{project}} · {{schema}} · {{elementen}} elements with geometry",
+    "punt": "Chosen point: x {{x}}, y {{y}}, z {{z}} mm",
+    "geenPunt": "No point chosen yet: click the junction in the model view.",
+    "kubusMaat": "Cube (edge)",
+    "kierMm": "Close gaps up to",
+    "tBinnen": "Inside",
+    "tBuiten": "Outside",
+    "snijvlakWaarschuwing": "The cut planes are {{afstand}} mm from the point, closer than 1 m (NTA 8800 par. 8.6.2.2.2). The result holds with reservation; enlarge the cube if the grid allows.",
+    "uitsnede": "Cut-out",
+    "roosterBezig": "Building grid…",
+    "roosterInfo": "Grid {{nx}} × {{ny}} × {{nz}} = {{cellen}} cells ({{materiaal}} with material) in {{seconden}} s. Calculation about {{rekenSeconden}} s and {{mb}} MB.",
+    "blokkerend": "Blocking findings: resolve them (exclude, choose material, move the cube) before calculating.",
+    "resultaatVerouderd": "Grid, boundaries or temperatures changed after the calculation: calculate again.",
+    "typeOvergeslagen": "{{aantal}}× {{type}} in the cube is not included (not a building element).",
+    "ernst": {
+      "blokkerend": "blocking",
+      "waarschuwing": "warning",
+      "info": "info"
+    },
+    "acties": {
+      "weglaten": "Exclude",
+      "terugnemen": "Include again",
+      "omdraaien": "Flip layers",
+      "materiaalKiezen": "Choose material",
+      "erkennen": "Seen"
+    },
+    "soort": {
+      "wand": "wall",
+      "vloer": "floor",
+      "dak": "roof",
+      "kolom": "column",
+      "balk": "beam",
+      "overig": "other",
+      "ruimte": "space",
+      "opening_gevuld": "reveal (window/door)"
+    },
+    "rol": {
+      "binnen": "inside",
+      "buiten": "outside",
+      "adiabatisch": "adiabatic"
+    },
+    "lucht": {
+      "kier": "closed gap",
+      "holte": "cavity (λ-eq)",
+      "onbepaald": "undetermined air"
+    },
+    "beeld": {
+      "model": "Model: pick a point",
+      "rooster": "Grid in the cube",
+      "klikUitleg": "Click an element to choose the thermal bridge point; drag rotates, scroll zooms.",
+      "roosterUitleg": "Cells per material; the cube is the calculation domain. After calculating: surface temperatures and section plane.",
+      "anderPunt": "Pick another point",
+      "naarRooster": "To the grid",
+      "toonLucht": "gaps and cavities",
+      "toonElementen": "show IFC elements"
+    },
+    "bevindingen": {
+      "kop": "Findings",
+      "geen": "No findings.",
+      "telling": "{{blokkerend}} blocking · {{waarschuwing}} warning · {{info}} info. Click a row to see the location in the view.",
+      "naarPlaats": "Show the location in the view"
+    },
+    "randen": {
+      "kop": "Boundaries",
+      "uitleg": "The core determines the boundaries itself: faces from material to indoor air (IfcSpace) or outdoor air (air touching the cube boundary), per direction. The cut planes are adiabatic. Rs from NTA 8800:2025+C1:2026 table C.2; overridable per class.",
+      "klasse": "Class",
+      "rol": "Role",
+      "vlakjes": "Faces",
+      "binnen_wand": "inside, wall",
+      "binnen_vloer": "inside, floor (flow down)",
+      "binnen_plafond": "inside, ceiling (flow up)",
+      "buiten_wand": "outside, wall",
+      "buiten_boven": "outside, top",
+      "buiten_onder": "outside, bottom"
+    },
+    "materialen": {
+      "kop": "Materials",
+      "uitleg": "Each IFC material name gets a λ from the materials database. An uncertain match blocks until you choose; your choice is kept per name.",
+      "ifcNaam": "IFC material",
+      "cellen": "Cells",
+      "keuze": "Database",
+      "herkomst": "Source",
+      "automatisch": "(matched automatically)",
+      "kies": "(choose a material)",
+      "voorstel": "Suggestion",
+      "eigen": "Own λ…"
+    },
+    "elementen": {
+      "kop": "Elements in the cube",
+      "uitleg": "Volume check against IfcQuantityVolume (Qto). Layer order from outside to inside; with a derived direction you can flip it.",
+      "naam": "Element",
+      "soort": "Kind",
+      "cellen": "Cells",
+      "volume": "Volume",
+      "lagen": "Layers (mm)",
+      "geenQto": "no Qto",
+      "open": "mesh open",
+      "buiten": "outside",
+      "binnen": "inside",
+      "ifcVolgorde": "IFC order",
+      "omgedraaid": "flipped"
+    },
+    "resultaat": {
+      "l3dUitleg": "heat flow through the cut-out per kelvin; without subtracting U·A and ψ·l this is not χ",
+      "warmtestroom": "Heat flow",
+      "oppervlakBinnen": "Area inside",
+      "oppervlakBuiten": "Area outside",
+      "oplosser": "{{cellen}} cells with material ({{totaal}} total), {{iteraties}} iterations, balance error {{balans}}."
+    },
+    "puntUitleg": "Chosen point (centre of the cube); can also be typed."
   }
 }

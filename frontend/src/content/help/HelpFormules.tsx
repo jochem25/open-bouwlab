@@ -266,6 +266,51 @@ export function HelpFormules() {
         </ul>
       </Card>
 
+      <Card title="3D-detail uit IFC: L3D en fRsi uit een model (indicatief)">
+        <FormulaBlock
+          formula="L3D = Φ / (T_i − T_e)     fRsi = (T_si,min − T_e) / (T_i − T_e)"
+          reference="Zelfde 3D-kern als het 3D-detail; geometrie uit het IFC-model. Snijvlakken volgens NTA 8800:2025+C1:2026 par. 8.6.2.2.2 (1 m), Rs uit bijlage C tabel C.2, luchtholten volgens bijlage F tabel F.1. Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit)."
+        />
+        <ul className="list-disc space-y-1 pl-5 text-sm text-on-surface-secondary">
+          <li>
+            Werkwijze: open een IFC-bestand (blijft in de browser, niets wordt verstuurd), klik in het model op het punt van de
+            koudebrug of typ de coördinaten, kies de kubusmaat (standaard 2 m: snijvlakken op 1 m). De elementen in de kubus
+            worden uit hun driehoeken op een rechthoekig rooster gezet (lijnen op de omhullende van elk element en op elke
+            laaggrens; daartussen het gewone raster), lagen komen uit IfcMaterialLayerSetUsage, materialen uit de
+            materialendatabase (stellige koppeling automatisch, anders kiest u; de keuze wordt per IFC-naam bewaard).
+          </li>
+          <li>
+            Lucht: elk samenhangend luchtgebied is binnen (in een IfcSpace), buiten (raakt de kubusrand) of ingesloten.
+            Ingesloten lucht tot de kierdrempel (standaard 5 mm, instelbaar) wordt met het buurmateriaal gesloten en gemeld;
+            grotere holten krijgen een equivalente λ uit tabel F.1 (dikte en breedte van de holte) en worden gemeld; lucht
+            die zowel binnen als buiten raakt (een gat) blokkeert. De randen volgen daaruit vanzelf, in zes klassen
+            (binnen wand/vloer/plafond, buiten wand/boven/onder) met Rs uit tabel C.2; per klasse te overschrijven of
+            adiabatisch te zetten. De snijvlakken van de kubus zijn adiabatisch; onder 1 m vanaf het punt waarschuwt het scherm.
+          </li>
+          <li>
+            Bevindingen staan in een lijst met klik-naar-plaats. Blokkerend (geen berekening tot u het oplost): schuin vlak
+            (versie 1 rekent alleen haakse vlakken; laat het element weg of verplaats de kubus), open mesh, onbekend
+            materiaal, gat met luchtpad, geen binnen- of buitenlucht in de kubus. Waarschuwing: overlap van elementen boven
+            1 % (het kleinste element wint), volume dat meer dan 2 % van IfcQuantityVolume afwijkt, laagdikten die meer dan
+            3 mm van de meshdikte afwijken. Info: gesloten kier, holte met λ-eq, afgeleide laagrichting (zonder usage:
+            eerste laag aan de kant het verst van de ruimte; omdraaien kan), weggelaten element, raam of deur in de kubus.
+            Zonder IfcQuantityVolume wordt het volume tegen de laagdikten en de celvulling getoetst; wat niet te controleren
+            is, staat als controle-opmerking bij het element.
+          </li>
+          <li>
+            Ramen en deuren rekenen in versie 1 niet mee: een sponning met raam of deur wordt aan de dagkant adiabatisch
+            afgesloten en gemeld. Het resultaat is dan geen ψ of χ van de kozijnaansluiting. L3D is de warmtestroom door de
+            hele uitsnede per kelvin; een χ of ψ volgt pas na aftrek van de ongestoorde delen, zoals bij het 3D-detail.
+          </li>
+          <li>
+            Validatie (28-12-2026, referentiemodel buiten de repository): dezelfde hoek als blokkenmodel met handmatig
+            opgegeven randen gaf L3D 0,23 % hoger en T_si,min 0,008 K hoger dan het IFC-pad; de binnen- en buitenoppervlakken
+            waren gelijk. Zelfgemaakte vormen in de tests: hoek uit driehoeken gelijk aan het blokkenpad (verschil &lt; 1e-9),
+            vier lagen op 0,5 mm, kier van 3 mm gesloten, holte van 20 mm met λ-eq 0,175 W/(m·K), 1D-vloer op 0,1 %.
+          </li>
+        </ul>
+      </Card>
+
       <Card title="Zaagplan: afval, zaagsnede en ondergrens">
         <p className="text-sm leading-relaxed text-on-surface-secondary">
           Een zaagplan is een inpakprobleem (bin packing), geen normberekening. Een stuk van lengte l neemt in een staaf l + k in,

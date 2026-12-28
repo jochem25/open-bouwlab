@@ -339,6 +339,7 @@ export const NAV_GROUPS: ReadonlyArray<NavGroupSpec> = [
       },
       { to: "/detail-2d", labelKey: "sidebar.detail2d", Icon: IconThermometer },
       { to: "/detail-3d", labelKey: "sidebar.detail3d", Icon: IconThermometer },
+      { to: "/detail-3d-ifc", labelKey: "sidebar.detail3dIfc", Icon: IconThermometer },
     ],
   },
   {

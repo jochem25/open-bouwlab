@@ -1,5 +1,16 @@
 # TODO
 
+## 3D-detail uit IFC (2026-12-28, branch `agent/open-bouwlab-ifc3d/O-2026-12-28-02`, O-2026-12-28-02)
+- [x] Deel 1: kern `thermal3d_core::ifc` (rooster uit driehoeken, lagen, luchtclassificatie, randklassen) met twaalf synthetische tests en meting op de referentiehoek (zie CHANGELOG)
+- [x] Deel 2: scherm `/detail-3d-ifc`, randen uit IfcSpace en buitenlucht, bevindingen met klik-naar-plaats, validatie tegen een blokkenmodel (L3D 0,23 %, T_si,min 0,008 K)
+- [ ] Deel 3: 2D-snede uit hetzelfde rooster naar `thermal2d-core::bereken_rooster`, ψ van de wand-vloeraansluiting binnen 2 % van een handgetekende 2D-snede
+- [ ] Kozijnen (versie 2): raam en deur als materiaal met kozijnprofiel; nu adiabatisch aan de dagkant, altijd gemeld
+- [ ] Schuine vlakken (versie 2): nu blokkerend met de hoek; trapvormige benadering of lokale verfijning overwegen
+- [ ] Luchtclassificatie bij een weggelaten vloer of wand: de binnenlucht kan dan met de buitenlucht samenvloeien; het gebied wordt buiten of onbepaald, maar het scherm legt dat niet uit
+- [ ] Materiaalkeuze via toetsenbord in de keuzelijst niet in de browser nagelopen (muis en wijziging via de lijst wel)
+- [ ] Rapport (PDF) tegen de rapportserver vanuit dev niet getest (zelfde beperking als 3D-detail en Zaagplan); rapport-JSON via vitest getoetst
+- [ ] Merge en livegang alleen na apart go van Jochem (geen push gedaan)
+
 ## 3D-detail, puntkoudebruggen (2026-12-27, branch `agent/open-bouwlab-3d/O-2026-12-27-03`, O-2026-12-27-03)
 - [x] Rekenkern `thermal3d-core` + WASM, toetsing met vooraf vastgelegde toleranties (wand 1D, 2D doorgetrokken, analytische balk, symmetrie, balans, verfijning, twee externe 3D-gevallen buiten de repo), rekentijd en geheugen gemeten (zie CHANGELOG)
 - [x] Scherm `/detail-3d` met drie voorbeelden, χ-aftrekking, f-toets Bbl, 3D-beeld met snijvlak, bestand, rapportblad, Help, vitest

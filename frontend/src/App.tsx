@@ -12,6 +12,7 @@ import { RcCompare } from "./pages/RcCompare";
 import { UwCalculator } from "./pages/UwCalculator";
 import { Detail2d } from "./pages/Detail2d";
 import { Detail3d } from "./pages/Detail3d";
+import { Detail3dIfc } from "./pages/Detail3dIfc";
 import { Results } from "./pages/Results";
 import { WarmteverliesInstellingen } from "./pages/WarmteverliesInstellingen";
 import { Tojuli } from "./pages/Tojuli";
@@ -70,6 +71,7 @@ export function App() {
             <Route path="/uw" element={<UwCalculator />} />
             <Route path="/detail-2d" element={<Detail2d />} />
             <Route path="/detail-3d" element={<Detail3d />} />
+            <Route path="/detail-3d-ifc" element={<Detail3dIfc />} />
             <Route path="/tojuli/quick" element={<Tojuli />} />
             <Route path="/tojuli" element={<TojuliFull />} />
             <Route path="/beng" element={<Beng />} />

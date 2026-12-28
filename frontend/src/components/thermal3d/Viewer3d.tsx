@@ -41,6 +41,7 @@ const ACHTERGROND_CSS = "#f5f5f4";
 const MM = 0.001;
 const KLEUR_ADIABATISCH = new THREE.Color(0xd6d3d1);
 const KLEUR_KOUDSTE = "#d946ef";
+const KLEUR_MARKERING = 0xf59e0b;
 /** Aandeel van het halve beeldvlak dat het detail mag vullen (rest is marge). */
 const MARGE = 0.9;
 /** Grenzen van de gemeten hoogte van het beeldvlak [px]. */
@@ -50,14 +51,41 @@ const HOOGTE_MAX = 1100;
 const HOOGTE_ONDER = 110;
 const WEERGAVE_SLEUTEL = "ohs-detail-3d-beeld";
 
+/**
+ * Wat het beeld van een detail nodig heeft, los van de blokkeninvoer: het
+ * IFC-scherm levert hiermee het model (punt kiezen) en het voxelrooster.
+ */
+export interface Viewer3dBron {
+  /** Verandert als de inhoud verandert (herbouw en camera opnieuw richten). */
+  sleutel: string;
+  /** Omhullende [mm] waar de camera op past. */
+  omhul: { min: [number, number, number]; max: [number, number, number] } | null;
+  /** Materialenweergave (zonder berekening), met de clipvlakken van het snijvlak. */
+  bouwMaterialen: (clip: THREE.Plane[] | null) => THREE.Object3D[];
+  /** Randindexen met de rol binnen (zelfde volgorde als de invoer en het veld). */
+  binnenRanden: ReadonlySet<number>;
+  /** Kijkrichting vanaf het midden voor "van buiten" en "van binnen". */
+  kijkrichting: (kant: "buiten" | "binnen") => THREE.Vector3;
+}
+
 export interface Viewer3dProps {
-  detail: Detail3d;
+  /** Blokkendetail; of geef `bron`. */
+  detail?: Detail3d;
+  bron?: Viewer3dBron;
   veld: T3dVeld | null;
   uitvoer: T3dUitvoer | null;
   /** Levert een functie die het beeld voor het rapport geeft. */
   beeldRef?: MutableRefObject<(() => BeeldVoorRapport | null) | null>;
   /** CSS-hoogte van het beeldvlak; zonder opgave wordt de beschikbare hoogte in het scrollvenster gemeten. */
   hoogte?: string;
+  /** Klik (zonder slepen) op een kiesbaar object: punt in mm. */
+  onKlik?: (punt: { x: number; y: number; z: number }, expressId: number | null) => void;
+  /** Gemarkeerd punt [mm] (bevinding of gekozen punt); het beeld draait ernaartoe. */
+  markering?: { x: number; y: number; z: number } | null;
+  /** Kubus [mm] als draadmodel. */
+  kubus?: { min: [number, number, number]; max: [number, number, number] } | null;
+  /** Extra objecten bovenop de materialen- en oppervlakweergave (bijvoorbeeld het model gedempt). */
+  extra?: ((clip: THREE.Plane[] | null) => THREE.Object3D[]) | null;
 }
 
 type Modus = "materialen" | "oppervlak";
@@ -367,8 +395,32 @@ function tekenLegenda(ctx: CanvasRenderingContext2D, stand: BeeldStand, x0: numb
   }
 }
 
-export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dProps) {
+/** Bron uit een blokkendetail (het oorspronkelijke scherm). */
+function bronVanDetail(detail: Detail3d): Viewer3dBron {
+  const omhul = omhullende(detail.blokken);
+  return {
+    sleutel: JSON.stringify([detail.blokken, detail.randen.map((r) => [r.omgevingId, r.x1, r.y1, r.z1, r.x2, r.y2, r.z2]), detail.binnenId, detail.buitenId]),
+    omhul,
+    bouwMaterialen: (clip) => bouwBlokken(detail, clip),
+    binnenRanden: new Set(detail.randen.map((r, i) => (r.omgevingId === detail.binnenId ? i : -1)).filter((i) => i >= 0)),
+    kijkrichting: (kant) => (omhul ? kijkrichting(detail, omhul, kant) : kant === "buiten" ? new THREE.Vector3(1, -1.3, 0.9) : new THREE.Vector3(1, 1.3, -0.6)),
+  };
+}
+
+const LEEG_BRON: Viewer3dBron = {
+  sleutel: "leeg",
+  omhul: null,
+  bouwMaterialen: () => [],
+  binnenRanden: new Set(),
+  kijkrichting: () => new THREE.Vector3(1, -1.3, 0.9),
+};
+
+export function Viewer3d({ detail, bron: bronProp, veld, uitvoer, beeldRef, hoogte, onKlik, markering, kubus, extra }: Viewer3dProps) {
   const { t } = useTranslation();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bron = useMemo<Viewer3dBron>(() => bronProp ?? (detail ? bronVanDetail(detail) : LEEG_BRON), [bronProp, detail]);
+  const onKlikRef = useRef(onKlik);
+  onKlikRef.current = onKlik;
   const container = useRef<HTMLDivElement | null>(null);
   const kader = useRef<HTMLDivElement | null>(null);
   const [hoogtePx, setHoogtePx] = useState<number>(HOOGTE_MIN);
@@ -423,11 +475,11 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     }
   }, [weergave]);
 
-  const omhul = useMemo(() => omhullende(detail.blokken), [detail.blokken]);
+  const omhul = bron.omhul;
   const omhulRef = useRef(omhul);
   omhulRef.current = omhul;
   /** Indexen van de randen met de rol binnen (zelfde volgorde als de invoer en het veld). */
-  const binnenRanden = useMemo(() => new Set(detail.randen.map((r, i) => (r.omgevingId === detail.binnenId ? i : -1)).filter((i) => i >= 0)), [detail.randen, detail.binnenId]);
+  const binnenRanden = bron.binnenRanden;
   const veldBereik = useMemo<[number, number] | null>(() => (veld ? bereik(veld) : null), [veld]);
   const grenzen = useMemo<SchaalGrenzen | null>(
     () => (veld ? schaalGrenzen(veld, binnenRanden, weergave.schaalModus, { min: weergave.eigenMin, max: weergave.eigenMax }) : null),
@@ -506,6 +558,37 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
     const ro = new ResizeObserver(maat);
     ro.observe(el);
     maat();
+    // Klik zonder slepen: straal door de kiesbare objecten, punt terug in mm.
+    const start = { x: 0, y: 0, tijd: 0 };
+    const dom = renderer.domElement;
+    const neer = (e: PointerEvent) => {
+      start.x = e.clientX;
+      start.y = e.clientY;
+      start.tijd = performance.now();
+    };
+    const op = (e: PointerEvent) => {
+      if (!onKlikRef.current || e.button !== 0) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4 || performance.now() - start.tijd > 600) return;
+      const r = dom.getBoundingClientRect();
+      const nd = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      const straal = new THREE.Raycaster();
+      straal.setFromCamera(nd, camera);
+      const kiesbaar: THREE.Object3D[] = [];
+      inhoud.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && o.userData.kiesbaar) kiesbaar.push(o);
+      });
+      const treffers = straal.intersectObjects(kiesbaar, false);
+      // Het eerste treffer dat niet door een clipvlak is weggesneden.
+      const tref = treffers.find((h) => {
+        const m = (h.object as THREE.Mesh).material as THREE.Material & { clippingPlanes?: THREE.Plane[] | null };
+        return !(m.clippingPlanes ?? []).some((pl) => pl.distanceToPoint(h.point) < 0);
+      });
+      if (!tref) return;
+      const id = tref.object.userData.expressId;
+      onKlikRef.current({ x: tref.point.x / MM, y: tref.point.y / MM, z: tref.point.z / MM }, typeof id === "number" ? id : null);
+    };
+    dom.addEventListener("pointerdown", neer);
+    dom.addEventListener("pointerup", op);
     scene3d.current = {
       renderer,
       scene,
@@ -518,6 +601,8 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       },
     };
     return () => {
+      dom.removeEventListener("pointerdown", neer);
+      dom.removeEventListener("pointerup", op);
       ro.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -629,15 +714,27 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       const s = scene3d.current;
       if (!s || !omhul) return;
       s.herstelPassing();
-      const { midden } = pasCamera(s.camera, doosVan(omhul), kijkrichting(detail, omhul, kant), MARGE);
+      const { midden } = pasCamera(s.camera, doosVan(omhul), bron.kijkrichting(kant), MARGE);
       s.controls.target.copy(midden);
       s.controls.update();
       s.render();
     },
-    [omhul, detail],
+    [omhul, bron],
   );
   // Bij openen of een ander detail: van buiten.
-  useEffect(() => richtCamera("buiten"), [omhulSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => richtCamera("buiten"), [omhulSleutel, bron.sleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Markering: het beeld schuift zo dat het punt in het midden staat (afstand blijft).
+  const markeringSleutel = markering ? `${markering.x},${markering.y},${markering.z}` : "";
+  useEffect(() => {
+    const s = scene3d.current;
+    if (!s || !markering) return;
+    const doel = new THREE.Vector3(markering.x * MM, markering.y * MM, markering.z * MM);
+    const verschil = doel.clone().sub(s.controls.target);
+    s.camera.position.add(verschil);
+    s.controls.target.copy(doel);
+    s.controls.update();
+    s.render();
+  }, [markeringSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
   // Na een berekening: oppervlaktetemperaturen, van binnen, schaal op het binnenoppervlak.
   useEffect(() => {
     if (!veld) {
@@ -690,7 +787,23 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       clip = [new THREE.Plane(normaal, -snede.teken * snede.plaats * MM)];
     }
     if (modus === "oppervlak" && veld) oud.add(bouwOppervlak(veld, schaalNaam, tMin, tMax, clip));
-    else for (const o of bouwBlokken(detail, clip)) oud.add(o);
+    else for (const o of bron.bouwMaterialen(clip)) oud.add(o);
+    if (extra) for (const o of extra(clip)) oud.add(o);
+    if (kubus) {
+      const geo = new THREE.BoxGeometry((kubus.max[0] - kubus.min[0]) * MM, (kubus.max[1] - kubus.min[1]) * MM, (kubus.max[2] - kubus.min[2]) * MM);
+      const lijnen = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x1d4ed8 }));
+      lijnen.position.set(((kubus.min[0] + kubus.max[0]) / 2) * MM, ((kubus.min[1] + kubus.max[1]) / 2) * MM, ((kubus.min[2] + kubus.max[2]) / 2) * MM);
+      lijnen.renderOrder = 4;
+      geo.dispose();
+      oud.add(lijnen);
+    }
+    if (markering) {
+      const maat = omhul ? Math.hypot(...omhul.max.map((v, i) => (v - omhul.min[i]!) * MM)) / 60 : 0.03;
+      const bol = new THREE.Mesh(new THREE.SphereGeometry(maat, 16, 12), new THREE.MeshBasicMaterial({ color: KLEUR_MARKERING, depthTest: false, transparent: true, opacity: 0.9 }));
+      bol.position.set(markering.x * MM, markering.y * MM, markering.z * MM);
+      bol.renderOrder = 5;
+      oud.add(bol);
+    }
     if (snede && veld) {
       const vlak = bouwSnede(veld, snede.as, snede.plaats, schaalNaam, tMin, tMax, isothermen ? veldBereik : null);
       if (vlak) oud.add(vlak);
@@ -747,7 +860,7 @@ export function Viewer3d({ detail, veld, uitvoer, beeldRef, hoogte }: Viewer3dPr
       el.style.top = `${Math.round(p.y) - 26}px`;
     };
     s.render();
-  }, [detail, veld, modus, snede, isothermen, verberg, punt, weergave.schaalNaam, grenzen, legendaZichtbaar, veldBereik, omhul, t]);
+  }, [bron, extra, kubus, markeringSleutel, veld, modus, snede, isothermen, verberg, punt, weergave.schaalNaam, grenzen, legendaZichtbaar, veldBereik, omhul, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const streepjes = grenzen ? legendaStreepjes(grenzen.min, grenzen.max, 5) : [];
   const stappen = 10;
