@@ -1,0 +1,17 @@
+{
+  "schema": "thermal3d-expected/1",
+  "titel": "Vlakke wand 1 m2 (1D, exact)",
+  "soort": "referentie",
+  "bron": "Gesloten oplossing: U = 1 / (Rsi + d1/lambda1 + d2/lambda2 + Rse) = 1 / (0,13 + 0,10 + 4,00 + 0,04) = 0,234192 W/(m2.K); L3D = U x 1 m2; temperatuur op het grensvlak lineair in de weerstand; chi = 0",
+  "urls": [],
+  "temperaturen": { "grensvlak": 18.3841 },
+  "tolerantie_t": 0.001,
+  "grootheden": [
+    { "id": "l3d", "label": "L3D", "eenheid": "W/K", "verwacht": 0.234192037, "tolerantie": 0.000001 },
+    { "id": "chi", "label": "chi (L3D - U x A)", "eenheid": "W/K", "verwacht": 0, "tolerantie": 0.000001 },
+    { "id": "f_rsi", "label": "fRsi = 1 - Rsi x U", "eenheid": "", "verwacht": 0.969555, "tolerantie": 0.000001 },
+    { "id": "tsi_min", "label": "Tsi,min", "eenheid": "graden C", "verwacht": 19.08665, "tolerantie": 0.0001 }
+  ],
+  "controles": { "balans": 1e-6 },
+  "toelichting": "Een 1D-geval is op elk rooster exact: de eindige-volumemethode met halve-celweerstanden geeft de serieschakeling precies terug. Grensvlak: T = 20 - 30 x (0,13 + 0,10) / 4,27 = 18,3841. Tsi = 20 - 30 x 0,13 / 4,27 = 19,0867."
+}

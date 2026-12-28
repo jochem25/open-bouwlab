@@ -1,0 +1,337 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Invoer",
+  "type": "object",
+  "required": [
+    "omgevingen",
+    "randen"
+  ],
+  "properties": {
+    "binnen": {
+      "description": "Omgeving die als binnen geldt voor Tsi,min, fRsi en de warmtestroom; standaard de warmste.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "blokken": {
+      "description": "Leeg is toegestaan als het rooster al gevuld wordt aangeleverd ([`crate::bereken_rooster`]).",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Blok"
+      }
+    },
+    "buiten": {
+      "description": "Omgeving die als buiten geldt voor fRsi; standaard de koudste.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "controle_verfijning": {
+      "description": "Reken ook met een in alle richtingen verdubbeld rooster (8 x zoveel cellen) en meld het verschil.",
+      "default": false,
+      "type": "boolean"
+    },
+    "delen_lijn": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DeelLijn"
+      }
+    },
+    "delen_vlak": {
+      "description": "Leeg = geen chi.",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DeelVlak"
+      }
+    },
+    "meetpunten": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Meetpunt"
+      }
+    },
+    "omgevingen": {
+      "description": "Minstens twee omgevingen met verschillende temperaturen.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Omgeving"
+      }
+    },
+    "randen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Rand"
+      }
+    },
+    "raster": {
+      "default": {
+        "groei": 1.5,
+        "max_cel": 50.0,
+        "min_aantal": 3,
+        "min_cel": 5.0,
+        "verfijning": 1
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/RasterInstelling"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Blok": {
+      "description": "Balk met een materiaal. Een later blok ligt bovenop een eerder blok. Waar geen blok ligt, is geen materiaal (lucht buiten het detail).",
+      "type": "object",
+      "required": [
+        "dx",
+        "dy",
+        "dz",
+        "lambda",
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "dx": {
+          "description": "Maat in x-richting [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "dy": {
+          "type": "number",
+          "format": "double"
+        },
+        "dz": {
+          "type": "number",
+          "format": "double"
+        },
+        "lambda": {
+          "description": "Warmtegeleidingscoefficient [W/(m·K)]; 0 = uitsparing: haalt eerder gelegd materiaal weg (bijvoorbeeld een ruimte in een hoekdetail).",
+          "type": "number",
+          "format": "double"
+        },
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "x": {
+          "description": "Hoek met de kleinste coordinaten [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        },
+        "z": {
+          "description": "z loopt omhoog.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeelLijn": {
+      "description": "Lineaire koudebrug in het rekendetail voor chi.",
+      "type": "object",
+      "required": [
+        "lengte",
+        "psi"
+      ],
+      "properties": {
+        "lengte": {
+          "description": "Lengte in het rekendetail [mm].",
+          "type": "number",
+          "format": "double"
+        },
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "psi": {
+          "description": "Lineaire warmtedoorgangscoefficient [W/(m·K)].",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DeelVlak": {
+      "description": "Vlak element voor chi = L3D - som(U_i x A_i) - som(psi_j x l_j).",
+      "type": "object",
+      "required": [
+        "oppervlak",
+        "u"
+      ],
+      "properties": {
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "oppervlak": {
+          "description": "Oppervlakte in het rekendetail [m²].",
+          "type": "number",
+          "format": "double"
+        },
+        "u": {
+          "description": "U-waarde van het ongestoorde deel [W/(m²·K)].",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Meetpunt": {
+      "description": "Punt waarvan de temperatuur gevraagd wordt [mm].",
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        },
+        "z": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Omgeving": {
+      "description": "Omgeving (lucht) met een temperatuur; een rand verwijst ernaar op naam.",
+      "type": "object",
+      "required": [
+        "naam",
+        "t"
+      ],
+      "properties": {
+        "naam": {
+          "type": "string"
+        },
+        "t": {
+          "description": "Temperatuur [graden C].",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Rand": {
+      "description": "Rechthoekig randvlak op de omtrek van het materiaal, evenwijdig aan een assenvlak: precies een van de drie maten (x2 - x1, y2 - y1, z2 - z1) is 0.",
+      "type": "object",
+      "required": [
+        "x1",
+        "x2",
+        "y1",
+        "y2",
+        "z1",
+        "z2"
+      ],
+      "properties": {
+        "naam": {
+          "default": "",
+          "type": "string"
+        },
+        "omgeving": {
+          "description": "Naam van de omgeving; `null` = adiabatisch (geen warmtestroom). Omtrek zonder rand is ook adiabatisch.",
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rs": {
+          "description": "Warmteovergangsweerstand [m²·K/W]; 0 = oppervlaktetemperatuur opgelegd. Verplicht bij een omgeving.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "x1": {
+          "type": "number",
+          "format": "double"
+        },
+        "x2": {
+          "type": "number",
+          "format": "double"
+        },
+        "y1": {
+          "type": "number",
+          "format": "double"
+        },
+        "y2": {
+          "type": "number",
+          "format": "double"
+        },
+        "z1": {
+          "type": "number",
+          "format": "double"
+        },
+        "z2": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "additionalProperties": false
+    },
+    "RasterInstelling": {
+      "description": "Roosterverdeling tussen de materiaalgrenzen: klein bij een grens, daarna groeiend tot de maximale celmaat (zelfde regels als `thermal2d-core`).",
+      "type": "object",
+      "properties": {
+        "groei": {
+          "description": "Groeifactor tussen buurcellen (1,0 tot en met 2,0).",
+          "default": 1.5,
+          "type": "number",
+          "format": "double"
+        },
+        "max_cel": {
+          "description": "Grootste celmaat [mm].",
+          "default": 50.0,
+          "type": "number",
+          "format": "double"
+        },
+        "min_aantal": {
+          "description": "Kleinste aantal cellen tussen twee grenzen.",
+          "default": 3,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "min_cel": {
+          "description": "Celmaat aan een materiaalgrens [mm].",
+          "default": 5.0,
+          "type": "number",
+          "format": "double"
+        },
+        "verfijning": {
+          "description": "Elke cel in alle richtingen in dit aantal delen splitsen.",
+          "default": 1,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "thermal3d-expected/1",
+  "titel": "2D-standaardhoek doorgetrokken over 1 m",
+  "soort": "referentie",
+  "bron": "thermal2d-core op dezelfde doorsnede (tests/verification/thermal2d_standaardhoek/input.json) met hetzelfde raster: L3D = L2D x 1 m, chi = psi x 1 m, Tsi,min en fRsi gelijk. De 2D-kern wordt live doorgerekend; er staat geen vast getal in dit bestand",
+  "urls": [],
+  "vergelijk_2d": { "geval": "thermal2d_standaardhoek", "lengte_mm": 1000, "tolerantie_relatief": 0.000001, "tolerantie_t": 0.000001 },
+  "grootheden": [],
+  "controles": { "balans": 1e-6 },
+  "toelichting": "Beide kernen gebruiken dezelfde verdeling van roosterlijnen en dezelfde halve-celweerstanden; de derde richting is hier adiabatisch, dus elke afwijking groter dan afronding wijst op een fout in de 3D-opbouw. De Rust-test doet dit ook voor een diepte van 370 mm."
+}

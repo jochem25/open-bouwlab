@@ -1,0 +1,37 @@
+{
+  "schema": "thermal3d-expected/1",
+  "titel": "Stalen anker door de isolatie (eigen geval, regressie)",
+  "soort": "regressie",
+  "bron": "Eigen rekenvoorbeeld, geen externe referentie: spouwmuur 100 kalkzandsteen / 150 isolatie / 100 metselwerk, 0,6 x 0,6 m, stalen anker 20 x 20 mm (lambda 50) van 50 mm in het binnenblad tot 50 mm in het buitenblad. De verwachte waarden zijn door deze kern zelf berekend (27-12-2026, rooster 39.936 cellen) en bewaken alleen dat er niets verschuift (tolerantie 1e-5); de tests op spiegelsymmetrie, energiebalans en roosterverfijning draaien op dit geval",
+  "urls": [],
+  "grootheden": [
+    {
+      "id": "l3d",
+      "label": "L3D",
+      "eenheid": "W/K",
+      "verwacht": 0.118348,
+      "tolerantie": 1e-05
+    },
+    {
+      "id": "chi",
+      "label": "chi = L3D - U x A",
+      "eenheid": "W/K",
+      "verwacht": 0.040732,
+      "tolerantie": 1e-05,
+      "min": 0.0
+    },
+    {
+      "id": "f_rsi",
+      "label": "fRsi",
+      "eenheid": "",
+      "verwacht": 0.897663,
+      "tolerantie": 1e-05
+    }
+  ],
+  "controles": {
+    "balans": 1e-06,
+    "tolerantie_verfijning_l3d": 0.01,
+    "tolerantie_verfijning_chi": 0.002
+  },
+  "toelichting": "U van de ongestoorde wand: 1 / (0,13 + 0,10 + 4,2857 + 0,1111 + 0,04) = 0,2156 W/(m2.K). chi is het verschil tussen L3D en U x A en daardoor gevoeliger voor het rooster dan L3D; de verfijningstoets eist minder dan 1 % op L3D en minder dan 0,002 W/K op chi (toleranties.md)."
+}

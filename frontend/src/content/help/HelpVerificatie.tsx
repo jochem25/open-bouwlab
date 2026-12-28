@@ -43,6 +43,7 @@ import {
   type VerificationProjectDef,
 } from "./verificationData";
 import { HelpVerificatie2d } from "./HelpVerificatie2d";
+import { HelpVerificatie3d } from "./HelpVerificatie3d";
 import { HelpVerificatieDynamisch } from "./HelpVerificatieDynamisch";
 import { HelpVerificatieZaagplan } from "./HelpVerificatieZaagplan";
 
@@ -545,6 +546,7 @@ export function HelpVerificatie() {
 
       <HelpVerificatieDynamisch />
       <HelpVerificatie2d />
+      <HelpVerificatie3d />
       <HelpVerificatieZaagplan />
 
       <p className="text-xs leading-relaxed text-on-surface-muted">

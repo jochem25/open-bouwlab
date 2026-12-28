@@ -1,0 +1,13 @@
+[package]
+name = "thermal3d-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WASM-schil om thermal3d-core: JSON in, JSON plus binaire velden uit, zonder wasm-bindgen. Bouwen: cd frontend && npm run build:thermal3d."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+thermal3d-core = { path = "../thermal3d-core" }
+serde_json = "1"

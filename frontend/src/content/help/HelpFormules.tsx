@@ -209,6 +209,53 @@ export function HelpFormules() {
         </ul>
       </Card>
 
+      <Card title="3D-detail: χ en fRsi (indicatief)">
+        <FormulaBlock
+          formula="χ = L3D − Σ(U_i × A_i) − Σ(ψ_j × l_j)     fRsi = (T_si,min − T_e) / (T_i − T_e)"
+          reference="NTA 8800:2025+C1:2026 par. 8.2.4.2 formule 8.29 (ontleend aan NEN-EN-ISO 10211:2017 par. 9.2). Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit). Zie Verificatie voor de testgevallen."
+        />
+        <SymbolList
+          symbols={[
+            ["L3D", "warmtestroom door het detail van binnen naar buiten per graad temperatuurverschil [W/K]"],
+            ["U_i, A_i", "U-waarde en oppervlakte van de ongestoorde vlakke delen, inclusief de plek van de puntkoudebrug; door de gebruiker gekozen"],
+            ["ψ_j, l_j", "lineaire warmtedoorgangscoëfficiënt en lengte van de lijnvormige koudebruggen in het detail; ψ kan met de 2D-kern op een doorsnede van hetzelfde detail bepaald worden"],
+            ["T_si,min", "laagste oppervlaktetemperatuur op de binnenranden, inclusief hoek- en ribpunten"],
+          ]}
+        />
+        <ul className="list-disc space-y-1 pl-5 text-sm text-on-surface-secondary">
+          <li>
+            Methode: stationaire warmtegeleiding met eindige volumes op een rechthoekig rooster met variabele celmaat
+            (fijn bij materiaalgrenzen), zoals de 2D-module maar in drie richtingen. Blokken: later gelegd ligt bovenop;
+            λ = 0 is een uitsparing. Randen zijn rechthoeken op assenvlakken met een omgeving en Rs; omtrek zonder rand is
+            adiabatisch (snedevlak). Meer dan twee omgevingen kan; L3D en χ worden dan niet bepaald.
+          </li>
+          <li>
+            Rs: NTA 8800:2025+C1:2026 tabel C.2 geeft Rsi 0,13 (horizontaal), 0,10 (omhoog), 0,17 (omlaag) en Rse 0,04.
+            De voorbeelden gebruiken die waarden; voor een schimmeltoets geldt meestal een andere Rsi.
+          </li>
+          <li>
+            Puntkoudebruggen tellen in NTA 8800 par. 8.2.4.1 alleen mee als ze regelmatig voorkomen (ten minste eenmaal
+            per 20 m²) bij een constructie met Rc ≥ 3,5 m²·K/W en een doorsnede boven tabel 8.5 (beton 0,040 m², rvs
+            0,006 m², staal 0,002 m², aluminium 0,0006 m²); incidentele en kleinere doorbrekingen krijgen χ = 0. Het
+            voorbeeld "anker door isolatie" (staal 20 × 20 mm = 0,0004 m²) valt daar met de standaardmaten onder; deze
+            module rekent elke opgegeven doorbreking door en laat de keuze of hij meetelt aan de gebruiker.
+          </li>
+          <li>
+            De f-toets vergelijkt fRsi met de waarde van Bbl artikel 4.119 / tabel 4.117 (woonfunctie 0,65; de meeste
+            andere functies 0,5; overige gebruiksfunctie en bouwwerk geen gebouw zijnde geen eis). Dat artikel geldt
+            voor scheidingsconstructies waarvoor een warmteweerstandseis geldt (artikel 4.152), aan de zijde van een
+            verblijfsgebied, en eist bepaling volgens NEN 2778; die bepalingsmethode is hier niet getoetst. Voor een
+            schimmel- of condensatietoets geldt meestal een hogere Rsi (bijvoorbeeld 0,25) en komt fRsi lager uit.
+          </li>
+          <li>
+            Rekentijd en geheugen groeien met het aantal cellen: gemeten ca. 2,4 s en 100 MB per miljoen cellen in de
+            browser. Het scherm schat het aantal cellen vooraf; boven 4 miljoen weigert de kern. Elke berekening kan
+            worden herhaald met een in drie richtingen verdubbeld rooster; het verschil staat bij het resultaat.
+          </li>
+          <li>Niet mogelijk: grond, schuine of ronde vormen, luchtstroming, vocht, dynamisch gedrag.</li>
+        </ul>
+      </Card>
+
       <Card title="Zaagplan: afval, zaagsnede en ondergrens">
         <p className="text-sm leading-relaxed text-on-surface-secondary">
           Een zaagplan is een inpakprobleem (bin packing), geen normberekening. Een stuk van lengte l neemt in een staaf l + k in,

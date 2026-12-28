@@ -1,0 +1,25 @@
+{
+  "schema": "thermal3d-expected/1",
+  "titel": "Analytisch 3D: balk met warm bovenvlak",
+  "soort": "referentie",
+  "bron": "Gesloten oplossing (dubbele Fourierreeks) voor een balk 400 x 400 x 400 mm met T = 20 op het bovenvlak, T = 0 op de vier zijvlakken (oppervlaktetemperaturen opgelegd, Rs = 0) en een adiabatisch ondervlak; reeks afgekapt bij m, n <= 199 oneven, afkapfout < 1e-6 K. Berekend in Python (math, dubbele precisie) op 27-12-2026, zie bron.md",
+  "urls": [],
+  "temperaturen": {
+    "p1": 0.6481,
+    "p2": 3.4151,
+    "p3": 7.4743,
+    "p4": 17.5709,
+    "p5": 6.6017,
+    "p6": 1.8537,
+    "p7": 0.6245,
+    "p8": 2.4452,
+    "p9": 0.7605,
+    "p10": 11.5244
+  },
+  "tolerantie_t": 0.02,
+  "grootheden": [],
+  "controles": {
+    "balans": 1e-06
+  },
+  "toelichting": "3D-tegenhanger van ISO 10211 geval 1: de temperatuur hangt alleen van de randvoorwaarden af, niet van lambda. De warmtestroom is hier niet toetsbaar (de temperatuursprong langs de bovenrand maakt de totale stroom oneindig). Tolerantie vooraf vastgelegd op 0,02 K (toleranties.md in de verslagmap) bij een celmaat van 10 mm; gemeten 27-12-2026: op 10 mm 0,034 K (p10, 50 mm onder de singuliere bovenrand), op 5 mm 0,008 K, op 3,3 mm 0,004 K. De fout daalt met de tweede macht van de celmaat (discretisatiefout, geen rekenfout); de foutconstante bij de singuliere rand was vooraf te laag geschat. Dit geval rekent daarom op 5 mm (571.787 cellen); de tolerantie zelf is niet verruimd."
+}
