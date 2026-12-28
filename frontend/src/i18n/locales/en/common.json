@@ -1565,7 +1565,8 @@
       "binnen_plafond": "inside, ceiling (flow up)",
       "buiten_wand": "outside, wall",
       "buiten_boven": "outside, top",
-      "buiten_onder": "outside, bottom"
+      "buiten_onder": "outside, bottom",
+      "onbekend": "unknown"
     },
     "materialen": {
       "kop": "Materials",
@@ -1601,6 +1602,24 @@
       "oppervlakBuiten": "Area outside",
       "oplosser": "{{cellen}} cells with material ({{totaal}} total), {{iteraties}} iterations, balance error {{balans}}."
     },
-    "puntUitleg": "Chosen point (centre of the cube); can also be typed."
+    "puntUitleg": "Chosen point (centre of the cube); can also be typed.",
+    "snede": {
+      "kop": "2D section from the same grid (ψ)",
+      "uitleg": "A one-cell slab of the 3D grid, perpendicular to the chosen axis, computed with the 2D core. Same materials, boundary classes and Rs as the 3D calculation; the sides perpendicular to the section are adiabatic. Red = interior boundary, blue = exterior boundary.",
+      "geenRooster": "No grid yet, or no position for the section.",
+      "as": "Section plane",
+      "loodrechtOp": "perpendicular to {{as}}",
+      "plaats": "Position",
+      "doorPunt": "Back to the section through the chosen point",
+      "assen": "Section {{as}} = {{plaats}} mm; horizontal {{h}}, vertical {{v}}",
+      "delen": "1D parts for ψ",
+      "delenUitleg": "ψ = L2D − Σ U·l. Give the U-value and the length in the section (mm) per undisturbed part. Without parts only L2D.",
+      "bereken": "Compute section",
+      "oplosser": "{{cellen}} cells, {{iteraties}} iterations, balance error {{balans}}",
+      "verfijning": "Section refinement",
+      "verfijningUitleg": "Each cell of the slab is split into this many parts per direction; 2 gave ψ within 0.5 % of a finely drawn 2D section on the test corner, 1 computes on the 3D grid itself.",
+      "randenOntbreken": "This slab has {{binnen}} interior and {{buiten}} exterior boundary faces; without both there is no 2D calculation. Move the section plane so it passes through the room and the outside air.",
+      "naarBinnenpunt": "Section plane through the centre of the room ({{plaats}} mm)"
+    }
   }
 }

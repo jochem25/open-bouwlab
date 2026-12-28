@@ -3,7 +3,8 @@
 ## 3D-detail uit IFC (2026-12-28, branch `agent/open-bouwlab-ifc3d/O-2026-12-28-02`, O-2026-12-28-02)
 - [x] Deel 1: kern `thermal3d_core::ifc` (rooster uit driehoeken, lagen, luchtclassificatie, randklassen) met twaalf synthetische tests en meting op de referentiehoek (zie CHANGELOG)
 - [x] Deel 2: scherm `/detail-3d-ifc`, randen uit IfcSpace en buitenlucht, bevindingen met klik-naar-plaats, validatie tegen een blokkenmodel (L3D 0,23 %, T_si,min 0,008 K)
-- [ ] Deel 3: 2D-snede uit hetzelfde rooster naar `thermal2d-core::bereken_rooster`, ψ van de wand-vloeraansluiting binnen 2 % van een handgetekende 2D-snede
+- [x] Deel 3: 2D-snede uit hetzelfde rooster naar `thermal2d-core::bereken_rooster`, ψ van de wand-vloeraansluiting op 0,07 % van een handgetekende 2D-snede (eis 2 %)
+- [ ] Roosterlijnen op haakse vlakken: grens van zestien vlakken per as in de kubus is een keuze, geen meting; een fijn gefacetteerde mesh (stalen randbalk met 61 duizend driehoeken) krijgt alleen zijn omhullende. Meld dat per element als de binnengrenzen ertoe doen
 - [ ] Kozijnen (versie 2): raam en deur als materiaal met kozijnprofiel; nu adiabatisch aan de dagkant, altijd gemeld
 - [ ] Schuine vlakken (versie 2): nu blokkerend met de hoek; trapvormige benadering of lokale verfijning overwegen
 - [ ] Luchtclassificatie bij een weggelaten vloer of wand: de binnenlucht kan dan met de buitenlucht samenvloeien; het gebied wordt buiten of onbepaald, maar het scherm legt dat niet uit

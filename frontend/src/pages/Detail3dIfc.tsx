@@ -15,6 +15,7 @@ import { ElementenTabel, lagenBuitenNaarBinnen } from "../components/ifc3d/Eleme
 import { MaterialenTabel } from "../components/ifc3d/MaterialenTabel";
 import { RandklassenTabel } from "../components/ifc3d/RandklassenTabel";
 import { ResultaatIfcPaneel } from "../components/ifc3d/ResultaatIfcPaneel";
+import { SnedePaneel } from "../components/ifc3d/SnedePaneel";
 import { validateIfcFile } from "../components/ifcImport/UploadPanel";
 import { PageHeader } from "../components/layout/PageHeader";
 import { Viewer3d, type Viewer3dBron } from "../components/thermal3d/Viewer3d";
@@ -24,7 +25,7 @@ import { Input } from "../components/ui/Input";
 import { bouwModelMeshes, bouwVoxels, bronModel, kijkrichtingBinnenpunt, materiaalKleur, omhullendeRooster } from "../lib/ifc3d/ifc3dBron";
 import { Ifc3dRekenaar } from "../lib/ifc3d/ifc3dClient";
 import { materiaalHerkomst } from "../lib/ifc3d/ifc3dMateriaal";
-import { type Ifc3dStand, KUBUS_MAX_MM, KUBUS_MIN_MM, type Vec3, kubusVan, leegIfc3d, metSchermInstellingen, naarInvoerRandklassen, snijvlakTeDichtbij } from "../lib/ifc3d/ifc3dModel";
+import { AS_NAMEN, type Ifc3dStand, KUBUS_MAX_MM, KUBUS_MIN_MM, type Vec3, kubusVan, leegIfc3d, metSchermInstellingen, naarInvoerRandklassen, naarSnedeInvoer, snedePlaats, snijvlakTeDichtbij } from "../lib/ifc3d/ifc3dModel";
 import { buildIfc3dReportData } from "../lib/ifc3d/ifc3dReportBuilder";
 import { type IfcModel, openIfcModel } from "../lib/ifc3d/ifcModel";
 import { type Uitsnede, maakUitsnede, omhullendeMm } from "../lib/ifc3d/ifcUitsnede";
@@ -34,7 +35,7 @@ import { BYTES_PER_CEL, CELLEN_MAX, SECONDEN_PER_MILJOEN } from "../lib/thermal3
 import { downloadBlob, veiligeBestandsnaam } from "../lib/zaagplan/bestand";
 import { useIfc3dStore } from "../store/ifc3dStore";
 import { useToastStore } from "../store/toastStore";
-import { type ElementVerslag, type IfcCellen, type IfcVerslag, RAND_KLASSEN } from "../types/ifc3d";
+import { type ElementVerslag, type IfcCellen, type IfcVerslag, RAND_KLASSEN, type Snede2d, type SnedeResultaat } from "../types/ifc3d";
 import type { T3dUitvoer, T3dVeld } from "../types/thermal3d";
 
 interface RoosterStand {
@@ -55,7 +56,35 @@ interface BerekenStand {
   sleutel: string;
 }
 
+interface SnedeStandResultaat {
+  resultaat: SnedeResultaat;
+  duurMs: number;
+  /** Sleutel van rooster + snijvlak + randklassen + temperaturen + delen. */
+  sleutel: string;
+}
+
 const randSleutel = (s: Ifc3dStand) => JSON.stringify([s.randklassen, s.tBinnen, s.tBuiten]);
+const snedeSleutel = (s: Ifc3dStand) => JSON.stringify([s.snede.as, snedePlaats(s), s.snede.delen, randSleutel(s)]);
+
+/** Doorzichtig vlak op de plaats van de 2D-snede, in scene-eenheden (m, z omhoog → three y). */
+function snijvlakMesh(omhul: { min: Vec3; max: Vec3 }, as: 0 | 1 | 2, plaats: number): () => THREE.Object3D {
+  return () => {
+    const maat = [0, 1, 2].map((a) => (omhul.max[a]! - omhul.min[a]!) / 1000);
+    const midden = [0, 1, 2].map((a) => (omhul.min[a]! + omhul.max[a]!) / 2000) as Vec3;
+    midden[as] = plaats / 1000;
+    const [ha, va] = as === 2 ? [0, 1] : as === 1 ? [0, 2] : [1, 2];
+    const geom = new THREE.PlaneGeometry(maat[ha]!, maat[va]!);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
+    const mesh = new THREE.Mesh(geom, mat);
+    // IFC (x, y, z omhoog) → scene (x, z, -y): een vlak loodrecht op x blijft loodrecht op x,
+    // loodrecht op y wordt loodrecht op scene-z, loodrecht op z wordt horizontaal (scene-y).
+    if (as === 0) mesh.rotation.y = Math.PI / 2;
+    else if (as === 2) mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(midden[0], midden[2], -midden[1]);
+    mesh.userData.kiesbaar = false;
+    return mesh;
+  };
+}
 
 function kiesIfcBestand(): Promise<File | null> {
   return new Promise((resolve) => {
@@ -89,6 +118,11 @@ export function Detail3dIfc() {
   const [gekozenBevinding, setGekozenBevinding] = useState<string | null>(null);
   const [uitgelichtMateriaal, setUitgelichtMateriaal] = useState<string | null>(null);
   const [rapportBezig, setRapportBezig] = useState(false);
+  const [snedeVoorbeeld, setSnedeVoorbeeld] = useState<Snede2d | null>(null);
+  const [snedeResultaat, setSnedeResultaat] = useState<SnedeStandResultaat | null>(null);
+  const [snedeBezig, setSnedeBezig] = useState(false);
+  const [snedeFout, setSnedeFout] = useState<string | null>(null);
+  const snedeVolgnr = useRef(0);
   const rekenaar = useRef<Ifc3dRekenaar | null>(null);
   const beeld = useRef<(() => BeeldVoorRapport | null) | null>(null);
   const volgnr = useRef(0);
@@ -178,6 +212,7 @@ export function Detail3dIfc() {
         if (!r.cellen) throw new Error("geen celvelden ontvangen");
         setRooster({ uitsnede, verslag: r.verslag, cellen: r.cellen, duurMs: r.duurMs, uitsnedeMs, sleutel: roosterSleutel });
         setResultaat(null);
+        setSnedeResultaat(null);
         setModus("rooster");
       } catch (err) {
         if (mijn !== volgnr.current) return;
@@ -207,6 +242,43 @@ export function Detail3dIfc() {
   };
   const resultaatVerouderd = resultaat !== null && rooster !== null && resultaat.sleutel !== `${rooster.sleutel}|${randSleutel(stand)}`;
 
+  // ---- 2D-snede (stap 7): voorbeeldplak bij elke wijziging, berekening op knopdruk ----
+  const plaatsSnede = snedePlaats(stand);
+  const voorbeeldSleutel = JSON.stringify([rooster?.sleutel ?? null, stand.snede.as, plaatsSnede]);
+  useEffect(() => {
+    const mijn = ++snedeVolgnr.current;
+    if (!rooster || plaatsSnede === null) {
+      setSnedeVoorbeeld(null);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const r = await getRekenaar().snede(stand.snede.as, plaatsSnede);
+        if (mijn === snedeVolgnr.current) setSnedeVoorbeeld(r.snede);
+      } catch (err) {
+        if (mijn === snedeVolgnr.current) {
+          setSnedeVoorbeeld(null);
+          setSnedeFout(err instanceof Error ? err.message : String(err));
+        }
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [voorbeeldSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const berekenSnede = async () => {
+    if (!rooster || rooster.verslag.blokkerend || plaatsSnede === null) return;
+    setSnedeBezig(true);
+    setSnedeFout(null);
+    try {
+      const r = await getRekenaar().snedeBereken(naarSnedeInvoer(stand, plaatsSnede));
+      setSnedeResultaat({ resultaat: r.resultaat, duurMs: r.duurMs, sleutel: `${rooster.sleutel}|${snedeSleutel(stand)}` });
+    } catch (err) {
+      setSnedeFout(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSnedeBezig(false);
+    }
+  };
+  const snedeVerouderd = snedeResultaat !== null && (rooster === null || snedeResultaat.sleutel !== `${rooster.sleutel}|${snedeSleutel(stand)}`);
+
   // ---- Bevindingen ----
   const elementBbox = useCallback(
     (index: number | null | undefined): { min: Vec3; max: Vec3 } | null => {
@@ -219,10 +291,15 @@ export function Detail3dIfc() {
   );
   const bevindingen = useMemo<BevindingRegel[]>(() => {
     if (!rooster) return [];
+    // Stabiele sleutel (ook voor "gezien" in de store); twee gelijke meldingen krijgen een volgnummer.
+    const gezien = new Map<string, number>();
     const lijst: BevindingRegel[] = rooster.verslag.bevindingen.map((b) => {
       const el = b.element != null ? rooster.verslag.elementen[b.element] : undefined;
       const bb = b.plaats ? null : elementBbox(b.element);
-      const sleutel = `${b.code}|${b.element ?? ""}|${b.plaats?.map(Math.round).join(",") ?? ""}|${b.materiaal ?? ""}`;
+      const basis = `${b.ernst}|${b.code}|${b.element ?? ""}|${b.plaats?.map(Math.round).join(",") ?? ""}|${b.materiaal ?? ""}|${b.waarde ?? ""}`;
+      const n = (gezien.get(basis) ?? 0) + 1;
+      gezien.set(basis, n);
+      const sleutel = n === 1 ? basis : `${basis}#${n}`;
       return {
         ...b,
         sleutel,
@@ -284,10 +361,12 @@ export function Detail3dIfc() {
     };
   }, [model, modus, rooster, modelSleutel, kleurVan, binnenRanden, toonLucht]);
   const extra = useMemo(() => {
-    if (!model || !rooster || modus !== "rooster" || !toonElementen) return null;
-    const inKubus = new Map([...model.meshes].filter(([id]) => rooster.uitsnede.expressIds.includes(id)));
-    return (clip: THREE.Plane[] | null) => bouwModelMeshes(inKubus, clip, true);
-  }, [model, rooster, modus, toonElementen]);
+    if (!model || !rooster || modus !== "rooster") return null;
+    const inKubus = toonElementen ? new Map([...model.meshes].filter(([id]) => rooster.uitsnede.expressIds.includes(id))) : null;
+    const omhul = omhullendeRooster(rooster.verslag);
+    const vlak = plaatsSnede === null ? null : snijvlakMesh(omhul, stand.snede.as, plaatsSnede);
+    return (clip: THREE.Plane[] | null) => [...(inKubus ? bouwModelMeshes(inKubus, clip, true) : []), ...(vlak ? [vlak()] : [])];
+  }, [model, rooster, modus, toonElementen, plaatsSnede, stand.snede.as]);
   const onKlik = useCallback(
     (p: { x: number; y: number; z: number }) => {
       if (modus !== "model") return;
@@ -319,6 +398,10 @@ export function Detail3dIfc() {
         kozijnen: rooster.uitsnede.kozijnen.map((k) => k.naam),
         beeld: beeld.current?.() ?? null,
         gebruiksfunctieLabel: t(`detail3d.functies.${stand.gebruiksfunctie}`),
+        snede:
+          snedeResultaat && !snedeVerouderd
+            ? { as: AS_NAMEN[stand.snede.as], plaats: snedeResultaat.resultaat.snede.plaats, hAs: AS_NAMEN[snedeResultaat.resultaat.snede.h_as], vAs: AS_NAMEN[snedeResultaat.resultaat.snede.v_as], uitvoer: snedeResultaat.resultaat.uitvoer, delen: stand.snede.delen }
+            : null,
       });
       const blob = await generateReportDirect(data);
       downloadBlob(`${veiligeBestandsnaam(stand.titel, "detail-3d-ifc")}-rapport.pdf`, blob);
@@ -576,6 +659,26 @@ export function Detail3dIfc() {
                 if (bb) setMarkering([(bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2]);
               }}
             />
+          </Card>
+        )}
+
+        {rooster && (
+          <Card title={t("detail3dIfc.snede.kop")}>
+            <SnedePaneel
+              stand={stand}
+              wijzig={wijzig}
+              voorbeeld={snedeVoorbeeld}
+              resultaat={snedeResultaat?.resultaat ?? null}
+              verouderd={snedeVerouderd}
+              bezig={snedeBezig}
+              fout={snedeFout}
+              blokkerend={blokkerend}
+              onBereken={berekenSnede}
+              kleurVan={kleurVan}
+              materiaalNaam={materiaalNaam}
+              binnenpunt={rooster.uitsnede.invoer.binnenpunt ?? null}
+            />
+            {snedeResultaat && !snedeVerouderd && <p className="mt-2 text-xs text-on-surface-muted">{`${(snedeResultaat.duurMs / 1000).toFixed(2)} s`}</p>}
           </Card>
         )}
       </div>

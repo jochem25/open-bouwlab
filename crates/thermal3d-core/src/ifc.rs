@@ -2,7 +2,8 @@
 //! gevuld [`Rooster`] met luchtclassificatie en randvlakken (O-2026-12-28-02).
 //!
 //! Stappen, in deze volgorde:
-//! 1. roosterlijnen: kubusgrenzen, omhullende van elk element en de laaggrenzen
+//! 1. roosterlijnen: kubusgrenzen, omhullende van elk element, de laaggrenzen en
+//!    de haakse vlakken van elementen met weinig vlakken (L-vormen, sparingen)
 //!    van asgerichte lagensets, verdeeld met de groeiregel van [`crate::raster`];
 //! 2. pariteit per rij: voor elke (y, z)-rij een straal langs +x door alle
 //!    driehoeken van het element, snijpunten gesorteerd, cellen met hun midden
@@ -317,7 +318,9 @@ pub struct IfcVerslag {
 
 impl IfcRooster {
     pub fn blokkerend(&self) -> bool {
-        self.bevindingen.iter().any(|b| b.ernst == Ernst::Blokkerend)
+        self.bevindingen
+            .iter()
+            .any(|b| b.ernst == Ernst::Blokkerend)
     }
 
     pub fn verslag(&self) -> IfcVerslag {
@@ -439,18 +442,30 @@ impl Doos {
         Some(Self { min, max })
     }
     fn snijdt(&self, b: &Doos) -> bool {
-        (0..3).all(|a| self.min[a] < b.max[a] - MAAT_TOLERANTIE && self.max[a] > b.min[a] + MAAT_TOLERANTIE)
+        (0..3).all(|a| {
+            self.min[a] < b.max[a] - MAAT_TOLERANTIE && self.max[a] > b.min[a] + MAAT_TOLERANTIE
+        })
     }
     fn omvat(&self, b: &Doos) -> bool {
-        (0..3).all(|a| self.min[a] <= b.min[a] + MAAT_TOLERANTIE && self.max[a] >= b.max[a] - MAAT_TOLERANTIE)
+        (0..3).all(|a| {
+            self.min[a] <= b.min[a] + MAAT_TOLERANTIE && self.max[a] >= b.max[a] - MAAT_TOLERANTIE
+        })
     }
     fn maten(&self) -> [f64; 3] {
-        [self.max[0] - self.min[0], self.max[1] - self.min[1], self.max[2] - self.min[2]]
+        [
+            self.max[0] - self.min[0],
+            self.max[1] - self.min[1],
+            self.max[2] - self.min[2],
+        ]
     }
 }
 
 fn kruis(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 fn min3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -464,6 +479,13 @@ fn lengte(a: [f64; 3]) -> f64 {
 const EPS_X: f64 = 1e-4 * 0.236_067_977_499_79; // sqrt(5) - 2
 const EPS_Y: f64 = 1e-4 * 0.414_213_562_373_095; // sqrt(2) - 1
 const EPS_Z: f64 = 1e-4 * 0.732_050_807_568_877; // sqrt(3) - 1
+
+/// Een driehoek staat loodrecht op een as als zijn hoekpunten op die as minder
+/// dan dit verschillen [mm].
+const VLAK_TOLERANTIE: f64 = 0.01;
+/// Meer haakse vlakken per as dan dit geeft geen extra roosterlijnen (alleen de
+/// omhullende): houdt het rooster klein bij fijn gefacetteerde meshes.
+const MAX_VLAKGRENZEN: usize = 16;
 
 struct Mesh<'a> {
     p: &'a [f64],
@@ -484,6 +506,48 @@ impl Mesh<'_> {
             self.punt(self.idx[3 * t + 1]),
             self.punt(self.idx[3 * t + 2]),
         ]
+    }
+    /// Vlakken van de mesh die loodrecht op een as staan en in de kubus liggen:
+    /// per as de coordinaten (op 0,5 mm samengevoegd). Geeft `None` voor een as
+    /// met meer dan `MAX_VLAKGRENZEN` vlakken (gebogen of fijn gefacetteerde
+    /// mesh): daar tellen alleen de omhullende en de laaggrenzen als roosterlijn.
+    fn vlakgrenzen(&self, kubus: &Doos) -> [Option<Vec<f64>>; 3] {
+        let mut per_as: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        for t in 0..self.driehoeken() {
+            let [a, b, c] = self.driehoek(t);
+            // Alleen driehoeken die de kubus raken: een vloer met veel sparingen
+            // elders houdt zo zijn binnengrenzen hier.
+            let raakt = (0..3).all(|k| {
+                a[k].min(b[k]).min(c[k]) <= kubus.max[k] + MAAT_TOLERANTIE
+                    && a[k].max(b[k]).max(c[k]) >= kubus.min[k] - MAAT_TOLERANTIE
+            });
+            if !raakt {
+                continue;
+            }
+            for (as_, lijst) in per_as.iter_mut().enumerate() {
+                let m = (a[as_] + b[as_] + c[as_]) / 3.0;
+                if (a[as_] - b[as_]).abs() <= VLAK_TOLERANTIE
+                    && (a[as_] - c[as_]).abs() <= VLAK_TOLERANTIE
+                    && m > kubus.min[as_] + MAAT_TOLERANTIE
+                    && m < kubus.max[as_] - MAAT_TOLERANTIE
+                {
+                    lijst.push(m);
+                }
+            }
+        }
+        per_as.map(|mut v| {
+            v.sort_by(f64::total_cmp);
+            let mut uit: Vec<f64> = Vec::new();
+            for c in v {
+                if let Some(l) = uit.last() {
+                    if c - *l < 0.5 {
+                        continue;
+                    }
+                }
+                uit.push(c);
+            }
+            (uit.len() <= MAX_VLAKGRENZEN).then_some(uit)
+        })
     }
     /// Volume via de divergentiestelling [mm3], absoluut.
     fn volume(&self) -> f64 {
@@ -568,7 +632,11 @@ impl Grid<'_> {
         (k * self.ny + j) * self.nx + i
     }
     fn ijk(&self, cel: usize) -> (usize, usize, usize) {
-        (cel % self.nx, (cel / self.nx) % self.ny, cel / (self.nx * self.ny))
+        (
+            cel % self.nx,
+            (cel / self.nx) % self.ny,
+            cel / (self.nx * self.ny),
+        )
     }
     fn midden(&self, cel: usize) -> [f64; 3] {
         let (i, j, k) = self.ijk(cel);
@@ -711,7 +779,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         max: inv.kubus_max,
     };
     for a in 0..3 {
-        if !kubus.min[a].is_finite() || !kubus.max[a].is_finite() || kubus.max[a] - kubus.min[a] < 1.0 {
+        if !kubus.min[a].is_finite()
+            || !kubus.max[a].is_finite()
+            || kubus.max[a] - kubus.min[a] < 1.0
+        {
             return Err(fout("kubus: elke maat minstens 1 mm en eindig"));
         }
     }
@@ -721,7 +792,11 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
     for (i, m) in inv.materialen.iter().enumerate() {
         if let Some(l) = m.lambda {
             if !l.is_finite() || l <= 0.0 {
-                return Err(fout(format!("materiaal {} ('{}'): lambda moet groter dan 0 zijn", i + 1, m.naam)));
+                return Err(fout(format!(
+                    "materiaal {} ('{}'): lambda moet groter dan 0 zijn",
+                    i + 1,
+                    m.naam
+                )));
             }
         }
     }
@@ -734,17 +809,31 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         volume: f64,
         as_: Option<u8>,
         laaggrenzen: Vec<f64>,
+        /// Haakse vlakken van de mesh per as (binnen de kubus), als extra roosterlijnen.
+        vlakgrenzen: [Option<Vec<f64>>; 3],
     }
     let mut actief: Vec<Actief> = Vec::new();
     let mut verslagen: Vec<ElementVerslag> = Vec::new();
     for (ei, e) in inv.elementen.iter().enumerate() {
-        if e.indices.len() % 3 != 0 || e.indices.iter().any(|i| (*i as usize) * 3 + 2 >= e.posities.len()) {
-            return Err(fout(format!("element {} ('{}'): indices passen niet bij de posities", e.id, e.naam)));
+        if e.indices.len() % 3 != 0
+            || e.indices
+                .iter()
+                .any(|i| (*i as usize) * 3 + 2 >= e.posities.len())
+        {
+            return Err(fout(format!(
+                "element {} ('{}'): indices passen niet bij de posities",
+                e.id, e.naam
+            )));
         }
         if e.posities.iter().any(|v| !v.is_finite()) {
-            return Err(fout(format!("element {} ('{}'): geen geldig getal in de posities", e.id, e.naam)));
+            return Err(fout(format!(
+                "element {} ('{}'): geen geldig getal in de posities",
+                e.id, e.naam
+            )));
         }
-        let Some(doos) = Doos::van(&e.posities) else { continue };
+        let Some(doos) = Doos::van(&e.posities) else {
+            continue;
+        };
         if !doos.snijdt(&kubus) {
             continue;
         }
@@ -772,11 +861,16 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         };
         let is_materiaal = !matches!(e.soort, IfcSoort::Ruimte | IfcSoort::OpeningGevuld);
         if e.uitgesloten {
-            verslag.controles.push("weggelaten door de gebruiker".into());
+            verslag
+                .controles
+                .push("weggelaten door de gebruiker".into());
             bevindingen.push(Bevinding {
                 ernst: Ernst::Info,
                 code: "element_weggelaten".into(),
-                tekst: format!("Element '{}' is weggelaten; de ruimte ervan geldt als lucht.", e.naam),
+                tekst: format!(
+                    "Element '{}' is weggelaten; de ruimte ervan geldt als lucht.",
+                    e.naam
+                ),
                 plaats: Some(midden_doos(&doos)),
                 element: Some(ei),
                 materiaal: None,
@@ -849,13 +943,18 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             if let Some(ls) = &e.lagenset {
                 let a = ls.as_index.unwrap_or_else(|| dikte_as(e.soort, &doos));
                 if a > 2 {
-                    return Err(fout(format!("element '{}': as_index moet 0, 1 of 2 zijn", e.naam)));
+                    return Err(fout(format!(
+                        "element '{}': as_index moet 0, 1 of 2 zijn",
+                        e.naam
+                    )));
                 }
                 let a = a as usize;
                 let dikte_mesh = doos.max[a] - doos.min[a];
                 verslag.mesh_dikte = Some(dikte_mesh);
                 let som: f64 = ls.lagen.iter().map(|l| l.dikte.max(0.0)).sum();
-                verslag.controles.push("som laagdikten tegen meshdikte".into());
+                verslag
+                    .controles
+                    .push("som laagdikten tegen meshdikte".into());
                 if (som - dikte_mesh).abs() > inv.lagen_tolerantie_mm {
                     bevindingen.push(Bevinding {
                         ernst: Ernst::Waarschuwing,
@@ -881,7 +980,8 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                             .unwrap_or((kubus.min[a] + kubus.max[a]) / 2.0);
                         let midden = (doos.min[a] + doos.max[a]) / 2.0;
                         let lage = ref_ >= midden;
-                        let volgorde: Vec<&str> = ls.lagen.iter().map(|l| l.naam.as_str()).collect();
+                        let volgorde: Vec<&str> =
+                            ls.lagen.iter().map(|l| l.naam.as_str()).collect();
                         bevindingen.push(Bevinding {
                             ernst: Ernst::Info,
                             code: "laagrichting_afgeleid".into(),
@@ -929,6 +1029,7 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             volume: verslag.mesh_volume,
             as_,
             laaggrenzen,
+            vlakgrenzen: mesh.vlakgrenzen(&kubus),
         });
         verslagen.push(verslag);
     }
@@ -945,15 +1046,32 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             for a in &actief {
                 for (as_, lijst) in g.iter_mut().enumerate() {
                     for c in [a.doos.min[as_], a.doos.max[as_]] {
-                        if c > kubus.min[as_] + MAAT_TOLERANTIE && c < kubus.max[as_] - MAAT_TOLERANTIE {
+                        if c > kubus.min[as_] + MAAT_TOLERANTIE
+                            && c < kubus.max[as_] - MAAT_TOLERANTIE
+                        {
                             lijst.push(c);
                         }
                     }
                 }
                 if let Some(as_) = a.as_ {
                     for c in &a.laaggrenzen {
-                        if *c > kubus.min[as_ as usize] + MAAT_TOLERANTIE && *c < kubus.max[as_ as usize] - MAAT_TOLERANTIE {
+                        if *c > kubus.min[as_ as usize] + MAAT_TOLERANTIE
+                            && *c < kubus.max[as_ as usize] - MAAT_TOLERANTIE
+                        {
                             g[as_ as usize].push(*c);
+                        }
+                    }
+                }
+                // Haakse vlakken van niet-doosvormige elementen (L-vormige vloer,
+                // sparing): anders valt zo'n binnengrens midden in een cel.
+                for (as_, lijst) in g.iter_mut().enumerate() {
+                    if let Some(vl) = &a.vlakgrenzen[as_] {
+                        for c in vl {
+                            if *c > kubus.min[as_] + MAAT_TOLERANTIE
+                                && *c < kubus.max[as_] - MAAT_TOLERANTIE
+                            {
+                                lijst.push(*c);
+                            }
                         }
                     }
                 }
@@ -990,7 +1108,11 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                     "rooster te groot (schatting {s:.0} cellen, maximum {MAX_CELLEN}); neem een kleinere kubus of een grotere celmaat"
                 )));
             }
-            (lijnen(&gx, &inv.raster), lijnen(&gy, &inv.raster), lijnen(&gz, &inv.raster))
+            (
+                lijnen(&gx, &inv.raster),
+                lijnen(&gy, &inv.raster),
+                lijnen(&gz, &inv.raster),
+            )
         }
     };
     let (nx, ny, nz) = (x.len() - 1, y.len() - 1, z.len() - 1);
@@ -1037,7 +1159,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
     // Ruimten en openingen eerst (maskers), dan materiaal van groot naar klein.
     let mut volgorde: Vec<usize> = (0..actief.len()).collect();
     volgorde.sort_by(|a, b| {
-        let (ea, eb) = (&inv.elementen[actief[*a].index], &inv.elementen[actief[*b].index]);
+        let (ea, eb) = (
+            &inv.elementen[actief[*a].index],
+            &inv.elementen[actief[*b].index],
+        );
         let rang = |s: IfcSoort| match s {
             IfcSoort::Ruimte => 0,
             IfcSoort::OpeningGevuld => 1,
@@ -1057,7 +1182,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         };
         cellen.clear();
         cellen_in_mesh(&mesh, &a.doos, &g, &mut cellen);
-        let vi = verslagen.iter().position(|v| v.index == a.index).expect("verslag");
+        let vi = verslagen
+            .iter()
+            .position(|v| v.index == a.index)
+            .expect("verslag");
         match e.soort {
             IfcSoort::Ruimte => {
                 for &c in &cellen {
@@ -1094,7 +1222,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             let vorige = cel_element[c];
             if vorige >= 0 {
                 *overlap.entry((vorige as usize, a.index)).or_insert(0) += 1;
-                let vv = verslagen.iter().position(|v| v.index == vorige as usize).expect("verslag");
+                let vv = verslagen
+                    .iter()
+                    .position(|v| v.index == vorige as usize)
+                    .expect("verslag");
                 verslagen[vv].overlap_verloren += 1;
                 verslagen[vv].cellen -= 1;
                 verslagen[vv].cel_volume -= g.volume(c);
@@ -1107,7 +1238,13 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             // Materiaal van deze cel.
             let mat: Option<usize> = match (&e.lagenset, a.as_) {
                 (Some(ls), Some(as_)) if !ls.lagen.is_empty() => {
-                    let li = laag_index(ls, verslagen[vi].lage_kant_eerst == Some(true), &a.doos, as_, g.midden(c));
+                    let li = laag_index(
+                        ls,
+                        verslagen[vi].lage_kant_eerst == Some(true),
+                        &a.doos,
+                        as_,
+                        g.midden(c),
+                    );
                     ls.lagen[li].materiaal
                 }
                 (Some(_), _) => None,
@@ -1139,14 +1276,27 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         if ei < 0 {
             continue;
         }
-        let Some(a) = actief.iter().find(|a| a.index == ei as usize) else { continue };
+        let Some(a) = actief.iter().find(|a| a.index == ei as usize) else {
+            continue;
+        };
         let Some(as_) = a.as_ else { continue };
-        let Some(ls) = &inv.elementen[a.index].lagenset else { continue };
+        let Some(ls) = &inv.elementen[a.index].lagenset else {
+            continue;
+        };
         if ls.lagen.is_empty() {
             continue;
         }
-        let vi = verslagen.iter().position(|v| v.index == a.index).expect("verslag");
-        let li = laag_index(ls, verslagen[vi].lage_kant_eerst == Some(true), &a.doos, as_, g.midden(c));
+        let vi = verslagen
+            .iter()
+            .position(|v| v.index == a.index)
+            .expect("verslag");
+        let li = laag_index(
+            ls,
+            verslagen[vi].lage_kant_eerst == Some(true),
+            &a.doos,
+            as_,
+            g.midden(c),
+        );
         verslagen[vi].lagen[li].cellen += 1;
     }
     for (naam, (n, el)) in onbekend {
@@ -1167,15 +1317,24 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
     let mut paren: Vec<_> = overlap.into_iter().collect();
     paren.sort_by_key(|((a, b), _)| (*a, *b));
     for ((groot, klein), n) in paren {
-        let vk = verslagen.iter().find(|v| v.index == klein).expect("verslag");
-        let vg = verslagen.iter().find(|v| v.index == groot).expect("verslag");
+        let vk = verslagen
+            .iter()
+            .find(|v| v.index == klein)
+            .expect("verslag");
+        let vg = verslagen
+            .iter()
+            .find(|v| v.index == groot)
+            .expect("verslag");
         let totaal_groot = vg.cellen + vg.overlap_verloren;
         let fractie = if totaal_groot > 0 {
             n as f64 / totaal_groot as f64
         } else {
             0.0
         };
-        let plaats = actief.iter().find(|a| a.index == klein).map(|a| midden_doos(&a.doos));
+        let plaats = actief
+            .iter()
+            .find(|a| a.index == klein)
+            .map(|a| midden_doos(&a.doos));
         bevindingen.push(Bevinding {
             ernst: if fractie > inv.overlap_fractie {
                 Ernst::Waarschuwing
@@ -1198,7 +1357,11 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
     }
     // Volume van de cellen tegen de mesh (alleen elementen geheel in de kubus).
     for v in verslagen.iter_mut() {
-        if !matches!(v.soort, IfcSoort::Ruimte | IfcSoort::OpeningGevuld) && v.geheel_in_kubus && v.mesh_volume > 0.0 && v.overlap_verloren == 0 {
+        if !matches!(v.soort, IfcSoort::Ruimte | IfcSoort::OpeningGevuld)
+            && v.geheel_in_kubus
+            && v.mesh_volume > 0.0
+            && v.overlap_verloren == 0
+        {
             v.controles.push("celvolume tegen meshvolume".into());
             let nominaal = v.cel_volume;
             let afw = (nominaal - v.mesh_volume).abs() / v.mesh_volume;
@@ -1221,11 +1384,15 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                 });
             }
         }
-        if v.controles.is_empty() && !matches!(v.soort, IfcSoort::Ruimte | IfcSoort::OpeningGevuld) {
+        if v.controles.is_empty() && !matches!(v.soort, IfcSoort::Ruimte | IfcSoort::OpeningGevuld)
+        {
             bevindingen.push(Bevinding {
                 ernst: Ernst::Waarschuwing,
                 code: "geen_controle".into(),
-                tekst: format!("Element '{}': geen enkele geometriecontrole kon worden uitgevoerd.", v.naam),
+                tekst: format!(
+                    "Element '{}': geen enkele geometriecontrole kon worden uitgevoerd.",
+                    v.naam
+                ),
                 plaats: None,
                 element: Some(v.index),
                 materiaal: None,
@@ -1273,7 +1440,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                             let cb = cel_op(start - 1, &mut ijk);
                             let ce = cel_op(einde, &mut ijk);
                             let dikte = lijnen[as_][einde] - lijnen[as_][start];
-                            if cel_element[cb] >= 0 && cel_element[ce] >= 0 && dikte <= inv.kier_mm + MAAT_TOLERANTIE {
+                            if cel_element[cb] >= 0
+                                && cel_element[ce] >= 0
+                                && dikte <= inv.kier_mm + MAAT_TOLERANTIE
+                            {
                                 for r in start..einde {
                                     kier[cel_op(r, &mut ijk)] = true;
                                 }
@@ -1326,9 +1496,17 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
             }
             let n = leden.len();
             let maten = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
-            let centrum = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, (min[2] + max[2]) / 2.0];
+            let centrum = [
+                (min[0] + max[0]) / 2.0,
+                (min[1] + max[1]) / 2.0,
+                (min[2] + max[2]) / 2.0,
+            ];
             let dunste = maten.iter().cloned().fold(f64::INFINITY, f64::min);
-            match tel.into_iter().max_by_key(|(m, n)| (*n, -*m)).map(|(m, _)| m) {
+            match tel
+                .into_iter()
+                .max_by_key(|(m, n)| (*n, -*m))
+                .map(|(m, _)| m)
+            {
                 Some(m) => {
                     let l = lambda_van(&inv.materialen, m as usize);
                     for &c in &leden {
@@ -1402,7 +1580,11 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
         let n = leden.len();
         let fractie = n_ruimte as f64 / n as f64;
         let maten = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
-        let centrum = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, (min[2] + max[2]) / 2.0];
+        let centrum = [
+            (min[0] + max[0]) / 2.0,
+            (min[1] + max[1]) / 2.0,
+            (min[2] + max[2]) / 2.0,
+        ];
         let mut lambda_eq = None;
         let klasse = if fractie >= 0.9 {
             LUCHT_BINNEN
@@ -1431,7 +1613,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                         }
                     }
                 }
-                let keuze = tel.into_iter().max_by_key(|(m, n)| (*n, -*m)).map(|(m, _)| m);
+                let keuze = tel
+                    .into_iter()
+                    .max_by_key(|(m, n)| (*n, -*m))
+                    .map(|(m, _)| m);
                 match keuze {
                     Some(m) if m >= 0 => {
                         let l = lambda_van(&inv.materialen, m as usize);
@@ -1462,7 +1647,9 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                         bevindingen.push(Bevinding {
                             ernst: Ernst::Blokkerend,
                             code: "kier_zonder_buur".into(),
-                            tekst: format!("Kier ({n} cellen) zonder aangrenzend materiaal; niet te sluiten."),
+                            tekst: format!(
+                                "Kier ({n} cellen) zonder aangrenzend materiaal; niet te sluiten."
+                            ),
                             plaats: Some(centrum),
                             element: None,
                             materiaal: None,
@@ -1476,7 +1663,10 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
                     lambda_eq = Some(leq);
                     let mi = materialen.len() as i32;
                     materialen.push(MateriaalVerslag {
-                        naam: format!("holte lambda_eq (bijlage F, tabel F.1) {:.0}x{:.0}x{:.0} mm", maten[0], maten[1], maten[2]),
+                        naam: format!(
+                            "holte lambda_eq (bijlage F, tabel F.1) {:.0}x{:.0}x{:.0} mm",
+                            maten[0], maten[1], maten[2]
+                        ),
                         lambda: Some(leq),
                         cellen: n,
                     });
@@ -1648,7 +1838,13 @@ pub fn rooster_uit_ifc(inv: &IfcInvoer) -> Result<IfcRooster, Fout> {
 
 /// Laag waarin een celmidden valt: afstand vanaf de eerste-laagkant langs de
 /// dikte-as; buiten de som van de lagen geldt de laatste laag.
-fn laag_index(ls: &IfcLagenset, lage_kant_eerst: bool, doos: &Doos, as_: u8, midden: [f64; 3]) -> usize {
+fn laag_index(
+    ls: &IfcLagenset,
+    lage_kant_eerst: bool,
+    doos: &Doos,
+    as_: u8,
+    midden: [f64; 3],
+) -> usize {
     let a = as_ as usize;
     let t = if lage_kant_eerst {
         midden[a] - doos.min[a]
@@ -1712,7 +1908,8 @@ impl IfcRooster {
             return Err(fout("snede: as_index moet 0, 1 of 2 zijn"));
         }
         let l = lijnen[a];
-        let idx = crate::raster::interval(l, plaats).ok_or_else(|| fout("snede: plaats ligt buiten het rooster"))?;
+        let idx = crate::raster::interval(l, plaats)
+            .ok_or_else(|| fout("snede: plaats ligt buiten het rooster"))?;
         let (h_as, v_as) = match a {
             2 => (0usize, 1usize),
             1 => (0, 2),
@@ -1788,6 +1985,127 @@ impl IfcRooster {
     }
 }
 
+/// Invoer voor een 2D-berekening op een snede: de randklassen (volgorde
+/// `RAND_NAMEN`) met soort en Rs, temperaturen en eventueel 1D-delen voor psi.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SnedeInvoer {
+    pub as_index: u8,
+    pub plaats: f64,
+    pub t_binnen: f64,
+    pub t_buiten: f64,
+    /// Een rand per randklasse, in de volgorde van `RAND_NAMEN`.
+    pub randen: Vec<thermal2d_core::RoosterRand>,
+    #[serde(default)]
+    pub delen_1d: Vec<thermal2d_core::Deel1d>,
+    #[serde(default)]
+    pub meetpunten: Vec<thermal2d_core::Meetpunt>,
+    /// Elke cel van de plak in dit aantal delen per richting splitsen (1 tot en
+    /// met 8): fijner 2D-raster op dezelfde geometrie, goedkoop vergeleken met
+    /// een fijner 3D-rooster.
+    #[serde(default = "standaard_verfijning")]
+    pub verfijning: u32,
+}
+
+fn standaard_verfijning() -> u32 {
+    1
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SnedeResultaat {
+    pub snede: Snede2d,
+    pub uitvoer: thermal2d_core::Uitvoer,
+}
+
+impl Snede2d {
+    /// De snede als invoer voor `thermal2d_core::bereken_rooster`: h wordt x,
+    /// v wordt y; de zijden loodrecht op de snede vallen weg (adiabatisch).
+    pub fn naar_rooster_invoer(&self, inv: &SnedeInvoer) -> thermal2d_core::RoosterInvoer {
+        let n = inv.verfijning.clamp(1, 8) as usize;
+        let (nh, nv) = (self.h.len() - 1, self.v.len() - 1);
+        let splits = |l: &[f64]| -> Vec<f64> {
+            let mut uit = Vec::with_capacity((l.len() - 1) * n + 1);
+            for w in l.windows(2) {
+                for k in 0..n {
+                    uit.push(w[0] + (w[1] - w[0]) * k as f64 / n as f64);
+                }
+            }
+            uit.push(l[l.len() - 1]);
+            uit
+        };
+        let x = splits(&self.h);
+        let y = splits(&self.v);
+        let nx = nh * n;
+        let mut lambda = vec![0.0; nx * nv * n];
+        for j in 0..nv {
+            for i in 0..nh {
+                let l = self.lambda[j * nh + i];
+                for dj in 0..n {
+                    for di in 0..n {
+                        lambda[(j * n + dj) * nx + i * n + di] = l;
+                    }
+                }
+            }
+        }
+        let mut vlakken = Vec::with_capacity(self.vlakken.len() * n);
+        for f in &self.vlakken {
+            let (i, j) = ((f.cel as usize) % nh, (f.cel as usize) / nh);
+            for k in 0..n {
+                // Zijde 0/1: de n deelcellen langs v aan de linker/rechterkant; 2/3: langs h onder/boven.
+                let (di, dj) = match f.zijde {
+                    0 => (0, k),
+                    1 => (n - 1, k),
+                    2 => (k, 0),
+                    _ => (k, n - 1),
+                };
+                vlakken.push(thermal2d_core::Roostervlak {
+                    cel: ((j * n + dj) * nx + i * n + di) as u32,
+                    zijde: f.zijde,
+                    rand: f.rand,
+                });
+            }
+        }
+        thermal2d_core::RoosterInvoer {
+            t_binnen: inv.t_binnen,
+            t_buiten: inv.t_buiten,
+            x,
+            y,
+            lambda,
+            randen: inv.randen.clone(),
+            vlakken,
+            delen_1d: inv.delen_1d.clone(),
+            meetpunten: inv.meetpunten.clone(),
+        }
+    }
+}
+
+impl IfcRooster {
+    /// Stap 7: 2D-berekening op een plak uit dit rooster met `thermal2d_core::bereken_rooster`.
+    pub fn bereken_snede(&self, inv: &SnedeInvoer) -> Result<SnedeResultaat, Fout> {
+        if inv.randen.len() != RAND_NAMEN.len() {
+            return Err(fout(format!(
+                "snede: {} randen opgegeven, {} randklassen verwacht",
+                inv.randen.len(),
+                RAND_NAMEN.len()
+            )));
+        }
+        if self.blokkerend() {
+            return Err(fout(
+                "het rooster heeft blokkerende bevindingen; los die eerst op",
+            ));
+        }
+        let snede = self.snede(inv.as_index, inv.plaats)?;
+        let uitvoer =
+            thermal2d_core::bereken_rooster(&snede.naar_rooster_invoer(inv)).map_err(|e| {
+                let tekst = match e {
+                    thermal2d_core::Fout::Invoer(t) | thermal2d_core::Fout::Convergentie(t) => t,
+                    e => e.to_string(),
+                };
+                fout(format!("snede: {tekst}"))
+            })?;
+        Ok(SnedeResultaat { snede, uitvoer })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1798,7 +2116,7 @@ mod tests {
         assert!((weerstand_f1(2.0, 0.2).unwrap() - 0.07).abs() < 1e-12); // d/b = 10
         assert!((weerstand_f1(25.0, 250.0).unwrap() - 0.18).abs() < 1e-12); // d/b = 0,1
         assert!((weerstand_f1(100.0, 1000.0).unwrap() - 0.18).abs() < 1e-12); // 25 tot 500: zelfde rij
-        // Tussen 10 en 15 mm bij d/b = 1: 0,18 -> 0,22, halverwege 0,20.
+                                                                              // Tussen 10 en 15 mm bij d/b = 1: 0,18 -> 0,22, halverwege 0,20.
         assert!((weerstand_f1(12.5, 12.5).unwrap() - 0.20).abs() < 1e-12);
         assert_eq!(weerstand_f1(500.0, 1000.0), None);
         // lambda_eq = d / R: 20 mm holte, 200 breed: d/b = 0,1 -> R tussen 0,17 (15) en 0,18 (25): 0,175.

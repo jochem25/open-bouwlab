@@ -2,6 +2,7 @@
  * Contract van het IFC-pad van de 3D-warmtekern (`crates/thermal3d-core/src/ifc.rs`).
  * Maten in mm, z omhoog; lambda in W/(m·K). Indicatief: niet normatief gevalideerd.
  */
+import type { T2dUitvoer } from "./thermal2d";
 
 export type IfcSoort = "wand" | "vloer" | "dak" | "kolom" | "balk" | "overig" | "ruimte" | "opening_gevuld";
 
@@ -154,6 +155,52 @@ export const RAND_KLASSEN = [
   "buiten_onder",
 ] as const;
 export type RandKlasse = (typeof RAND_KLASSEN)[number];
+
+/** Plak uit het rooster (`Snede2d` in ifc.rs): h en v zijn de assen van de snede, cellen j * nh + i. */
+export interface Snede2d {
+  as_index: 0 | 1 | 2;
+  /** Celmidden van de gekozen plak [mm]. */
+  plaats: number;
+  h_as: 0 | 1 | 2;
+  v_as: 0 | 1 | 2;
+  h: number[];
+  v: number[];
+  /** Lambda per cel; 0 = geen materiaal. */
+  lambda: number[];
+  cel_materiaal: number[];
+  cel_element: number[];
+  cel_lucht: number[];
+  /** Randzijden: cel, zijde (0 links, 1 rechts, 2 onder, 3 boven), randklasse. */
+  vlakken: { cel: number; zijde: number; rand: number }[];
+}
+
+/** Rand per randklasse voor de 2D-snede (`thermal2d_core::RoosterRand`). */
+export interface SnedeRand {
+  naam: string;
+  soort: RandSoort2d;
+  rs?: number;
+}
+
+export type RandSoort2d = "binnen" | "buiten" | "adiabatisch";
+
+/** Invoer van `t3d_ifc_snede_bereken` (`SnedeInvoer` in ifc.rs). */
+export interface SnedeInvoer {
+  as_index: 0 | 1 | 2;
+  plaats: number;
+  t_binnen: number;
+  t_buiten: number;
+  /** Een rand per randklasse, volgorde `RAND_KLASSEN`. */
+  randen: SnedeRand[];
+  delen_1d?: { naam: string; u: number; lengte: number }[];
+  meetpunten?: { naam: string; x: number; y: number }[];
+  /** Elke cel van de plak in dit aantal delen per richting splitsen (1–8). */
+  verfijning?: number;
+}
+
+export interface SnedeResultaat {
+  snede: Snede2d;
+  uitvoer: T2dUitvoer;
+}
 
 /** Celvelden van het IFC-rooster, index (k * ny + j) * nx + i. */
 export interface IfcCellen {

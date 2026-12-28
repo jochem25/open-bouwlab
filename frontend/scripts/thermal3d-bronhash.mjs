@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 
 export function bronHash3d(root) {
   const hash = createHash("sha256");
-  for (const crate of ["crates/thermal3d-core", "crates/thermal3d-wasm"]) {
+  // thermal2d-core hoort erbij: de 2D-snede (bereken_rooster) zit in de 3D-wasm.
+  for (const crate of ["crates/thermal2d-core", "crates/thermal3d-core", "crates/thermal3d-wasm"]) {
     const bronnen = readdirSync(resolve(root, crate, "src"))
       .sort()
       .map((naam) => `${crate}/src/${naam}`);

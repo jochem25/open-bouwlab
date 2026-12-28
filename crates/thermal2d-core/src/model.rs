@@ -206,3 +206,50 @@ pub struct Uitvoer {
     pub verdubbeling: Option<Verdubbeling>,
     pub waarschuwingen: Vec<String>,
 }
+
+// ------------------------------------------------- voorgebouwd rooster (2D-snede)
+
+/// Rand op een voorgebouwd rooster: alleen soort en Rs; waar hij ligt, zeggen
+/// de `Roostervlak`ken van `RoosterInvoer`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoosterRand {
+    #[serde(default)]
+    pub naam: String,
+    pub soort: RandSoort,
+    /// Warmteovergangsweerstand [m²·K/W]; verplicht bij binnen en buiten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rs: Option<f64>,
+}
+
+/// Celzijde op de omtrek met een rand. Zijde: 0 = west (x laag), 1 = oost,
+/// 2 = zuid (y laag), 3 = noord. `rand` wijst in `RoosterInvoer::randen`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Roostervlak {
+    pub cel: u32,
+    pub zijde: u8,
+    pub rand: u8,
+}
+
+/// Invoer op een kant-en-klaar rooster (bijvoorbeeld een plak uit een 3D-rooster):
+/// rasterlijnen, lambda per cel en randvlakken per celzijde. Een celzijde op de
+/// omtrek zonder randvlak is adiabatisch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoosterInvoer {
+    pub t_binnen: f64,
+    pub t_buiten: f64,
+    /// Rasterlijnen x [mm], stijgend, nx + 1 stuks.
+    pub x: Vec<f64>,
+    /// Rasterlijnen y [mm], stijgend, ny + 1 stuks.
+    pub y: Vec<f64>,
+    /// Lambda per cel [W/(m·K)], index j * nx + i; 0 = geen materiaal.
+    pub lambda: Vec<f64>,
+    pub randen: Vec<RoosterRand>,
+    pub vlakken: Vec<Roostervlak>,
+    #[serde(default)]
+    pub delen_1d: Vec<Deel1d>,
+    #[serde(default)]
+    pub meetpunten: Vec<Meetpunt>,
+}

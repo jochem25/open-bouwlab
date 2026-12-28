@@ -2,7 +2,7 @@
  * Aanroep van de 3D-warmtekern in WASM (`crates/thermal3d-wasm`, kale C-ABI).
  * Omgevingsvrij: de worker en de tests leveren zelf de bytes.
  */
-import type { IfcCellen, IfcInvoer, IfcVerslag } from "../types/ifc3d";
+import type { IfcCellen, IfcInvoer, IfcVerslag, Snede2d, SnedeInvoer, SnedeResultaat } from "../types/ifc3d";
 import type { T3dInvoer, T3dUitvoer, T3dVeld } from "../types/thermal3d";
 
 /** Leesbare melding van de rekenkern (invoerfout of geen convergentie). */
@@ -27,6 +27,8 @@ interface KernExports {
   t3d_ifc_cel_materiaal(): bigint;
   t3d_ifc_cel_element(): bigint;
   t3d_ifc_cel_lucht(): bigint;
+  t3d_ifc_snede(ptr: number, len: number): bigint;
+  t3d_ifc_snede_bereken(ptr: number, len: number): bigint;
   t3d_ifc_wis(): void;
 }
 
@@ -50,6 +52,10 @@ export interface Thermal3dKern {
    * bevat per randklasse een rand (volgorde `RAND_KLASSEN`), `blokken` leeg.
    */
   ifcBereken(invoer: T3dInvoer, metVeld?: boolean): Thermal3dResultaat;
+  /** Stap 7: plak uit het rooster loodrecht op `as_index` door `plaats` [mm], zonder berekening. */
+  ifcSnede(vraag: { as_index: 0 | 1 | 2; plaats: number }): Snede2d;
+  /** Stap 7: 2D-berekening op die plak met `thermal2d_core::bereken_rooster`. */
+  ifcSnedeBereken(invoer: SnedeInvoer): SnedeResultaat;
   ifcWis(): void;
   /** Grootte van het lineaire WASM-geheugen [bytes]; groeit en krimpt nooit. */
   geheugenBytes(): number;
@@ -119,6 +125,12 @@ export async function laadKern(bytes: BufferSource): Promise<Thermal3dKern> {
     },
     ifcBereken(invoer, metVeld = true) {
       return veldVan(roep<T3dUitvoer>(invoer, (p, l) => kern.t3d_ifc_bereken(p, l)), metVeld);
+    },
+    ifcSnede(vraag) {
+      return roep<Snede2d>(vraag, (p, l) => kern.t3d_ifc_snede(p, l));
+    },
+    ifcSnedeBereken(invoer) {
+      return roep<SnedeResultaat>(invoer, (p, l) => kern.t3d_ifc_snede_bereken(p, l));
     },
     ifcWis: () => kern.t3d_ifc_wis(),
     geheugenBytes: () => kern.memory.buffer.byteLength,

@@ -5759,6 +5759,7 @@ dependencies = [
 name = "thermal3d-wasm"
 version = "0.2.0"
 dependencies = [
+ "serde",
  "serde_json",
  "thermal3d-core",
 ]

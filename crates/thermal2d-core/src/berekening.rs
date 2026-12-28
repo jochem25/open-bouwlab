@@ -2,7 +2,7 @@
 
 use crate::model::{
     Invoer, Meetpunt, MeetpuntResultaat, Oplosserinfo, Rand, RandResultaat, RandSoort,
-    RasterInstelling, Rasterveld, Uitvoer, Verdubbeling,
+    RasterInstelling, Rasterveld, RoosterInvoer, Uitvoer, Verdubbeling,
 };
 use crate::oplosser::Stelsel;
 use crate::raster::{grenzen, lijnen, MAAT_TOLERANTIE};
@@ -58,6 +58,116 @@ pub fn bereken(invoer: &Invoer) -> Result<Uitvoer, Fout> {
         }
     }
     Ok(uitvoer)
+}
+
+/// Berekening op een voorgebouwd rooster (zie [`RoosterInvoer`]): dezelfde
+/// discretisatie, oplosser en nabewerking als [`bereken`], alleen komen de
+/// rasterlijnen, de lambda per cel en de randvlakken van buiten. Een rand
+/// zonder vlakken telt niet mee (geen fout, lengte 0 in de uitvoer).
+pub fn bereken_rooster(inv: &RoosterInvoer) -> Result<Uitvoer, Fout> {
+    controleer_rooster(inv)?;
+    let invoer = Invoer {
+        t_binnen: inv.t_binnen,
+        t_buiten: inv.t_buiten,
+        rechthoeken: vec![],
+        randen: inv
+            .randen
+            .iter()
+            .map(|r| Rand {
+                naam: r.naam.clone(),
+                soort: r.soort,
+                x1: 0.0,
+                y1: 0.0,
+                x2: 0.0,
+                y2: 0.0,
+                rs: r.rs,
+            })
+            .collect(),
+        delen_1d: inv.delen_1d.clone(),
+        meetpunten: inv.meetpunten.clone(),
+        raster: RasterInstelling::default(),
+        controle_verdubbeling: false,
+    };
+    let mut veld = Veld::van_rooster(&invoer, inv)?;
+    veld.controleer_samenhang()?;
+    let (iteraties, residu) = veld.los_op()?;
+    uitvoer_van(&veld, iteraties, residu, false)
+}
+
+fn controleer_rooster(inv: &RoosterInvoer) -> Result<(), Fout> {
+    let eindig = |v: &[f64]| v.iter().all(|x| x.is_finite());
+    if !eindig(&[inv.t_binnen, inv.t_buiten]) || (inv.t_binnen - inv.t_buiten).abs() < 1e-9 {
+        return Err(fout("binnen- en buitentemperatuur moeten verschillen"));
+    }
+    for (naam, l) in [("x", &inv.x), ("y", &inv.y)] {
+        if l.len() < 2 || !eindig(l) || l.windows(2).any(|w| w[1] - w[0] <= MAAT_TOLERANTIE) {
+            return Err(fout(format!(
+                "rasterlijnen {naam}: minstens twee, stijgend"
+            )));
+        }
+    }
+    let (nx, ny) = (inv.x.len() - 1, inv.y.len() - 1);
+    if nx * ny > MAX_CELLEN {
+        return Err(fout(format!(
+            "raster te groot ({} cellen, maximum {MAX_CELLEN})",
+            nx * ny
+        )));
+    }
+    if inv.lambda.len() != nx * ny {
+        return Err(fout(format!(
+            "lambda heeft {} waarden, het raster {} cellen",
+            inv.lambda.len(),
+            nx * ny
+        )));
+    }
+    if inv.lambda.iter().any(|l| !l.is_finite() || *l < 0.0) {
+        return Err(fout("lambda moet 0 (geen materiaal) of groter zijn"));
+    }
+    if !inv.lambda.iter().any(|l| *l > 0.0) {
+        return Err(fout("geen materiaal in het rooster"));
+    }
+    for (i, r) in inv.randen.iter().enumerate() {
+        let wie = label(&r.naam, "rand", i);
+        match r.rs {
+            Some(rs) if !rs.is_finite() || rs < 0.0 => {
+                return Err(fout(format!("{wie}: Rs moet 0 of groter zijn")));
+            }
+            None if r.soort != RandSoort::Adiabatisch => {
+                return Err(fout(format!("{wie}: Rs ontbreekt")));
+            }
+            _ => {}
+        }
+    }
+    for f in &inv.vlakken {
+        if f.cel as usize >= nx * ny || f.zijde > 3 {
+            return Err(fout("randvlak buiten het rooster"));
+        }
+        if f.rand as usize >= inv.randen.len() {
+            return Err(fout(format!(
+                "randvlak verwijst naar rand {} maar er zijn {} randen",
+                f.rand,
+                inv.randen.len()
+            )));
+        }
+    }
+    for soort in [RandSoort::Binnen, RandSoort::Buiten] {
+        if !inv
+            .vlakken
+            .iter()
+            .any(|f| inv.randen[f.rand as usize].soort == soort)
+        {
+            return Err(fout("minstens een binnenrand en een buitenrand nodig"));
+        }
+    }
+    for (i, d) in inv.delen_1d.iter().enumerate() {
+        if !eindig(&[d.u, d.lengte]) || d.u < 0.0 || d.lengte < 0.0 {
+            return Err(fout(format!(
+                "{}: U en lengte moeten 0 of groter zijn",
+                label(&d.naam, "1D-deel", i)
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn vergelijk(grof: &Uitvoer, fijn: &Uitvoer) -> Verdubbeling {
@@ -217,6 +327,53 @@ impl<'a> Veld<'a> {
             t: Vec::new(),
             zijden: Vec::new(),
         })
+    }
+
+    /// Veld uit een voorgebouwd rooster; de omtrek volgt uit de vlakken.
+    fn van_rooster(invoer: &'a Invoer, inv: &RoosterInvoer) -> Result<Self, Fout> {
+        let (nx, ny) = (inv.x.len() - 1, inv.y.len() - 1);
+        let mut veld = Self {
+            invoer,
+            x: inv.x.clone(),
+            y: inv.y.clone(),
+            nx,
+            ny,
+            lambda: inv
+                .lambda
+                .iter()
+                .map(|l| (*l > 0.0).then_some(*l))
+                .collect(),
+            omtrek: Vec::new(),
+            t: Vec::new(),
+            zijden: Vec::new(),
+        };
+        let mut rand_van = vec![[None::<usize>; 4]; nx * ny];
+        for f in &inv.vlakken {
+            let (cel, zijde) = (f.cel as usize, f.zijde as usize);
+            let (i, j) = (cel % nx, cel / nx);
+            let wie = || format!("randvlak op cel ({i}, {j}) zijde {zijde}");
+            if veld.lambda[cel].is_none() || veld.buur(cel, zijde).is_some() {
+                return Err(fout(format!("{} ligt niet op de omtrek", wie())));
+            }
+            if rand_van[cel][zijde].is_some() {
+                return Err(fout(format!("{} is dubbel", wie())));
+            }
+            rand_van[cel][zijde] = Some(f.rand as usize);
+        }
+        let mut omtrek = Vec::new();
+        for cel in (0..veld.lambda.len()).filter(|c| veld.lambda[*c].is_some()) {
+            for zijde in [WEST, OOST, ZUID, NOORD] {
+                if veld.buur(cel, zijde).is_none() {
+                    omtrek.push(Omtrekzijde {
+                        cel,
+                        zijde,
+                        rand: rand_van[cel][zijde],
+                    });
+                }
+            }
+        }
+        veld.omtrek = omtrek;
+        Ok(veld)
     }
 
     fn maten(&self, cel: usize) -> (f64, f64) {
@@ -493,7 +650,19 @@ fn bereken_op_raster(invoer: &Invoer, raster: &RasterInstelling) -> Result<Uitvo
     veld.bepaal_omtrek()?;
     veld.controleer_samenhang()?;
     let (iteraties, residu) = veld.los_op()?;
+    uitvoer_van(&veld, iteraties, residu, true)
+}
 
+/// Nabewerking van een opgelost veld. `toets_dekking`: elke rand moet op de
+/// omtrek liggen (blokkenpad); bij een voorgebouwd rooster is een rand zonder
+/// vlakken gewoon leeg.
+fn uitvoer_van(
+    veld: &Veld,
+    iteraties: usize,
+    residu: f64,
+    toets_dekking: bool,
+) -> Result<Uitvoer, Fout> {
+    let invoer = veld.invoer;
     let mut waarschuwingen = Vec::new();
     let mut randen: Vec<RandResultaat> = invoer
         .randen
@@ -535,6 +704,9 @@ fn bereken_op_raster(invoer: &Invoer, raster: &RasterInstelling) -> Result<Uitvo
         }
     }
     for (r, uit) in invoer.randen.iter().zip(&randen) {
+        if !toets_dekking {
+            break;
+        }
         let lengte = (r.x2 - r.x1).abs() + (r.y2 - r.y1).abs();
         if uit.lengte <= MAAT_TOLERANTIE {
             return Err(fout(format!(

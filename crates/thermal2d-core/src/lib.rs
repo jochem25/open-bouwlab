@@ -20,10 +20,11 @@ mod model;
 mod oplosser;
 mod raster;
 
-pub use berekening::bereken;
+pub use berekening::{bereken, bereken_rooster};
 pub use model::{
     Deel1d, Invoer, Meetpunt, MeetpuntResultaat, Oplosserinfo, Rand, RandResultaat, RandSoort,
-    RasterInstelling, Rasterveld, Rechthoek, Uitvoer, Verdubbeling,
+    RasterInstelling, Rasterveld, Rechthoek, RoosterInvoer, RoosterRand, Roostervlak, Uitvoer,
+    Verdubbeling,
 };
 
 /// Vaste melding bij elk resultaat.

@@ -1565,7 +1565,8 @@
       "binnen_plafond": "binnen, plafond (stroom omhoog)",
       "buiten_wand": "buiten, wand",
       "buiten_boven": "buiten, bovenkant",
-      "buiten_onder": "buiten, onderkant"
+      "buiten_onder": "buiten, onderkant",
+      "onbekend": "onbekend"
     },
     "materialen": {
       "kop": "Materialen",
@@ -1601,6 +1602,24 @@
       "oppervlakBuiten": "Oppervlak buiten",
       "oplosser": "{{cellen}} cellen met materiaal ({{totaal}} totaal), {{iteraties}} iteraties, balansfout {{balans}}."
     },
-    "puntUitleg": "Gekozen punt (midden van de kubus); ook in te typen."
+    "puntUitleg": "Gekozen punt (midden van de kubus); ook in te typen.",
+    "snede": {
+      "kop": "2D-snede uit hetzelfde rooster (ψ)",
+      "uitleg": "Een plak van een cel dik uit het 3D-rooster, loodrecht op de gekozen as, doorgerekend met de 2D-kern. Dezelfde materialen, randklassen en Rs als de 3D-berekening; de zijden loodrecht op de snede zijn adiabatisch. Rood = binnenrand, blauw = buitenrand.",
+      "geenRooster": "Nog geen rooster of geen plaats voor de snede.",
+      "as": "Snijvlak",
+      "loodrechtOp": "loodrecht op {{as}}",
+      "plaats": "Plaats",
+      "doorPunt": "Terug naar de snede door het gekozen punt",
+      "assen": "Snede {{as}} = {{plaats}} mm; horizontaal {{h}}, verticaal {{v}}",
+      "delen": "1D-delen voor ψ",
+      "delenUitleg": "ψ = L2D − Σ U·l. Geef per ongestoord deel de U-waarde en de lengte in de snede (mm). Zonder delen alleen L2D.",
+      "bereken": "Snede berekenen",
+      "oplosser": "{{cellen}} cellen, {{iteraties}} iteraties, balansfout {{balans}}",
+      "verfijning": "Verfijning van de snede",
+      "verfijningUitleg": "Elke cel van de plak wordt in dit aantal delen per richting gesplitst; 2 geeft op de proefhoek ψ binnen 0,5 % van een fijn getekende 2D-snede, 1 rekent op het 3D-rooster zelf.",
+      "randenOntbreken": "In deze plak liggen {{binnen}} binnenranden en {{buiten}} buitenranden; zonder beide is er geen 2D-berekening. Verschuif het snijvlak zodat het door de ruimte en de buitenlucht gaat.",
+      "naarBinnenpunt": "Snijvlak door het midden van de ruimte ({{plaats}} mm)"
+    }
   }
 }

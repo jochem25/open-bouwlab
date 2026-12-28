@@ -10,7 +10,7 @@ import { RAND_KLASSEN, type IfcCellen, type IfcInvoer, type IfcVerslag } from ".
 import { laadKern, type Thermal3dKern } from "../thermal3dKern";
 import { bouwVoxels, materiaalKleur } from "./ifc3dBron";
 import { materiaalHerkomst } from "./ifc3dMateriaal";
-import { herstelIfc3d, kubusVan, leegIfc3d, naarInvoerRandklassen, randklassenStandaard, snijvlakTeDichtbij } from "./ifc3dModel";
+import { herstelIfc3d, kubusVan, leegIfc3d, naarInvoerRandklassen, naarSnedeInvoer, randklassenStandaard, snedePlaats, snijvlakTeDichtbij } from "./ifc3dModel";
 import { aannamesIfc3d, buildIfc3dReportData } from "./ifc3dReportBuilder";
 
 const WASM = resolve(__dirname, "../../wasm/thermal3d.wasm");
@@ -56,6 +56,13 @@ describe("ifc3dModel", () => {
     expect(inv.randen[5]!.rs).toBeNull();
     expect(inv.blokken).toEqual([]);
     expect(inv.controle_verfijning).toBe(false);
+  });
+
+  it("herstelt de snede-instellingen en vervangt onzin door de standaard", () => {
+    const h = herstelIfc3d({ snede: { as: 2, plaats: 150, delen: [{ naam: "wand", u: 0.2, lengte: 900 }, { naam: "kapot" }, null] } })!;
+    expect(h.snede).toEqual({ as: 2, plaats: 150, delen: [{ naam: "wand", u: 0.2, lengte: 900 }], verfijning: 2 });
+    expect(herstelIfc3d({ snede: { as: 7, plaats: "x", verfijning: 99 } })!.snede).toEqual({ as: 1, plaats: null, delen: [], verfijning: 2 });
+    expect(herstelIfc3d({})!.snede).toEqual(leegIfc3d().snede);
   });
 
   it("herstelt bewaarde instellingen en vervangt onzin door de standaard", () => {
@@ -163,6 +170,47 @@ describe("kern via WASM op een zelfgemaakte vloer", () => {
     kern.ifcWis();
   });
 
+  it("2D-snede (stap 7): plak uit het rooster, 1D-vloer geeft L2D = 1 / (Rsi + d/λ + Rse) per m", () => {
+    kern.ifcRooster(vloer());
+    const sn = kern.ifcSnede({ as_index: 1, plaats: 500 });
+    expect(sn.h_as).toBe(0);
+    expect(sn.v_as).toBe(2);
+    expect(sn.lambda.length).toBe((sn.h.length - 1) * (sn.v.length - 1));
+    expect(sn.vlakken.some((f) => f.rand === RAND_KLASSEN.indexOf("binnen_vloer"))).toBe(true);
+    expect(sn.vlakken.some((f) => f.rand === RAND_KLASSEN.indexOf("buiten_onder"))).toBe(true);
+    const stand = { ...leegIfc3d(), punt: [500, 500, 100] as [number, number, number] };
+    stand.snede = { as: 1, plaats: null, delen: [{ naam: "vloer", u: 1 / (0.17 + 0.1 + 0.04), lengte: 1000 }], verfijning: 1 };
+    expect(snedePlaats(stand)).toBe(500);
+    const { snede, uitvoer } = kern.ifcSnedeBereken(naarSnedeInvoer(stand, 500));
+    expect(snede.plaats).toBeCloseTo(sn.plaats, 9);
+    const verwacht = 1 / (0.17 + 0.2 / 2.0 + 0.04); // per m breedte; de snede is 1000 mm breed
+    expect(Math.abs(uitvoer.l2d / verwacht - 1)).toBeLessThan(1e-3);
+    // psi = L2D − U·l met hetzelfde U: nul binnen de rasterfout.
+    expect(Math.abs(uitvoer.psi!)).toBeLessThan(1e-3 * verwacht);
+    expect(uitvoer.randen.find((r) => r.naam === "binnen_vloer")!.lengte).toBeCloseTo(1000, 6);
+    expect(uitvoer.randen.find((r) => r.naam === "binnen_wand")!.lengte).toBe(0);
+    expect(uitvoer.tsi_min!.t).toBeCloseTo(20 - verwacht * 20 * 0.17, 2);
+    expect(uitvoer.veld.x).toEqual(snede.h);
+    // Verfijning 2: vier keer zoveel cellen, zelfde L2D binnen 0,1 %.
+    const fijn = kern.ifcSnedeBereken({ ...naarSnedeInvoer(stand, 500), verfijning: 2 }).uitvoer;
+    expect(fijn.oplosser.cellen).toBe(4 * uitvoer.oplosser.cellen);
+    expect(Math.abs(fijn.l2d / verwacht - 1)).toBeLessThan(1e-3);
+    // Buiten het rooster: fout met melding.
+    expect(() => kern.ifcSnede({ as_index: 1, plaats: 5000 })).toThrow(/buiten het rooster/);
+    kern.ifcWis();
+  });
+
+  it("2D-snede: adiabatische randklasse krijgt geen Rs en de berekening blijft lopen", () => {
+    kern.ifcRooster(vloer());
+    const stand = leegIfc3d();
+    stand.randklassen.buiten_onder = { rol: "adiabatisch", rs: 0.04 };
+    const inv = naarSnedeInvoer(stand, 500);
+    expect(inv.randen[RAND_KLASSEN.indexOf("buiten_onder")]).toEqual({ naam: "buiten_onder", soort: "adiabatisch" });
+    // Zonder buitenrand weigert de 2D-kern (zelfde regel als het 2D-detail).
+    expect(() => kern.ifcSnedeBereken(inv)).toThrow(/buitenrand/);
+    kern.ifcWis();
+  });
+
   it("rapportblad noemt model, punt, aannames en alle bevindingen", async () => {
     const v = kern.ifcRooster(vloer());
     const { uitvoer } = kern.ifcBereken(naarInvoerRandklassen(leegIfc3d()), false);
@@ -186,6 +234,23 @@ describe("kern via WASM op een zelfgemaakte vloer", () => {
     expect(tekst).toContain("geen_controle");
     for (const a of aannamesIfc3d(stand)) expect(tekst).toContain(JSON.stringify(a).slice(1, 40));
     expect((data.sections as { title: string }[]).map((s) => s.title)).toEqual(["Invoer", "Bevindingen", "Resultaat", "Controle"]);
+    const sn = kern.ifcSnedeBereken(naarSnedeInvoer({ ...stand, snede: { as: 1, plaats: null, delen: [{ naam: "vloer", u: 3.2, lengte: 1000 }], verfijning: 2 } }, 500));
+    const metSnede = await buildIfc3dReportData({
+      stand,
+      modelNaam: "proef.ifc",
+      projectNaam: "Proef",
+      verslag: v,
+      uitvoer,
+      bevindingen: [],
+      materialen: [],
+      lagen: [],
+      weggelaten: [],
+      kozijnen: [],
+      gebruiksfunctieLabel: "woonfunctie",
+      snede: { as: "y", plaats: sn.snede.plaats, hAs: "x", vAs: "z", uitvoer: sn.uitvoer, delen: [{ naam: "vloer", u: 3.2, lengte: 1000 }] },
+    });
+    expect((metSnede.sections as { title: string }[]).map((s) => s.title)).toEqual(["Invoer", "Bevindingen", "Resultaat", "2D-snede", "Controle"]);
+    expect(JSON.stringify(metSnede)).toContain("ψ = L2D − Σ U·l");
     kern.ifcWis();
   });
 });

@@ -6,10 +6,11 @@
 import { organisatieNaam } from "../../store/organisatieStore";
 import type { IfcVerslag, MateriaalVerslag } from "../../types/ifc3d";
 import { RAND_KLASSEN } from "../../types/ifc3d";
+import type { T2dUitvoer } from "../../types/thermal2d";
 import type { T3dUitvoer } from "../../types/thermal3d";
 import type { BeeldVoorRapport } from "../thermal3dBeeld";
 import { fEisBbl } from "../thermal3dModel";
-import { type Ifc3dStand, kubusVan, snijvlakTeDichtbij } from "./ifc3dModel";
+import { type Ifc3dStand, type SnedeDeel, kubusVan, snijvlakTeDichtbij } from "./ifc3dModel";
 
 const vast = (v: number, n: number) => (Number(v.toFixed(n)) + 0).toFixed(n);
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -30,6 +31,8 @@ export interface Ifc3dReportInput {
   kozijnen: string[];
   beeld?: BeeldVoorRapport | null;
   gebruiksfunctieLabel: string;
+  /** 2D-snede uit hetzelfde rooster, als die berekend is. */
+  snede?: { as: string; plaats: number; hAs: string; vAs: string; uitvoer: T2dUitvoer; delen: SnedeDeel[] } | null;
 }
 
 /** Vaste aannames van het IFC-pad; het rapport noemt ze altijd. */
@@ -68,7 +71,7 @@ export async function buildIfc3dReportData(arg: Ifc3dReportInput): Promise<Recor
       revision_history: [{ version: "1.0", date: today, author: "", description: "Eerste opzet" }],
     },
     toc: { enabled: true, title: "Inhoudsopgave", max_depth: 2 },
-    sections: [buildInvoer(arg), buildBevindingen(arg), buildResultaat(arg), buildControle(arg)],
+    sections: [buildInvoer(arg), buildBevindingen(arg), buildResultaat(arg), ...(arg.snede ? [buildSnede(arg.snede, arg.stand)] : []), buildControle(arg)],
     backcover: { enabled: true },
     metadata: { engine: "thermal3d-core ifc (indicatief)", generated_at: new Date().toISOString() },
   };
@@ -179,4 +182,33 @@ function buildControle(arg: Ifc3dReportInput): Record<string, unknown> {
   ];
   for (const w of uitvoer.waarschuwingen) content.push({ type: "paragraph", text: `• ${w}` });
   return { title: "Controle", level: 1, content };
+}
+
+function buildSnede(sn: NonNullable<Ifc3dReportInput["snede"]>, stand: Ifc3dStand): Record<string, unknown> {
+  const u = sn.uitvoer;
+  const rows: string[][] = [
+    ["Snijvlak", `loodrecht op ${sn.as}, door ${sn.as} = ${Math.round(sn.plaats)} mm (assen van de snede: ${sn.hAs} horizontaal, ${sn.vAs} verticaal)`],
+    ["L2D", `${vast(u.l2d, 4)} W/(m·K)`],
+    ["Warmtestroom van binnen naar buiten", `${vast(u.warmtestroom, 3)} W/m`],
+  ];
+  if (u.psi !== null) {
+    rows.push(["Σ U·l", `${vast(u.som_ul, 4)} W/(m·K) (${sn.delen.map((d) => `${d.naam || "deel"}: U ${vast(d.u, 3)} × ${Math.round(d.lengte)} mm`).join("; ")})`]);
+    rows.push(["ψ = L2D − Σ U·l", `${vast(u.psi, 4)} W/(m·K)`]);
+  }
+  if (u.f_rsi !== null) rows.push(["fRsi (snede)", vast(u.f_rsi, 3)]);
+  if (u.tsi_min) rows.push(["Laagste binnenoppervlaktetemperatuur (snede)", `${vast(u.tsi_min.t, 2)} °C op (${Math.round(u.tsi_min.x)}, ${Math.round(u.tsi_min.y)}) mm`]);
+  const randen = u.randen.filter((r) => r.lengte > 0).map((r) => [r.naam, r.soort, `${Math.round(r.lengte)} mm`, `${vast(r.warmtestroom, 3)} W/m`]);
+  const content: Record<string, unknown>[] = [
+    { type: "table", title: "2D-snede uit hetzelfde rooster", headers: ["Grootheid", "Waarde"], rows },
+    { type: "spacer", height_mm: 3 },
+    { type: "table", title: "Randen in de snede", headers: ["Klasse", "Soort", "Lengte", "Warmtestroom"], rows: randen.length ? randen : [["–", "–", "–", "–"]] },
+    {
+      type: "paragraph",
+      text: `De snede is een plak van een cel dik uit het 3D-rooster (celmidden ${sn.as} = ${Math.round(sn.plaats)} mm), doorgerekend met de 2D-kern (${u.oplosser.cellen.toLocaleString("nl-NL")} cellen, ${u.oplosser.iteraties} iteraties, fout in de warmtebalans ${u.oplosser.balansfout.toExponential(1)}). De zijden loodrecht op de snede zijn adiabatisch; de randen en Rs zijn die van de 3D-berekening (${Object.entries(stand.randklassen)
+        .map(([k, r]) => `${k}: ${r.rol}${r.rol === "adiabatisch" ? "" : ` Rs ${vast(r.rs, 2)}`}`)
+        .join(", ")}). ψ geldt alleen voor de opgegeven 1D-delen en lengten; zonder delen is er geen ψ.${u.psi === null ? " In deze snede zijn geen 1D-delen opgegeven." : ""}`,
+    },
+  ];
+  for (const w of u.waarschuwingen) content.push({ type: "paragraph", text: `• ${w}` });
+  return { title: "2D-snede", level: 1, content };
 }

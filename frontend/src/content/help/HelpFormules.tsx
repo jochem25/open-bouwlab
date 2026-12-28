@@ -268,15 +268,16 @@ export function HelpFormules() {
 
       <Card title="3D-detail uit IFC: L3D en fRsi uit een model (indicatief)">
         <FormulaBlock
-          formula="L3D = Φ / (T_i − T_e)     fRsi = (T_si,min − T_e) / (T_i − T_e)"
-          reference="Zelfde 3D-kern als het 3D-detail; geometrie uit het IFC-model. Snijvlakken volgens NTA 8800:2025+C1:2026 par. 8.6.2.2.2 (1 m), Rs uit bijlage C tabel C.2, luchtholten volgens bijlage F tabel F.1. Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit)."
+          formula="L3D = Φ / (T_i − T_e)     fRsi = (T_si,min − T_e) / (T_i − T_e)     ψ = L2D − Σ U·l (2D-snede)"
+          reference="Zelfde 3D-kern als het 3D-detail en dezelfde 2D-kern als het 2D-detail; geometrie uit het IFC-model. Snijvlakken volgens NTA 8800:2025+C1:2026 par. 8.6.2.2.2 (1 m), Rs uit bijlage C tabel C.2, luchtholten volgens bijlage F tabel F.1. Indicatief, niet normatief gevalideerd (ISO 10211 niet in bezit)."
         />
         <ul className="list-disc space-y-1 pl-5 text-sm text-on-surface-secondary">
           <li>
             Werkwijze: open een IFC-bestand (blijft in de browser, niets wordt verstuurd), klik in het model op het punt van de
             koudebrug of typ de coördinaten, kies de kubusmaat (standaard 2 m: snijvlakken op 1 m). De elementen in de kubus
-            worden uit hun driehoeken op een rechthoekig rooster gezet (lijnen op de omhullende van elk element en op elke
-            laaggrens; daartussen het gewone raster), lagen komen uit IfcMaterialLayerSetUsage, materialen uit de
+            worden uit hun driehoeken op een rechthoekig rooster gezet (lijnen op de omhullende van elk element, op elke
+            laaggrens en op de haakse vlakken van elementen met weinig vlakken in de kubus, zoals de sprong van een L-vormige
+            vloer; daartussen het gewone raster), lagen komen uit IfcMaterialLayerSetUsage, materialen uit de
             materialendatabase (stellige koppeling automatisch, anders kiest u; de keuze wordt per IFC-naam bewaard).
           </li>
           <li>
@@ -303,10 +304,20 @@ export function HelpFormules() {
             hele uitsnede per kelvin; een χ of ψ volgt pas na aftrek van de ongestoorde delen, zoals bij het 3D-detail.
           </li>
           <li>
+            2D-snede uit hetzelfde rooster: kies een snijvlak loodrecht op x, y of z (standaard door het gekozen punt), en de
+            plak van een cel dik gaat met dezelfde materialen, randklassen en Rs naar de 2D-kern (ψ = L2D − Σ U·l met de
+            opgegeven 1D-delen; zonder delen alleen L2D). De zijden loodrecht op de snede zijn adiabatisch. De verfijning
+            (standaard 2) splitst elke cel van de plak; dat is precies de verdubbelingscontrole van het 2D-detail en kost
+            weinig. Rood is binnenrand, blauw buitenrand; het snijvlak staat als blauw vlak in het 3D-beeld.
+          </li>
+          <li>
             Validatie (28-12-2026, referentiemodel buiten de repository): dezelfde hoek als blokkenmodel met handmatig
-            opgegeven randen gaf L3D 0,23 % hoger en T_si,min 0,008 K hoger dan het IFC-pad; de binnen- en buitenoppervlakken
-            waren gelijk. Zelfgemaakte vormen in de tests: hoek uit driehoeken gelijk aan het blokkenpad (verschil &lt; 1e-9),
-            vier lagen op 0,5 mm, kier van 3 mm gesloten, holte van 20 mm met λ-eq 0,175 W/(m·K), 1D-vloer op 0,1 %.
+            opgegeven randen gaf L3D 0,03 % lager en T_si,min 0,009 K hoger dan het IFC-pad; de binnen- en buitenoppervlakken
+            waren gelijk. De 2D-snede door de wand-vloeraansluiting kwam op ψ 0,07 % (verfijning 1) en 0,04 % (verfijning 2)
+            van een fijn getekende 2D-snede van hetzelfde detail; zonder de roosterlijnen op binnengrenzen (sprong in een
+            L-vormige vloer) was dat 2,3 %. Zelfgemaakte vormen in de tests: hoek uit driehoeken gelijk aan het blokkenpad
+            (verschil &lt; 1e-9), snede gelijk aan een handgetekend 2D-detail op dezelfde lijnen (&lt; 1e-9), vier lagen op
+            0,5 mm, kier van 3 mm gesloten, holte van 20 mm met λ-eq 0,175 W/(m·K), 1D-vloer op 0,1 %.
           </li>
         </ul>
       </Card>

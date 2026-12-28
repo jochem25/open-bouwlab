@@ -1,8 +1,8 @@
 /** Aanroep van de blijvende IFC-rekenworker (`ifc3d.worker.ts`); een exemplaar per scherm. */
-import type { IfcInvoer } from "../../types/ifc3d";
+import type { IfcInvoer, SnedeInvoer } from "../../types/ifc3d";
 import type { T3dInvoer } from "../../types/thermal3d";
 import { Thermal3dFout } from "../thermal3dKern";
-import type { BerekenOk, Ifc3dAntwoord, Ifc3dVraag, RoosterOk } from "./ifc3d.worker";
+import type { BerekenOk, Ifc3dAntwoord, Ifc3dVraag, RoosterOk, SnedeBerekenOk, SnedeOk } from "./ifc3d.worker";
 
 export class Ifc3dRekenaar {
   private worker: Worker | null = null;
@@ -51,6 +51,22 @@ export class Ifc3dRekenaar {
     if ("fout" in a) throw new Thermal3dFout(a.fout);
     if (!("bereken" in a)) throw new Thermal3dFout("onverwacht antwoord van de rekenkern");
     return a.bereken;
+  }
+
+  /** Stap 3: plak uit het rooster van de laatste `rooster()`, zonder berekening. */
+  async snede(as_index: 0 | 1 | 2, plaats: number): Promise<SnedeOk> {
+    const a = await this.vraag((id) => ({ id, soort: "snede", as_index, plaats }));
+    if ("fout" in a) throw new Thermal3dFout(a.fout);
+    if (!("snede" in a)) throw new Thermal3dFout("onverwacht antwoord van de rekenkern");
+    return a.snede;
+  }
+
+  /** Stap 3: 2D-berekening op die plak. */
+  async snedeBereken(invoer: SnedeInvoer): Promise<SnedeBerekenOk> {
+    const a = await this.vraag((id) => ({ id, soort: "snede_bereken", invoer }));
+    if ("fout" in a) throw new Thermal3dFout(a.fout);
+    if (!("snedeBereken" in a)) throw new Thermal3dFout("onverwacht antwoord van de rekenkern");
+    return a.snedeBereken;
   }
 
   /** Geeft het rooster in de worker vrij. */
